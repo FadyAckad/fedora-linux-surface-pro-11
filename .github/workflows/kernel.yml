@@ -38,8 +38,12 @@ jobs:
     outputs:
       image: ${{ steps.status.outputs.image }}
     steps:
+      # The workspace belongs to the runner's user and the container runs as root: git reads the checkout (the
+      # linux-sp11 pin) only once the workspace is marked safe; actions/checkout marks it for its own commands only.
       - name: Tools
-        run: dnf -y -q install git-core curl rpm-build cpio diffutils dtc kmod python3 zstd xz copr-cli
+        run: |
+          dnf -y -q install git-core curl rpm-build cpio diffutils dtc kmod python3 zstd xz copr-cli
+          git config --global --add safe.directory "$GITHUB_WORKSPACE"
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803  # v6.1.0
       - name: Copr token
         env:
