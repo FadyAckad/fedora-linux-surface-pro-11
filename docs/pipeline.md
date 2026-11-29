@@ -143,6 +143,8 @@ The ISO keeps Fedora's libcamera; step 20 checks the kernel side: sensors, priva
   stub's patch, the two spec templates, the workflow): on a branch `sp11-kernel-*` the build job and, once the
   maintainer approves the run in the environment `kernel-signing` and the beta project lacks the image, the signing
   job, then the verify job; on `main` the promotion. The only action it uses is GitHub's checkout, pinned by commit.
+- A push that changes none of those files starts no run (a force push with an unchanged tree included), nor does a
+  pull request: such a commit runs only when started by hand (`workflow_dispatch`).
 - `build`: step 10 with `KERNEL_ONLY=1` (the kernel's inputs and systemd's source RPM), the chroot's build switches
   from `KERNEL_MOCK_OPTS` (`copr-cli edit-chroot --rpmbuild-with/--rpmbuild-without`), step 20 with
   `KERNEL_SRPM_ONLY=1`, the stub's source RPM from `secureboot_stub_srpm` when the beta project lacks the stub's
