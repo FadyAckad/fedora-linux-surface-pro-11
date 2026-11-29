@@ -95,3 +95,6 @@ in [`docs/verified.md`](../verified.md).
   `sp11-kernel-beta`), which the kernel override otherwise excludes like those of every other repository
   ([`docs/fedora-media.md`](../fedora-media.md), The dnf5 repository override); `sp11-secureboot` names the signed
   image's package by its new name, `sp11-kernel-secureboot`.
+- 3.25: the Windows entry's generator keeps `mount`'s warnings out of `grub.cfg`, where an apostrophe made
+  `grub2-mkconfig` fail and left the previous menu in place ([`docs/fedora-media.md`](../fedora-media.md), GRUB
+  image, font and modules).

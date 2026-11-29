@@ -71,6 +71,11 @@ live root repack, chroot and RPM pitfalls, and the Fedora 45 differences.
 - The Windows generator is `29_sp11_windows`, named to precede `30_uefi-firmware` (UEFI Firmware Settings) in
   `/etc/grub.d/` order. Its entry is the only Windows entry: `sp11-grub-defaults` sets `GRUB_DISABLE_OS_PROBER=true`
   (support 3.20), and `30_os-prober` then ends before it runs os-prober.
+- `29_sp11_windows` mounts an unmounted ESP read-only to look for `bootmgfw.efi`, and its stdout is `grub.cfg`:
+  `mount` writes some warnings to stdout. On GitHub's runner the host's ESP, mounted read-write outside the
+  chroot's mount namespace, gave `mount warning:` and `* sda15: Can't mount, would change RO state`, whose
+  apostrophe left the menu unparsable, so `grub2-mkconfig` failed, silently in the support RPM's `%posttrans`,
+  and the previous menu stayed (2026-11-29). From support 3.25 the script discards `mount`'s output.
 - Fedora's aarch64 os-prober up to 1.81-12, the live image's, finds no Windows: its build sets no `ARCH` for
   aarch64, so the arm64 probes land in `os-probes/mounted/arm64/`, which os-prober never runs, and `mounted/efi/`
   holds only `05shell`. 1.81-13 (update FEDORA-2026-0e1a5d7a05, stable on 2026-11-22) sets `ARCH=arm64` and wrote a

@@ -171,6 +171,22 @@ log "menu regenerated (the support RPM's %posttrans, or 20-grub's sync of /etc/d
 check as_root grep -q 'blscfg' "$M/boot/grub2/grub.cfg"
 check as_root grep -qx "  set gfxmode=$GRUB_GFXMODE_VALUE" "$M/boot/grub2/grub.cfg"
 check as_root grep -qx "GRUB_DEVICETREE=\"$SP11_DTB\"" "$M/etc/default/grub"
+if ! as_root grep -qx "  set gfxmode=$GRUB_GFXMODE_VALUE" "$M/boot/grub2/grub.cfg"; then
+  # The evidence where only the log is seen (the kernel workflow's verify job): which run wrote the menu, from
+  # which settings, and what grub2-mkconfig, which the support RPM's %posttrans runs silently, says in this root.
+  as_root ls -l --time-style=full-iso "$M/etc/kernel/cmdline" "$M/etc/default/grub" "$M/boot/grub2/grub.cfg" | sed 's/^/    /' >&2
+  as_root grep -n -E 'gfxmode|terminal_output|loadfont|insmod gfxterm' "$M/boot/grub2/grub.cfg" | sed 's/^/    grub.cfg: /' >&2 || true
+  as_root grep -E '^GRUB_(TERMINAL|GFXMODE|FONT|ENABLE_BLSCFG)' "$M/etc/default/grub" | sed 's/^/    default\/grub: /' >&2 || true
+  in_root /usr/sbin/grub2-mkconfig -o /tmp/grub.cfg.check >"$T/grub2-mkconfig.log" 2>&1 || warn "grub2-mkconfig fails in this root"
+  sed 's/^/    grub2-mkconfig: /' "$T/grub2-mkconfig.log" >&2
+  as_root grep -c -x "  set gfxmode=$GRUB_GFXMODE_VALUE" "$M/tmp/grub.cfg.check" | sed 's/^/    gfxmode lines in a fresh grub.cfg: /' >&2 || true
+  # grub2-mkconfig keeps a file grub2-script-check refused as .new: the whole file, numbered with control
+  # characters shown (an unclosed quote is reported where the file ends; on GitHub's runner a mount warning that
+  # 29_sp11_windows wrote to stdout up to support 3.24).
+  if as_root test -f "$M/tmp/grub.cfg.check.new"; then
+    as_root cat -A "$M/tmp/grub.cfg.check.new" | nl -ba | sed 's/^/    refused: /' >&2
+  fi
+fi
 log "the SELinux configuration Fedora's kernel boots with"
 check as_root grep -qx 'SELINUX=enforcing' "$M/etc/selinux/config"
 check as_root sh -c "! grep -qw selinux=0 '$ENTRY'"
