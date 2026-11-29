@@ -188,7 +188,8 @@ Windows. Sleep and its wake sources: `docs/sleep.md`. The 5G modem: `docs/modem.
 - The three battery fixes of 7.2.11 revision 2 are upstream's own from 7.3.6 on (the supplies' change notice from
   7.3.4, the capacity `f7c62ebfd912`, the full state `6c8098e04ee4`): the battery has `capacity` and UPower takes
   its percentage from it; a full battery on external power reads `Full`; unplugging or plugging in a USB-C charger
-  sends a `change` uevent for `qcom-battmgr-usb`, and UPower's `on-battery` follows at once.
+  sends a `change` uevent for `qcom-battmgr-usb`, and UPower's `on-battery` follows at once. Upstream's versions
+  on the device (7.3.6 revision 1, 2026-11-29): the charge read, `Discharging` then `Charging` on plugging in.
 - Not checked on the device since those patches: a full battery, and the Surface charger (`qcom-battmgr-ac` online,
   the `ucsi` supplies offline), which before them sent no uevent of its own on unplugging, so UPower kept
   `on-battery: no` until the next resume.

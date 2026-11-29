@@ -57,3 +57,5 @@ and the posture probe. The sensor stack itself: `docs/sensors.md`.
 - 2026-09-30: tablet mode, auto-rotation and automatic brightness confirmed on KDE Plasma.
 - 2026-11-23: the KIP hub's devices stay with the cover detached; dracut takes the hub's driver either way.
 - 2026-11-28: 7.3.6 carries the POS switch upstream; the SP11 patch dropped (7.3.6 revision 1).
+- 2026-11-29: upstream's POS switch on the device (7.3.6 revision 1): the switch alone, auto-rotation as before, no
+  `surface_hid` probe error.

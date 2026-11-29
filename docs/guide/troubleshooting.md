@@ -64,8 +64,9 @@ tablet mode ([`docs/guide/sensors.md`](sensors.md)). Both list SELinux denials.
   GRUB's menu while Secure Boot is on). Fedora starts by itself after ten seconds either way.
 - Boot messages seen on the tested unit that mean nothing:
   - `qcom_pmic_glink … Failed to create device link` for the PD and USB nodes (probe deferral, retried);
-  - `surface_hid … unexpected descriptor length` for one Surface Aggregator endpoint nothing depends on;
   - `unknown device posture for type-cover: 0`, once each time the keyboard is attached;
+  - from kernel 7.3.6, `Mx Level … not found in the RPMh list` and a list of levels from the GPU driver, in a vote
+    table only newer GPUs receive ([`docs/display.md`](../display.md), Known issues);
   - the ADSP's `Handover signaled, but it already happened` lines, about one per second while a sensor stream is
     open.
 

@@ -228,7 +228,8 @@ modules `devicetree-firmware` and `qcom-adsp`; its `os-release` says `VERSION_ID
 - From support 3.24 `91-sp11-kernel-copr.repo` gives the section `[copr:copr.fedorainfracloud.org:*:sp11-kernel*]`
   an empty `excludepkgs=`, so the SP11 kernel's Copr projects (`docs/pipeline.md`, Kernel channels) may offer the
   kernel packages: dnf5 5.4.7 applies the later file's value to the repositories the section names and 90's to every
-  other one (`dnf --dump-repo-config`, host, 2026-11-25).
+  other one (`dnf --dump-repo-config`, host, 2026-11-25). On the device (2026-11-29) `dnf list` showed the beta
+  project's `kernel-core` and image and no kernel of Fedora's repositories.
 
 ### Rescue image and initramfs content
 
