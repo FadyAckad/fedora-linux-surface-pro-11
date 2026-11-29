@@ -11,8 +11,8 @@ says only what concretely works. Update the guide whose procedure or result chan
 
 - `sp11.conf` (versions, URLs, regexes, boot policy, content pins; sourced through `scripts/lib.sh`),
   `scripts/NN-*.sh` (the pipeline steps; "step 50" in the notes means `scripts/50-build-iso.sh`), `rpm/*.spec.in`
-  (spec templates); `scripts/kernel-channel.sh` and `.github/workflows/kernel.yml`, the kernel's Copr channels
-  (`docs/pipeline.md`, Kernel channels).
+  (spec templates); `scripts/kernel-channel.sh` and `.github/workflows/kernel.yml`, the kernel's Copr channels, with
+  `.github/kernel-verify-standins.sh` for its verify job (`docs/pipeline.md`, Kernel channels).
 - `payload/`: payload of the support RPM (`payload/15-sp11-surface.install` is the kernel-install plugin), the
   kernel's `payload/kernel-local`, `payload/sensors/` (the sensors stack's packaged files, the libssc and
   iio-sensor-proxy patches and the unpackaged posture probe), `payload/camera/` (the unpackaged raw-capture

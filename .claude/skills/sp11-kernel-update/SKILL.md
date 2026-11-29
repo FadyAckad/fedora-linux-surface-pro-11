@@ -120,7 +120,7 @@ objects. No error, no warning; about two minutes on the 12-core WSL host.
    maintainer signs and pushes the fork branch first (handoff.md, the fork steps), the session pins the pushed
    head (section 8, items 1 and 2), the maintainer commits and pushes the branch `sp11-kernel-<new>`, and the
    build job builds in the beta project and runs step 20's checks; the signing job follows the maintainer's
-   approval. Then `scripts/kernel-channel.sh fetch` and steps 26 and 36 on Copr's packages (7.3.6 revision 1).
+   approval, and the verify job runs steps 36 and 26 on the beta project's packages; the host runs neither.
 
 ## 6. Documents now
 

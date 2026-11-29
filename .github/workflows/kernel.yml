@@ -1,7 +1,8 @@
 # The SP11 kernel's channels on Copr (docs/pipeline.md, Kernel channels). A push to a kernel branch (sp11-kernel-*)
 # has Copr build the pinned kernel in the beta project; once the maintainer approves the run in the environment
-# kernel-signing, its boot image is signed and built there too. A push to main copies beta's builds of the kernel main
-# pins into the stable project. Every step is scripts/kernel-channel.sh; the only action used is GitHub's checkout.
+# kernel-signing, its boot image is signed and built there too, and the beta project's packages go through steps 36
+# and 26 in Fedora's live root. A push to main copies beta's builds of the kernel main pins into the stable project.
+# The steps are the pipeline's own scripts; the only action used is GitHub's checkout.
 name: kernel
 
 on:
@@ -84,6 +85,49 @@ jobs:
           printf '%s\n' "$SP11_MOK_CRT" > "$K/sp11-mok.crt"
           mkdir -p build && printf 'SP11_SKU="%s"\n' "$SP11_SKU" > build/hardware.env
           SECUREBOOT_KEY_DIR=$K scripts/kernel-channel.sh sign
+
+  # The beta project's kernel and image installed as on a device, in Fedora's live root from the pinned ISO (steps 36
+  # and 26), with a support RPM built from stand-ins for the unit's data (.github/kernel-verify-standins.sh). The
+  # container is privileged for the steps' loop and overlay mounts; also after a skipped signing job.
+  verify:
+    needs: [build, sign]
+    if: ${{ !cancelled() && github.ref != 'refs/heads/main' && needs.build.result == 'success' && needs.sign.result != 'failure' }}
+    runs-on: ubuntu-24.04-arm
+    container:
+      image: registry.fedoraproject.org/fedora:45
+      options: --privileged
+    timeout-minutes: 120
+    steps:
+      - name: Tools
+        run: |
+          dnf -y -q install git-core curl rpm-build cpio diffutils dtc kmod python3 zstd xz copr-cli gcc file \
+            util-linux grub2-tools-extra grub2-tools-minimal dejavu-sans-mono-fonts xorriso erofs-utils dracut \
+            isomd5sum dosfstools e2fsprogs
+          git config --global --add safe.directory "$GITHUB_WORKSPACE"
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803  # v6.1.0
+      - name: Copr token
+        env:
+          COPR_CONFIG: ${{ secrets.COPR_CONFIG }}
+        run: install -D -m 0600 /dev/null "$HOME/.config/copr" && printf '%s\n' "$COPR_CONFIG" > "$HOME/.config/copr"
+      - name: Stand-ins for the unit's data
+        run: printf 'WINDOWS_ROOT=%s\n' "$(.github/kernel-verify-standins.sh)" >> "$GITHUB_ENV"
+      - name: Inputs
+        run: scripts/10-fetch-sources.sh
+      - name: Support RPM from the stand-ins
+        run: scripts/30-build-support-rpm.sh
+      - name: The beta project's packages
+        run: scripts/kernel-channel.sh fetch
+      - name: Fedora's live root
+        run: |
+          LIVE_ROOT_ONLY=1 scripts/50-build-iso.sh
+          rm -f build/cache/Fedora-*.iso build/work/iso/live.erofs
+          df -h "$GITHUB_WORKSPACE"
+      # Support in place before the kernel, as on a device: the kernel's initramfs takes its firmware and dracut
+      # configuration.
+      - name: Install check (step 36)
+        run: SUPPORT_PREVIOUS_RPM=$(ls build/rpms/sp11-surface-support-*.rpm) scripts/36-verify-kernel-install.sh
+      - name: Secure Boot check (step 26)
+        run: scripts/26-verify-secureboot-rpms.sh
 
   promote:
     if: github.ref == 'refs/heads/main'

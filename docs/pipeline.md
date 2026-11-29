@@ -17,7 +17,7 @@ What each file is, for a user: `docs/guide/layout.md`. What matters to the pipel
   interconnect users all have a driver (`docs/kernel.md`), and `grub-font-cell.py`, step 30's fit of the GRUB
   console font to `gfxterm`'s cell and its check that the font holds the glyphs GRUB's menu draws
   (`docs/fedora-media.md`). `kernel-channel.sh` and `.github/workflows/kernel.yml` build the kernel on Copr (Kernel
-  channels).
+  channels); `.github/kernel-verify-standins.sh` gives the workflow's verify job its stand-ins.
 - `payload/`: the support RPM's payload, installed under `/usr/libexec/sp11`, `/etc/grub.d` and `/usr/lib/...`
   (the modem rule and GNSS feed in 5G builds only); `kernel-local`, a build input of step 20 and part of
   `KERNEL_SP11_REV` (the patch set itself is the kernel fork's, the submodule `linux-sp11` below); `sensors/`
@@ -142,7 +142,7 @@ The ISO keeps Fedora's libcamera; step 20 checks the kernel side: sensors, priva
   one run at a time, on a push that touches the kernel's inputs (the gitlink, `sp11.conf`, `kernel-local`, the
   stub's patch, the two spec templates, the workflow): on a branch `sp11-kernel-*` the build job and, once the
   maintainer approves the run in the environment `kernel-signing` and the beta project lacks the image, the signing
-  job; on `main` the promotion. The only action it uses is GitHub's checkout, pinned by commit.
+  job, then the verify job; on `main` the promotion. The only action it uses is GitHub's checkout, pinned by commit.
 - `build`: step 10 with `KERNEL_ONLY=1` (the kernel's inputs and systemd's source RPM), the chroot's build switches
   from `KERNEL_MOCK_OPTS` (`copr-cli edit-chroot --rpmbuild-with/--rpmbuild-without`), step 20 with
   `KERNEL_SRPM_ONLY=1`, the stub's source RPM from `secureboot_stub_srpm` when the beta project lacks the stub's
@@ -166,6 +166,16 @@ The ISO keeps Fedora's libcamera; step 20 checks the kernel side: sensors, priva
   request, a build may run 50 hours. The kernel of 7.3.6 revision 1 built there in 25 minutes (2026-11-29; 32
   Neoverse-V1 cores, `make -j32`), the whole build job took 29 minutes; mock on the 12-core build host took 51
   minutes for 7.3.5 revision 4.
+- `verify` (after `sign`, also when it had nothing to sign): steps 36 and 26 on the beta project's packages in a
+  privileged container, in Fedora's live root from the pinned ISO (step 50 with `LIVE_ROOT_ONLY=1`: the live
+  image's `kernel-uki-dtbloader` replaced by Fedora's own `kernel-core` of the pinned version, which provides the
+  `vmlinuz` the steps want a previous kernel to have), and step 36 with the support RPM installed first
+  (`SUPPORT_PREVIOUS_RPM`), as on a device; otherwise the kernel's initramfs lacks the support RPM's firmware.
+- The verify job's support RPM is step 30's, built from stand-ins (`.github/kernel-verify-standins.sh`): the 5G
+  model's values, `AA:BB:CC:DD:EE:FF` and `0.0.0` for the Bluetooth address and firmware version, and a
+  DriverStore of six placeholder ELF files, which step 30 takes by name (148 KB against the unit's 11 MB). In a
+  privileged fedora:45 container on the host, with a workspace of another owner as on GitHub (2026-11-29): steps 36
+  and 26 passed with their 40 and 72 checks for 7.3.6 revision 1, the job in 7 minutes with the ISO cached.
 - The device takes the channel's packages through support 3.24's dnf override (`docs/fedora-media.md`, The dnf5
   repository override).
 - In GitHub's container jobs root runs git in a workspace that belongs to the runner's user, and git refuses such a
