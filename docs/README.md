@@ -15,8 +15,8 @@ short dated history at its end. A guide states only what a note holds the eviden
 Read the note named below before working on its area.
 
 - `docs/pipeline.md`: the repository's files and the build tree, the verification steps 26, 35, 36, 46, 48 and 60,
-  the version and content-pin rules, the WSL host, shell pitfalls. Read before touching `sp11.conf`, `scripts/`,
-  `rpm/` or `payload/`.
+  the kernel channels on Copr, the version and content-pin rules, the WSL host, shell pitfalls. Read before touching
+  `sp11.conf`, `scripts/`, `rpm/`, `payload/` or `.github/`.
 - `docs/hardware.md`: the tested unit and how the build identifies it, firmware, audio, Wi-Fi, Bluetooth, pen,
   power supplies, video codec, USB-C, the TPM, the DSP on the live media, the Windows GRUB entry, the Bluetooth
   pairings shared with Windows. Read before anything that depends on the device.
@@ -40,7 +40,7 @@ Read the note named below before working on its area.
   inputs from Windows, packaging, runtime design, the compass, known issues. Read before touching steps 45, 46
   and 75, `payload/sensors/` or the hexagonrpc fork (the submodule `hexagonrpc`).
 - `docs/tablet-mode.md`: the tablet-mode switch, the orientation matrix, what GNOME and KDE need for
-  auto-rotation, the posture probe. Read before touching patch 0050 or the udev rule's matrix.
+  auto-rotation, the posture probe. Read before touching the aggregator's tablet switch or the udev rule's matrix.
 - `docs/modem.md`: the 5G SKU's modem: the wiring, the 5G device tree by SKU, the PCIe link at boot, the QMI port
   that blocked suspend, mobile data, the modem across a sleep. Read before touching the 5G tree,
   `77-sp11-modem.rules` or `mhi-pci-generic`.

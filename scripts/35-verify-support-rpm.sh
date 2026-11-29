@@ -115,6 +115,12 @@ assert_payload() {
   local what=$1
   log "$what: payload"
   check as_root grep -qx 'excludepkgs=kernel,kernel-core,kernel-modules,kernel-modules-core,kernel-modules-extra,kernel-modules-internal,kernel-uki-\*' "$M/usr/share/dnf5/repos.override.d/90-sp11-kernel.repo"
+  # From 3.24 the SP11 kernel's Copr projects may offer what that override hides from Fedora's repositories: asked of
+  # the root's own dnf, with a repository named as `dnf copr enable` names it.
+  as_root sh -c "printf '[copr:copr.fedorainfracloud.org:owner:sp11-kernel-beta]\nname=test\nbaseurl=file:///nonexistent\n' > '$M/etc/yum.repos.d/sp11-copr-test.repo'"
+  check as_root sh -c "chroot '$M' /usr/bin/dnf --dump-repo-config='copr:copr.fedorainfracloud.org:owner:sp11-kernel-beta' 2>/dev/null | grep -qE '^excludepkgs = *\$'"
+  check as_root sh -c "chroot '$M' /usr/bin/dnf --dump-repo-config=fedora 2>/dev/null | grep -E '^excludepkgs' | grep -q 'kernel-core'"
+  as_root rm -f "$M/etc/yum.repos.d/sp11-copr-test.repo"
   check as_root grep -qx 'scmi-cpufreq' "$M/usr/lib/modules-load.d/sp11-scmi-cpufreq.conf"
   check as_root test ! -e "$M/etc/dnf/libdnf5.conf.d/90-sp11.conf"
   check as_root sh -c "! grep -q fips '$M/usr/lib/dracut/dracut.conf.d/90-sp11.conf'"

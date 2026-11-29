@@ -11,7 +11,8 @@ says only what concretely works. Update the guide whose procedure or result chan
 
 - `sp11.conf` (versions, URLs, regexes, boot policy, content pins; sourced through `scripts/lib.sh`),
   `scripts/NN-*.sh` (the pipeline steps; "step 50" in the notes means `scripts/50-build-iso.sh`), `rpm/*.spec.in`
-  (spec templates).
+  (spec templates); `scripts/kernel-channel.sh` and `.github/workflows/kernel.yml`, the kernel's Copr channels
+  (`docs/pipeline.md`, Kernel channels).
 - `payload/`: payload of the support RPM (`payload/15-sp11-surface.install` is the kernel-install plugin), the
   kernel's `payload/kernel-local`, `payload/sensors/` (the sensors stack's packaged files, the libssc and
   iio-sensor-proxy patches and the unpackaged posture probe), `payload/camera/` (the unpackaged raw-capture
@@ -40,9 +41,10 @@ says only what concretely works. Update the guide whose procedure or result chan
   `git grep -nE '([0-9A-Fa-f]{2}:){5}[0-9A-Fa-f]{2}'` must show only the `AA:BB:CC:DD:EE:FF` placeholders.
 - The Secure Boot signing key lives in `sp11-secureboot/` of the checkout (`SECUREBOOT_KEY_DIR` in `sp11.conf`),
   which `.gitignore` keeps out of git; never stage it, never `git add -f` anything there. The private key enters no
-  tracked file, no RPM, no mock root and nothing under `build/`; only step 25's `sbsign` reads it
+  tracked file, no RPM, no mock root and nothing under `build/`; on the host only step 25's `sbsign` reads it
   (`docs/secure-boot.md`). It is encrypted with the owner's passphrase: when step 25 has to sign, the owner runs it
-  in a terminal.
+  in a terminal. A copy, still encrypted, and the passphrase are secrets of the GitHub environment `kernel-signing`
+  for the kernel channel's signing job (`docs/pipeline.md`, Kernel channels); a session never reads or sets them.
 - `CLAUDE.local.md` (git-ignored, loaded by Claude Code after this file) holds the owner's private working rules and
   hand-off notes. `.gitattributes` forces LF. `.gitignore` also blocks `hardware.env`, `*.hiv`, `*.iso`, `*.rpm`,
   `sp11-mok.key` and the pairing tarball anywhere in the tree.

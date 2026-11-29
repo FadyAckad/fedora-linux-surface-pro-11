@@ -1,15 +1,17 @@
 # The signed boot image of one SP11 kernel build (docs/secure-boot.md): what GRUB's chainloader starts while
 # Secure Boot is on. scripts/25-build-secureboot-rpms.sh packs and signs the file on the build host; this package
-# only carries it, next to the kernel's own files. The kernel version is part of the package name, as in a
-# kernel module package, so the packages of several installed kernels coexist and each one goes with its kernel.
+# only carries it, next to the kernel's own files. One name for every kernel, install-only as a kernel module package
+# is and versioned like the kernel: dnf upgrade brings a new kernel's image as it brings the kernel, and the images of
+# several installed kernels coexist, each one with its kernel. The three files are sources, so that the source RPM,
+# which Copr rebuilds, carries them as they are.
 %global debug_package %{nil}
 %global __os_install_post %{nil}
 %global __strip /bin/true
 %global _build_id_links none
 %undefine _missing_build_ids_terminate_build
 
-Name:           sp11-kernel-secureboot-@KERNEL_ABI@
-Version:        1
+Name:           sp11-kernel-secureboot
+Version:        @VERSION@
 Release:        @RELEASE@%{?dist}
 Summary:        Signed boot image of kernel @KERNEL_ABI@ for the Surface Pro 11 with Secure Boot on
 License:        GPL-2.0-only AND LGPL-2.1-or-later
@@ -17,6 +19,10 @@ ExclusiveArch:  aarch64
 AutoReqProv:    no
 # The kernel package by its version and release: kernel-uki-dtbloader provides the same kernel-core-uname-r.
 Requires:       kernel-core = @KERNEL_EVR@
+Provides:       installonlypkg(kernel-module)
+Source0:        sp11-secureboot.efi
+Source1:        sp11-secureboot.der
+Source2:        sp11-secureboot.info
 
 %description
 One file for the Surface Pro 11 (SKU @SKU@) with Secure Boot on: kernel @KERNEL_ABI@ and its
@@ -32,8 +38,7 @@ Inputs: @INPUTS@
 
 %install
 install -d %{buildroot}/lib/modules/@KERNEL_ABI@
-install -m 0644 %{_sourcedir}/sp11-secureboot.efi %{_sourcedir}/sp11-secureboot.der \
-        %{_sourcedir}/sp11-secureboot.info %{buildroot}/lib/modules/@KERNEL_ABI@/
+install -m 0644 %{SOURCE0} %{SOURCE1} %{SOURCE2} %{buildroot}/lib/modules/@KERNEL_ABI@/
 
 # The copies on the ESP and the GRUB entry follow the package: both scriptlets hand over to the support RPM's
 # tool, which finds what is installed. Installed in one transaction with its kernel, the kernel's own
@@ -51,5 +56,5 @@ install -m 0644 %{_sourcedir}/sp11-secureboot.efi %{_sourcedir}/sp11-secureboot.
 /lib/modules/@KERNEL_ABI@/sp11-secureboot.info
 
 %changelog
-* Fri Nov 20 2026 SP11 build <sp11@localhost> - 1-@RELEASE@
-- Signed boot image of kernel @KERNEL_ABI@
+* Sat Nov 28 2026 SP11 build <sp11@localhost> - @VERSION@-@RELEASE@
+- Signed boot image of kernel @KERNEL_ABI@, under one package name for every kernel

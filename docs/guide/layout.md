@@ -9,7 +9,8 @@ What each file and directory of the repository is. The build tree's caches and o
   the sensors stack, `45`/`46` build and verify its RPMs inside `build-all.sh`, and `75` exports this unit's
   registry from Windows, once, outside the pipeline. `47`/`48` build and verify the `libdisplay-info` RPM that
   HDR needs. `25`/`26` build and verify the signed boot image for Secure Boot, on a host with a signing key.
-  `grub-font-cell.py` is step 30's helper for GRUB's font.
+  `grub-font-cell.py` is step 30's helper for GRUB's font. `kernel-channel.sh` builds the kernel on Copr, run by
+  the workflow in `.github/workflows/kernel.yml` ([`docs/pipeline.md`](../pipeline.md), Kernel channels).
 - `rpm/`: spec templates for `sp11-surface-support`, `sp11-iptsd`, the sensors stack (`hexagonrpc`, `libssc`,
   `iio-sensor-proxy`, `sp11-sensors`), `libdisplay-info`, and the Secure Boot stub and signed image
   (`sp11-secureboot-stub`, `sp11-kernel-secureboot`). The kernel uses Fedora's own `kernel.spec`.
@@ -20,7 +21,9 @@ What each file and directory of the repository is. The build tree's caches and o
   Surface Aggregator's cover and posture state. `payload/camera/` holds `sp11-camera-probe`, an unpackaged
   measurement of the cameras' raw output. `payload/display/` holds the upstream patches of `libdisplay-info` and
   `sp11-display-probe`, an unpackaged, read-only report of the display path. `payload/iptsd/` holds the pen
-  daemon's sleep hook and the udev rule and tablet file by which libwacom identifies the pen.
+  daemon's sleep hook and the udev rule and tablet file by which libwacom identifies the pen. The dnf overrides
+  `90-sp11-kernel.repo` and `91-sp11-kernel-copr.repo` keep Fedora's stock kernels off a system and let the SP11
+  kernel's Copr projects offer theirs.
   `payload/secureboot/` holds the patch of the Secure Boot stub;
   `sp11-secureboot-theme` draws the menu shown while Secure Boot is on.
 - `images/`: the README's screenshot.

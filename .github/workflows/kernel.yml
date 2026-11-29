@@ -1,0 +1,98 @@
+# The SP11 kernel's channels on Copr (docs/pipeline.md, Kernel channels). A push to a kernel branch (sp11-kernel-*)
+# has Copr build the pinned kernel in the beta project; once the maintainer approves the run in the environment
+# kernel-signing, its boot image is signed and built there too. A push to main copies beta's builds of the kernel main
+# pins into the stable project. Every step is scripts/kernel-channel.sh; the only action used is GitHub's checkout.
+name: kernel
+
+on:
+  push:
+    branches: [main, 'sp11-kernel-*']
+    paths:
+      - linux-sp11
+      - sp11.conf
+      - payload/kernel-local
+      - 'payload/secureboot/**'
+      - rpm/sp11-kernel-secureboot.spec.in
+      - rpm/sp11-secureboot-stub.spec.in
+      - .github/workflows/kernel.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# One run at a time: a second push waits instead of submitting the same build again.
+concurrency:
+  group: kernel-channel
+  cancel-in-progress: false
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  build:
+    if: github.ref != 'refs/heads/main'
+    runs-on: ubuntu-24.04-arm
+    container: registry.fedoraproject.org/fedora:45
+    timeout-minutes: 355
+    outputs:
+      image: ${{ steps.status.outputs.image }}
+    steps:
+      - name: Tools
+        run: dnf -y -q install git-core curl rpm-build cpio diffutils dtc kmod python3 zstd xz copr-cli
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803  # v6.1.0
+      - name: Copr token
+        env:
+          COPR_CONFIG: ${{ secrets.COPR_CONFIG }}
+        run: install -D -m 0600 /dev/null "$HOME/.config/copr" && printf '%s\n' "$COPR_CONFIG" > "$HOME/.config/copr"
+      - name: Kernel in the beta project
+        run: scripts/kernel-channel.sh build
+      - name: Builds in the beta project
+        id: status
+        run: scripts/kernel-channel.sh status | tee -a "$GITHUB_OUTPUT"
+
+  sign:
+    needs: build
+    if: github.ref != 'refs/heads/main' && needs.build.outputs.image != 'succeeded'
+    runs-on: ubuntu-24.04-arm
+    container: registry.fedoraproject.org/fedora:45
+    environment: kernel-signing
+    timeout-minutes: 120
+    steps:
+      - name: Tools
+        run: dnf -y -q install git-core curl rpm-build cpio python3 copr-cli systemd-ukify sbsigntools openssl binutils diffutils
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803  # v6.1.0
+      - name: Copr token
+        env:
+          COPR_CONFIG: ${{ secrets.COPR_CONFIG }}
+        run: install -D -m 0600 /dev/null "$HOME/.config/copr" && printf '%s\n' "$COPR_CONFIG" > "$HOME/.config/copr"
+      - name: Signed image in the beta project
+        env:
+          SP11_MOK_KEY: ${{ secrets.SP11_MOK_KEY }}
+          SP11_MOK_PASSPHRASE: ${{ secrets.SP11_MOK_PASSPHRASE }}
+          SP11_MOK_CRT: ${{ vars.SP11_MOK_CRT }}
+          SP11_SKU: ${{ vars.SP11_SKU }}
+        run: |
+          # The key, unlocked in memory for this step only; the SKU picks the device tree (scripts/25).
+          K=/dev/shm/sp11-secureboot
+          trap 'shred -u "$K/sp11-mok.key" 2>/dev/null || true' EXIT
+          (umask 077 && mkdir -p "$K" && printf '%s\n' "$SP11_MOK_KEY" | openssl pkey -passin env:SP11_MOK_PASSPHRASE -out "$K/sp11-mok.key")
+          printf '%s\n' "$SP11_MOK_CRT" > "$K/sp11-mok.crt"
+          mkdir -p build && printf 'SP11_SKU="%s"\n' "$SP11_SKU" > build/hardware.env
+          SECUREBOOT_KEY_DIR=$K scripts/kernel-channel.sh sign
+
+  promote:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04-arm
+    container: registry.fedoraproject.org/fedora:45
+    timeout-minutes: 120
+    steps:
+      - name: Tools
+        run: dnf -y -q install git-core curl cpio python3 copr-cli
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803  # v6.1.0
+      - name: Copr token
+        env:
+          COPR_CONFIG: ${{ secrets.COPR_CONFIG }}
+        run: install -D -m 0600 /dev/null "$HOME/.config/copr" && printf '%s\n' "$COPR_CONFIG" > "$HOME/.config/copr"
+      - name: Copies in the stable project
+        run: scripts/kernel-channel.sh promote

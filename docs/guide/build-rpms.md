@@ -108,11 +108,10 @@ scripts/25-build-secureboot-rpms.sh
 ```
 
 This builds the boot stub from Fedora's systemd source RPM in a mock buildroot, packs it with the kernel and this
-unit's device tree into one file, signs it and packages it as `sp11-kernel-secureboot-<kernel version>`. It checks
-the signature and that the kernel and the device tree inside are the kernel package's files. Signing asks for the
-key's passphrase, so run the step in a terminal.
-`SECUREBOOT_STUB_RELEASE` and `SECUREBOOT_IMAGE_RELEASE` in `sp11.conf` version the stub and the package. The
-check together with the support RPM, in the extracted live root:
+unit's device tree into one file, signs it and packages it as `sp11-kernel-secureboot`, versioned like the kernel.
+It checks the signature and that the kernel and the device tree inside are the kernel package's files. Signing asks
+for the key's passphrase, so run the step in a terminal. `SECUREBOOT_STUB_RELEASE` and `SECUREBOOT_IMAGE_RELEASE` in
+`sp11.conf` version the stub and the package. The check together with the support RPM, in the extracted live root:
 
 ```bash
 scripts/26-verify-secureboot-rpms.sh

@@ -225,6 +225,10 @@ modules `devicetree-firmware` and `qcom-adsp`; its `os-release` says `VERSION_ID
   kernel RPM given as a file installs from `@commandline` (step 35 checks this). A global `[main] excludepkgs` in
   `libdnf5.conf.d` (support 1.6 to 2.7) also hides local RPMs of those names.
 - dnf5 has no `--disableexcludes`; the override is `dnf --setopt=disable_excludes='*' ...`.
+- From support 3.24 `91-sp11-kernel-copr.repo` gives the section `[copr:copr.fedorainfracloud.org:*:sp11-kernel*]`
+  an empty `excludepkgs=`, so the SP11 kernel's Copr projects (`docs/pipeline.md`, Kernel channels) may offer the
+  kernel packages: dnf5 5.4.7 applies the later file's value to the repositories the section names and 90's to every
+  other one (`dnf --dump-repo-config`, host, 2026-11-25).
 
 ### Rescue image and initramfs content
 

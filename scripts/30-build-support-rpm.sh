@@ -10,7 +10,7 @@ load_hardware
 # Bump with every change to the payload: the files this script installs from payload/, the spec template and the
 # sp11.conf values rendered into sp11.env. `dnf upgrade` acts on the version alone, so the guard below refuses to
 # rebuild the same version from other inputs.
-VERSION="3.23"
+VERSION="3.24"
 
 # What the payload is built from, apart from this unit's firmware and identity (device-bound by design): every
 # file directly under payload/ except the ISO templates and the kernel config fragment, the spec, the font's cell
@@ -158,8 +158,9 @@ install -m 0755 "$PAYLOAD_DIR/sp11-ucm-apply" "$STAGE/usr/libexec/sp11/sp11-ucm-
 install -m 0755 "$PAYLOAD_DIR/sp11-grub-modules" "$STAGE/usr/libexec/sp11/sp11-grub-modules"
 install -m 0755 "$PAYLOAD_DIR/sp11-grub-defaults" "$STAGE/usr/libexec/sp11/sp11-grub-defaults"
 # Fedora's stock kernels lack the SP11 patch set: no configured repository may offer them (local SP11 kernel RPMs stay
-# installable, which a global excludepkgs would block too).
+# installable, which a global excludepkgs would block too), but for the SP11 kernel's own Copr projects (3.24).
 install -D -m 0644 "$PAYLOAD_DIR/90-sp11-kernel.repo" "$STAGE/usr/share/dnf5/repos.override.d/90-sp11-kernel.repo"
+install -D -m 0644 "$PAYLOAD_DIR/91-sp11-kernel-copr.repo" "$STAGE/usr/share/dnf5/repos.override.d/91-sp11-kernel-copr.repo"
 install -D -m 0755 "$PAYLOAD_DIR/29_sp11_windows" "$STAGE/etc/grub.d/29_sp11_windows"
 install -m 0755 "$PAYLOAD_DIR/sp11-first-boot" "$STAGE/usr/libexec/sp11/sp11-first-boot"
 install -m 0755 "$PAYLOAD_DIR/sp11-bt-import-pairings" "$STAGE/usr/libexec/sp11/sp11-bt-import-pairings"

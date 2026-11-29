@@ -3,9 +3,11 @@
 # the SP11 patch set (the pinned commits of the kernel fork, the submodule linux-sp11, as step 10 writes them out, applied by kernel.spec as
 # linux-kernel-test.patch) and configuration additions (payload/$KERNEL_CONFIG_FRAGMENT, kernel.spec's kernel-local),
 # under buildid .sp11.<KERNEL_SP11_REV>. The result is Fedora's kernel package family, built in a mock buildroot of
-# the target release; nothing else about Fedora's kernel changes.
+# the target release; nothing else about Fedora's kernel changes. Packages of this uname already in build/rpms (a
+# local build, or Copr's that scripts/kernel-channel.sh downloaded) are checked, not rebuilt. With KERNEL_SRPM_ONLY=1
+# the step stops at the source RPM, which scripts/kernel-channel.sh hands to Copr.
 . "$(dirname "$0")/lib.sh"
-require_cmd rpm rpmbuild rpm2cpio cpio mock fdtget dtc modinfo depmod python3 zstd sha256sum
+require_cmd rpm rpm2cpio cpio fdtget dtc modinfo depmod python3 zstd sha256sum
 
 KDIR="$BUILD_DIR/kernel"
 SRPM_IN="$CACHE_DIR/$KERNEL_SRPM"
@@ -96,7 +98,7 @@ check_kernel_rpms() {
 }
 
 CACHED=$(rpm_of kernel-core)
-if [ -n "$CACHED" ] && [ "${FORCE:-0}" != 1 ]; then
+if [ -n "$CACHED" ] && [ "${FORCE:-0}" != 1 ] && [ "${KERNEL_SRPM_ONLY:-0}" != 1 ]; then
   if [ "$(rpm -qp --qf '%{VERSION}-%{RELEASE}.%{ARCH}' "$CACHED" 2>/dev/null)" = "$KERNEL_ABI" ]; then
     log "kernel RPMs already built: $(basename "$CACHED") and its family (FORCE=1 to rebuild); checking them"
     check_kernel_rpms; exit 0
@@ -105,6 +107,7 @@ if [ -n "$CACHED" ] && [ "${FORCE:-0}" != 1 ]; then
 fi
 
 ## 1. Fedora's sources plus the SP11 additions, in the slots kernel.spec provides for local builds
+require_cmd rpmbuild
 SRC="$KDIR/sources"
 rm -rf "$SRC"; mkdir -p "$SRC"
 ( cd "$SRC" && rpm2cpio "$SRPM_IN" | cpio -idm --quiet ) || die "cannot unpack $KERNEL_SRPM"
@@ -129,6 +132,8 @@ rpmbuild -bs --define "_topdir $TOP" --define "_sourcedir $SRC" --define "_srcrp
   || { tail -20 "$KDIR/srpm.log" >&2; die "rpmbuild -bs failed (log: $KDIR/srpm.log)"; }
 SP11_SRPM="$TOP/SRPMS/kernel-$KERNEL_FEDORA_VERSION-$KERNEL_RPM_RELEASE.src.rpm"
 [ -s "$SP11_SRPM" ] || die "rpmbuild -bs did not produce $(basename "$SP11_SRPM"): $(ls "$TOP/SRPMS")"
+if [ "${KERNEL_SRPM_ONLY:-0}" = 1 ]; then log "source RPM: $SP11_SRPM"; exit 0; fi
+require_cmd mock
 # shellcheck disable=SC2086 # KERNEL_MOCK_OPTS is a list of options
 mapfile -t BUILT < <(mock_rebuild_family "$SP11_SRPM" sp11-kernel $KERNEL_MOCK_OPTS)
 log "built: $(printf '%s ' "${BUILT[@]##*/}")"

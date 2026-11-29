@@ -24,11 +24,13 @@ and the posture probe. The sensor stack itself: `docs/sensors.md`.
   payload (source 0, the type cover; previous and new posture as le32). The postures: 03 laptop (attached), 01
   disconnected, 05 folded back, 04 folded canvas, and 00, outside the driver's enum, for about 3 s while the
   keyboard is being attached (logged once as `unknown device posture for type-cover: 0`, reported as tablet).
-- The fix, patch 0050 of the SP11 patch set, puts `&ssam_node_pos_tablet_switch` (`ssam:01:26:01:00:01`) in place
-  of the KIP node, not beside it: libinput 1.31 pairs every tablet-mode switch with the internal keyboard and
-  touchpad, and a static KIP switch left in tablet state would keep the attached touchpad suspended. Result:
-  "Microsoft Surface POS Tablet Mode Switch" reports SW_TABLET_MODE 1 detached or folded back and 0 attached, GNOME
-  offers the auto-rotate button, and libinput switches the keyboard and touchpad off while folded back.
+- The fix puts `&ssam_node_pos_tablet_switch` (`ssam:01:26:01:00:01`) in place of the KIP node, not beside it:
+  libinput 1.31 pairs every tablet-mode switch with the internal keyboard and touchpad, and a static KIP switch left
+  in tablet state would keep the attached touchpad suspended. Result: "Microsoft Surface POS Tablet Mode Switch"
+  reports SW_TABLET_MODE 1 detached or folded back and 0 attached, GNOME offers the auto-rotate button, and libinput
+  switches the keyboard and touchpad off while folded back.
+- The fix was an SP11 patch up to 7.3.5 revision 4 and is upstream's own from 7.3.6 on (`ee2e7315dedc`); with it
+  `f1db1b80190b` drops the group's SAM sensors HID node, which fails to probe on this model.
 - The KIP hub (`ssam:00:00:01:0e:00`, `surface_aggregator_hub`) waits for the same event, so the keyboard's,
   touchpad's and two more HID devices below it stay registered while the cover is detached (2026-11-23, 7.3.5
   revision 3). dracut 111 adds the drivers of a module's devices' parents, so the hub's driver is in every
@@ -54,3 +56,4 @@ and the posture probe. The sensor stack itself: `docs/sensors.md`.
 - 2026-09-21: the KIP switch found static; the POS switch (kernel revision 2 of v23.2) gives GNOME auto-rotation.
 - 2026-09-30: tablet mode, auto-rotation and automatic brightness confirmed on KDE Plasma.
 - 2026-11-23: the KIP hub's devices stay with the cover detached; dracut takes the hub's driver either way.
+- 2026-11-28: 7.3.6 carries the POS switch upstream; the SP11 patch dropped (7.3.6 revision 1).

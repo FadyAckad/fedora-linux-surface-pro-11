@@ -3,13 +3,6 @@
 . "$(dirname "$0")/lib.sh"
 require_cmd curl sha256sum git python3 tar xz cpio rpm2cpio dnf
 
-## Fedora live ISO (FEDORA_EDITION) + upstream CHECKSUM (one per product; all spins of a compose share one)
-fetch "$FEDORA_ISO_BASEURL/$FEDORA_CHECKSUM_NAME" "$CACHE_DIR/$FEDORA_CHECKSUM_NAME"
-fetch "$FEDORA_ISO_BASEURL/$FEDORA_ISO_NAME" "$CACHE_DIR/$FEDORA_ISO_NAME"
-( cd "$CACHE_DIR" && sha256sum -c --ignore-missing "$FEDORA_CHECKSUM_NAME" 2>/dev/null | grep -x "$FEDORA_ISO_NAME: OK" >/dev/null ) \
-  || die "Fedora ISO failed checksum verification"
-log "verified $FEDORA_ISO_NAME"
-
 ## Kernel: Fedora's own kernel source RPM for the target release, checksum pinned in sp11.conf (Koji keeps every build)
 fetch "$KERNEL_SRPM_URL" "$CACHE_DIR/$KERNEL_SRPM"
 verify_sha256 "$CACHE_DIR/$KERNEL_SRPM" "$KERNEL_SRPM_SHA256"
@@ -56,6 +49,20 @@ if [ ! -f "$KERNEL_PATCH_SERIES/.complete" ] || [ "${FORCE:-0}" = 1 ]; then
   touch "$KERNEL_PATCH_SERIES/.complete"
 fi
 log "SP11 patch set: $n commits, $KERNEL_PATCH_BASE..${KERNEL_PATCH_COMMIT:0:12}$([ -f "$(git -C "$G" rev-parse --git-path shallow)" ] && echo ' (shallow)')"
+
+## Secure Boot (scripts/25): Fedora's systemd source RPM, whose tarball the boot stub is built from (pinned in
+## sp11.conf). Fetched on every host, with or without a signing key: the download is small and the pin is checked.
+fetch "$SECUREBOOT_STUB_SRPM_URL" "$CACHE_DIR/$SECUREBOOT_STUB_SRPM"
+verify_sha256 "$CACHE_DIR/$SECUREBOOT_STUB_SRPM" "$SECUREBOOT_STUB_SRPM_SHA256"
+# The kernel channel's jobs on GitHub (scripts/kernel-channel.sh) build only the kernel and the boot stub.
+if [ "${KERNEL_ONLY:-0}" = 1 ]; then log "kernel sources present under $CACHE_DIR"; exit 0; fi
+
+## Fedora live ISO (FEDORA_EDITION) + upstream CHECKSUM (one per product; all spins of a compose share one)
+fetch "$FEDORA_ISO_BASEURL/$FEDORA_CHECKSUM_NAME" "$CACHE_DIR/$FEDORA_CHECKSUM_NAME"
+fetch "$FEDORA_ISO_BASEURL/$FEDORA_ISO_NAME" "$CACHE_DIR/$FEDORA_ISO_NAME"
+( cd "$CACHE_DIR" && sha256sum -c --ignore-missing "$FEDORA_CHECKSUM_NAME" 2>/dev/null | grep -x "$FEDORA_ISO_NAME: OK" >/dev/null ) \
+  || die "Fedora ISO failed checksum verification"
+log "verified $FEDORA_ISO_NAME"
 
 ## Audio release (ooaklee FullIO v19c)
 AUDIO_DIR="$CACHE_DIR/$AUDIO_RELEASE_TAG"; mkdir -p "$AUDIO_DIR"
@@ -114,8 +121,4 @@ fetch "$LIBDISPLAY_INFO_SRPM_URL" "$CACHE_DIR/$LIBDISPLAY_INFO_SRPM"
 verify_sha256 "$CACHE_DIR/$LIBDISPLAY_INFO_SRPM" "$LIBDISPLAY_INFO_SRPM_SHA256"
 fetch "$LIBDISPLAY_INFO_STOCK_URL" "$CACHE_DIR/$LIBDISPLAY_INFO_STOCK_RPM"
 verify_sha256 "$CACHE_DIR/$LIBDISPLAY_INFO_STOCK_RPM" "$LIBDISPLAY_INFO_STOCK_SHA256"
-## Secure Boot (scripts/25): Fedora's systemd source RPM, whose tarball the boot stub is built from (pinned in
-## sp11.conf). Fetched on every host, with or without a signing key: the download is small and the pin is checked.
-fetch "$SECUREBOOT_STUB_SRPM_URL" "$CACHE_DIR/$SECUREBOOT_STUB_SRPM"
-verify_sha256 "$CACHE_DIR/$SECUREBOOT_STUB_SRPM" "$SECUREBOOT_STUB_SRPM_SHA256"
 log "all sources present under $CACHE_DIR"

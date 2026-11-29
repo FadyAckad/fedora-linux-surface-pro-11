@@ -196,6 +196,35 @@ build_srpm() {
   printf '%s\n' "$srpm"
 }
 
+# secureboot_stub_pins — the Secure Boot stub's inputs (docs/secure-boot.md): Fedora's systemd source RPM, pinned in
+# sp11.conf, and the patches of payload/secureboot/stub/. Sets STUB_SRPM_IN, STUB_VERSION, STUB_TAG (what the stub
+# reports), STUB_EXPECT (the package's version-release), STUB_PATCHES and STUB_INPUTS (recorded in the package).
+secureboot_stub_pins() {
+  STUB_SRPM_IN="$CACHE_DIR/$SECUREBOOT_STUB_SRPM"
+  [ -s "$STUB_SRPM_IN" ] || die "missing $STUB_SRPM_IN (run scripts/10-fetch-sources.sh)"
+  verify_sha256 "$STUB_SRPM_IN" "$SECUREBOOT_STUB_SRPM_SHA256"
+  STUB_VERSION=$(rpm -qp --qf '%{VERSION}' "$STUB_SRPM_IN")
+  STUB_TAG="$STUB_VERSION-sp11.$SECUREBOOT_STUB_RELEASE"
+  STUB_EXPECT="$STUB_VERSION-$SECUREBOOT_STUB_RELEASE.fc$FEDORA_RELEASE"
+  STUB_PATCHES="$PAYLOAD_DIR/secureboot/stub"
+  ls "$STUB_PATCHES"/*.patch >/dev/null 2>&1 || die "no patch under $STUB_PATCHES"
+  STUB_INPUTS=$(printf '%s\n' "SECUREBOOT_STUB_SRPM_SHA256=$SECUREBOOT_STUB_SRPM_SHA256" \
+    | inputs_sha256 "$SPEC_DIR/sp11-secureboot-stub.spec.in" "$STUB_PATCHES")
+}
+
+# secureboot_stub_srpm — the stub's source RPM from the inputs secureboot_stub_pins set: the tarball out of Fedora's
+# source RPM and the patches. Prints its path. Step 25 rebuilds it in mock, scripts/kernel-channel.sh hands it to Copr.
+secureboot_stub_srpm() {
+  local src="$WORK_DIR/secureboot-stub-src"
+  rm -rf "$src"; mkdir -p "$src"
+  ( cd "$src" && rpm2cpio "$STUB_SRPM_IN" | cpio -idm --quiet "./systemd-$STUB_VERSION.tar.gz" ) \
+    || die "cannot unpack $SECUREBOOT_STUB_SRPM"
+  [ -s "$src/systemd-$STUB_VERSION.tar.gz" ] || die "$SECUREBOOT_STUB_SRPM does not carry systemd-$STUB_VERSION.tar.gz"
+  install -m 0644 "$STUB_PATCHES"/*.patch "$src/"      # applied by rpm/sp11-secureboot-stub.spec.in (%autosetup -p1)
+  build_srpm "$SPEC_DIR/sp11-secureboot-stub.spec.in" sp11-secureboot-stub "$src" \
+    VERSION="$STUB_VERSION" RELEASE="$SECUREBOOT_STUB_RELEASE" VERSION_TAG="$STUB_TAG" INPUTS="$STUB_INPUTS"
+}
+
 # mock_tail RESULTDIR — print the most informative log tail mock left behind.
 mock_tail() {
   local f

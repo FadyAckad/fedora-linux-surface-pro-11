@@ -114,12 +114,12 @@ Windows. Sleep and its wake sources: `docs/sleep.md`. The 5G modem: `docs/modem.
   after a crash recovery. And at a sleep the scan NetworkManager starts as it disconnects is aborted by the link
   going down: the chip's 11d scan stops and reports no country (`00`), which the driver took over as the known
   country.
-- Patch 0081 (7.2.11 revision 13): `ath12k_reg_11d_new_cc_event` keeps a known country when the 11d scan reports
+- Patch 0078 (7.2.11 revision 13): `ath12k_reg_11d_new_cc_event` keeps a known country when the 11d scan reports
   `00`, and `ath12k_mac_start` sends the known country, waits up to 500 ms for the firmware's answer that carries
   it, clears the `regd_updated` gate and applies it before the interfaces exist; without an answer the start goes on
   with a warning. Without the wait and the gate's release the answer is lost: `ath12k_regd_update` applies one
   answer per `regd_updated` cycle, and the interfaces added right after the start re-apply the rules last received.
-- With 0081 the first scan after a wake takes 8.5 s and the station is online after 13.2 to 13.5 s, with `DE` and
+- With 0078 the first scan after a wake takes 8.5 s and the station is online after 13.2 to 13.5 s, with `DE` and
   the 160 MHz link (2026-11-01; 21 s before). A boot has no country to restore and is online after about 27 s.
 - Wi-Fi at boot: since 7.2.13 the WCN7850's power sequencer drives the Wi-Fi enable line (TLMM 117) low at its
   probe, and the PCIe host's pwrctrl powers the chip up right before link training (upstream `dbd674ccf30f`, from a
@@ -185,17 +185,17 @@ Windows. Sleep and its wake sources: `docs/sleep.md`. The 5G modem: `docs/modem.
 - Supplies (`sp11-diag`): `ADP1` (Mains, the Surface Aggregator's `surface_charger`), `qcom-battmgr-ac`, `-bat`,
   `-usb` and `-wls` (pmic_glink's battery manager) and per USB-C connector `ucsi-source-psy-pmic_glink.ucsi.0N`
   (USB); `surface_battery` loads but patch 0048 keeps it from binding.
-- Patches 0068 and 0069 (the third fix of 7.2.11 revision 2 is upstream's own from 7.3.4 on): the battery has
-  `capacity` and UPower takes its percentage from it; a full battery on external power reads `Full`; unplugging or
-  plugging in a USB-C charger sends a `change` uevent for `qcom-battmgr-usb`, and UPower's `on-battery` follows at
-  once.
+- The three battery fixes of 7.2.11 revision 2 are upstream's own from 7.3.6 on (the supplies' change notice from
+  7.3.4, the capacity `f7c62ebfd912`, the full state `6c8098e04ee4`): the battery has `capacity` and UPower takes
+  its percentage from it; a full battery on external power reads `Full`; unplugging or plugging in a USB-C charger
+  sends a `change` uevent for `qcom-battmgr-usb`, and UPower's `on-battery` follows at once.
 - Not checked on the device since those patches: a full battery, and the Surface charger (`qcom-battmgr-ac` online,
   the `ucsi` supplies offline), which before them sent no uevent of its own on unplugging, so UPower kept
   `on-battery: no` until the next resume.
 
 ## Video codec
 
-- Iris (patch 0078): `qcom-iris-decoder` and `qcom-iris-encoder` appear as V4L2 devices, and GStreamer 1.28.7
+- Iris (patch 0075): `qcom-iris-decoder` and `qcom-iris-encoder` appear as V4L2 devices, and GStreamer 1.28.7
   registers `v4l2vp9dec`, `v4l2h264dec`, `v4l2h265dec`, `v4l2av1dec`, `v4l2h264enc` and `v4l2h265enc`. A 720p VP9
   clip (profile 0) decoded in hardware to the same 120 frames as libvpx in 0.44 s; a VP9 clip without an explicit
   format comes out as 12-bit 4:4:4 (profile 3).
@@ -207,7 +207,7 @@ Windows. Sleep and its wake sources: `docs/sleep.md`. The 5G modem: `docs/modem.
 ## USB-C data
 
 - A USB 3 stick (SanDisk 3.2Gen1) runs at 5000 Mb/s on both ports, plugged either way (`normal` or `reverse` in
-  `/sys/class/typec/portN/orientation`), since 7.2.15 revision 1 (patch 0084, 2026-11-03).
+  `/sys/class/typec/portN/orientation`), since 7.2.15 revision 1 (patch 0081, 2026-11-03).
 - Port 0 is `a600000.usb` behind the PS8830 retimer on `i2c@b8c000`, port 1 `a800000.usb` behind the one on
   `i2c@b9c000` (both at address 0x08). The retimer binds its lanes by its orientation bit alone: with the bit
   cleared it finds no pair (`RxDetect`).
@@ -216,7 +216,7 @@ Windows. Sleep and its wake sources: `docs/sleep.md`. The 5G modem: `docs/modem.
   first and the mode 30 ms later. Given the final word at once, the retimer passed the orientation on to the QMP
   PHY, but with the plug reversed no USB 3 link trained: the root port sat in `Polling` and the USB 2 port stayed
   unconnected. Replaying Windows' two writes on the live retimer of a stuck port brought the link to `U0` within a
-  second. Patch 0084 makes `ps883x` write the two steps whenever the retimer comes out of reset; a mode change on an
+  second. Patch 0081 makes `ps883x` write the two steps whenever the retimer comes out of reset; a mode change on an
   existing connection is written at once (`docs/kernel-patches.md`).
 - On 7.3.5 revision 3 USB-C carries no data until the ADSP driver runs (2026-11-23): started with
   `module_blacklist=qcom_q6v5_pas`, both xHCI controllers came up but the stick enumerated on neither port, either
@@ -229,7 +229,7 @@ Windows. Sleep and its wake sources: `docs/sleep.md`. The 5G modem: `docs/modem.
 
 - Microsoft Pluton (`tpmtool getdeviceinformation` under Windows: manufacturer `MSFT`, vendor `Pluton.TPM.Q`), a TPM
   2.0 with PCRs in the SHA-256 bank only. Linux reaches it through the TrustZone application `qcom.tz.mssecapp`: the
-  driver for that path, `tpm_qcom_mssecapp` (patches 0115 to 0117, from 7.3.5 revision 2), gives Fedora `/dev/tpm0`
+  driver for that path, `tpm_qcom_mssecapp` (patches 0111 to 0113, from 7.3.5 revision 2), gives Fedora `/dev/tpm0`
   and `/dev/tpmrm0`.
 - The TPM core sends `TPM2_Shutdown` at every restart and poweroff, which this TPM refuses (Under Linux, below). The
   kernel arguments still carry `systemd.tpm2_wait=0`.
@@ -288,7 +288,7 @@ Windows. Sleep and its wake sources: `docs/sleep.md`. The 5G modem: `docs/modem.
   s, the other commands 8 to 40 ms each, the null-hierarchy key of Fedora's `CONFIG_TCG_TPM2_HMAC=y` 0.15 s with its
   context save and flush; at runtime the self test takes 0.03 s. Registered in the probe (revision 2), the TPM held
   init back 3 s (`Run /init` at 3.72 s).
-- From revision 3 (0117) the probe queues the registration on `system_dfl_long_wq` and returns: the kernel runs init
+- From revision 3 (0113) the probe queues the registration on `system_dfl_long_wq` and returns: the kernel runs init
   at 0.63 s and the TPM arrives at about 4.3 s, in the initramfs (2026-11-23). An asynchronous probe would not help:
   `kernel_init()` waits for all async work (`async_synchronize_full()`) before it runs init. The initramfs's PCR 11
   measurement still runs with the TPM: PCR 11 is the stub's value extended with `enter-initrd`, `leave-initrd`,
