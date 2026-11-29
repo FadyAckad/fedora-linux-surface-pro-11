@@ -10,7 +10,8 @@ What each file and directory of the repository is. The build tree's caches and o
   registry from Windows, once, outside the pipeline. `47`/`48` build and verify the `libdisplay-info` RPM that
   HDR needs. `25`/`26` build and verify the signed boot image for Secure Boot, on a host with a signing key.
   `grub-font-cell.py` is step 30's helper for GRUB's font. `kernel-channel.sh` builds the kernel on Copr, run by
-  the workflow in `.github/workflows/kernel.yml` ([`docs/pipeline.md`](../pipeline.md), Kernel channels).
+  the workflow in `.github/workflows/kernel.yml`, whose verify job takes its stand-ins for a unit's data from
+  `.github/kernel-verify-standins.sh` ([`docs/pipeline.md`](../pipeline.md), Kernel channels).
 - `rpm/`: spec templates for `sp11-surface-support`, `sp11-iptsd`, the sensors stack (`hexagonrpc`, `libssc`,
   `iio-sensor-proxy`, `sp11-sensors`), `libdisplay-info`, and the Secure Boot stub and signed image
   (`sp11-secureboot-stub`, `sp11-kernel-secureboot`). The kernel uses Fedora's own `kernel.spec`.

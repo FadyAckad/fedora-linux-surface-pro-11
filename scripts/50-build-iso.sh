@@ -14,6 +14,9 @@ kernel_patch_pin
 load_hardware
 
 ISO="$CACHE_DIR/$FEDORA_ISO_NAME"; [ -s "$ISO" ] || die "missing $ISO (run scripts/10-fetch-sources.sh)"
+# LIVE_ROOT_ONLY=1 ends in section 4 with Fedora's live root and Fedora's own kernel-core in it, for steps 36 and 26
+# (the kernel workflow's verify job); it needs none of the SP11 RPMs.
+if [ "${LIVE_ROOT_ONLY:-0}" != 1 ]; then
 KERNEL_RPMS=()
 for n in $KERNEL_PKGS; do
   r=$(rpm_of "$n")
@@ -31,6 +34,7 @@ for n in hexagonrpc libssc iio-sensor-proxy sp11-sensors; do
   r=$(rpm_of "$n"); [ -n "$r" ] || die "$n RPM missing (run scripts/75-export-sensor-registry.sh once, then scripts/45-build-sensors-rpms.sh)"
   SENSOR_RPMS+=("$r")
 done
+fi
 [ "$SP11_DTB_SELECTED" = "$SP11_DTB" ] || die "hardware.env selects DTB $SP11_DTB_SELECTED, config expects $SP11_DTB"
 
 W="$WORK_DIR/iso"; ROOTFS="$W/rootfs"; OUT="$OUT_DIR/$OUTPUT_ISO_NAME"
@@ -133,6 +137,15 @@ if [ ${#STOCK_PKGS[@]} -gt 0 ]; then
   log "removing stock kernel packages: ${STOCK_PKGS[*]}"
   as_root rpm --root "$ROOTFS" -e --noscripts "${STOCK_PKGS[@]}" >"$W/rpm-erase.log" 2>&1 \
     || { cat "$W/rpm-erase.log" >&2; die "stock kernel removal failed"; }
+fi
+if [ "${LIVE_ROOT_ONLY:-0}" = 1 ]; then
+  # Steps 36 and 26 add the SP11 kernel next to an installed kernel-core with its vmlinuz, which the live image's
+  # kernel-uki-dtbloader is not: Fedora's own kernel-core of the pinned version (step 20's reference) takes its
+  # place, without its scripts and its modules package, as nothing boots this root.
+  as_root rpm --root "$ROOTFS" "${RPM_VERIFY[@]}" -i --noscripts --nodeps "$CACHE_DIR/$KERNEL_STOCK_CORE_RPM" >"$W/rpm-stock-core.log" 2>&1 \
+    || { cat "$W/rpm-stock-core.log" >&2; die "stock kernel-core install into the live root failed"; }
+  log "live root at $ROOTFS with ${KERNEL_STOCK_CORE_RPM%.rpm} (LIVE_ROOT_ONLY=1: no SP11 RPMs, no ISO)"
+  exit 0
 fi
 log "installing the SP11 kernel and RPMs into the live root"
 as_root rpm --root "$ROOTFS" "${RPM_VERIFY[@]}" -U --test --replacepkgs "${KERNEL_RPMS[@]}" "$SRPM" "$IRPM" "${SENSOR_RPMS[@]}" >"$W/rpm-test.log" 2>&1 \
