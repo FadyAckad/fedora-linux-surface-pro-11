@@ -52,9 +52,9 @@ when it signs. Alone, for a kernel that is already built:
 scripts/25-build-secureboot-rpms.sh
 ```
 
-The result is `build/rpms/sp11-kernel-secureboot-<kernel version>-1-1.fc45.aarch64.rpm`: the signed image for
-exactly that kernel build, with your certificate beside it. The check of the package together with the support
-RPM, in a copy of the live root:
+The result is `build/rpms/sp11-kernel-secureboot-<kernel version>-<kernel release>.2.fc45.aarch64.rpm`: the signed
+image for exactly that kernel build, with your certificate beside it. The check of the package together with the
+support RPM, in a copy of the live root:
 
 ```bash
 scripts/26-verify-secureboot-rpms.sh
@@ -65,7 +65,7 @@ scripts/26-verify-secureboot-rpms.sh
 Copy the support RPM (3.12 or later) and the image's RPM to Fedora and install them, with Secure Boot still off:
 
 ```bash
-sudo dnf install ./sp11-surface-support-3.19-1.fc45.aarch64.rpm ./sp11-kernel-secureboot-7.3.5-300.sp11.4.fc45.aarch64-1-1.fc45.aarch64.rpm
+sudo dnf install ./sp11-surface-support-3.24-1.fc45.aarch64.rpm ./sp11-kernel-secureboot-7.3.6-300.sp11.1.2.fc45.aarch64.rpm
 ```
 
 ```bash
@@ -185,11 +185,11 @@ without.
 ## The way back
 
 In the Surface UEFI, under `Security`, `Secure Boot`, `Change configuration`, select `None`. The usual entry
-starts after it. To take a signed image off as well, remove its package; its copies on the ESP and its menu
-entry go with it:
+starts after it. To take the signed images off as well, remove their packages; their copies on the ESP and their
+menu entries go with them:
 
 ```bash
-sudo dnf remove sp11-kernel-secureboot-7.3.5-300.sp11.4.fc45.aarch64
+sudo dnf remove 'sp11-kernel-secureboot*'
 ```
 
 The enrolled key stays in shim's list.

@@ -16,7 +16,8 @@ What each file is, for a user: `docs/guide/layout.md`. What matters to the pipel
   (`docs/sensors.md`), `sync-state-drivers.py`, step 20's check that the Denali device trees' rail and
   interconnect users all have a driver (`docs/kernel.md`), and `grub-font-cell.py`, step 30's fit of the GRUB
   console font to `gfxterm`'s cell and its check that the font holds the glyphs GRUB's menu draws
-  (`docs/fedora-media.md`).
+  (`docs/fedora-media.md`). `kernel-channel.sh` and `.github/workflows/kernel.yml` build the kernel on Copr (Kernel
+  channels).
 - `payload/`: the support RPM's payload, installed under `/usr/libexec/sp11`, `/etc/grub.d` and `/usr/lib/...`
   (the modem rule and GNSS feed in 5G builds only); `kernel-local`, a build input of step 20 and part of
   `KERNEL_SP11_REV` (the patch set itself is the kernel fork's, the submodule `linux-sp11` below); `sensors/`
@@ -57,6 +58,8 @@ never touches the host.
   and their absence on the others; the sleep hook's pause instead of a stop; `sp11-diag`'s denial search of the
   whole journal; the feed's own domain (the script's file context, GeoClue's connect rule naming it and no
   unconfined one, its notify rule, the relabel after a downgrade, a start from the standard library alone).
+- From 3.24 both paths ask the root's own dnf about a repository named as `dnf copr enable` names the Copr
+  projects': it may offer kernel packages, Fedora's repository still may not.
 
 ### Step 36: the kernel install
 
@@ -78,7 +81,12 @@ never touches the host.
 
 - Step 25 builds the boot stub and the signed image's add-on (`docs/secure-boot.md`). Every run checks the
   package it built or found: the signature against the certificate, the sections present and absent, the kernel
-  and device tree sections byte for byte against the `kernel-core` RPM, the requirement on that kernel.
+  and device tree sections byte for byte against the `kernel-core` RPM, the requirement on that kernel and, from
+  image release 2, the install-only provide.
+- From image release 2 the add-on is `sp11-kernel-secureboot` for every kernel, its version and release the
+  kernel's followed by its own (`SECUREBOOT_IMAGE_EVR`), and step 25 writes its source RPM as well, with the three
+  files as sources. A mock rebuild of that source RPM, as Copr builds it, carried the same paths, sizes, digests
+  and modes (2026-11-28).
 - Step 26 is not in `build-all.sh`: the live root must carry another kernel than the one under test. It
   installs the support RPM and, in one transaction, the kernel packages and the add-on, with a FAT filesystem
   on `/boot/efi`, and checks the copies on the ESP, the entries file and the menu (both through
@@ -124,6 +132,40 @@ store.
 The ISO keeps Fedora's libcamera; step 20 checks the kernel side: sensors, privacy LED, modules
 (`docs/camera.md`).
 
+## Kernel channels
+
+- Copr builds the SP11 kernel in two projects of the API token's account (`COPR_BETA` `sp11-kernel-beta`,
+  `COPR_STABLE` `sp11-kernel`, chroot `fedora-45-aarch64`): the beta project for the device round, the stable
+  project with copies of the builds that passed it. Copr keeps the five newest builds of a package in a project on
+  Pulp storage, as both are; Fedora Copr has no private projects (unlisted hides a project from the home page only).
+- `.github/workflows/kernel.yml` runs `scripts/kernel-channel.sh` in a Fedora 45 container on GitHub's arm64 runner,
+  one run at a time, on a push that touches the kernel's inputs (the gitlink, `sp11.conf`, `kernel-local`, the
+  stub's patch, the two spec templates, the workflow): on a branch `sp11-kernel-*` the build job and, once the
+  maintainer approves the run in the environment `kernel-signing` and the beta project lacks the image, the signing
+  job; on `main` the promotion. The only action it uses is GitHub's checkout, pinned by commit.
+- `build`: step 10 with `KERNEL_ONLY=1` (the kernel's inputs and systemd's source RPM), the chroot's build switches
+  from `KERNEL_MOCK_OPTS` (`copr-cli edit-chroot --rpmbuild-with/--rpmbuild-without`), step 20 with
+  `KERNEL_SRPM_ONLY=1`, the stub's source RPM from `secureboot_stub_srpm` when the beta project lacks the stub's
+  release; both submitted with `COPR_TIMEOUT`, then the five `KERNEL_PKGS` into `build/rpms` and step 20's checks on
+  them. A kernel the stable project has is not built again.
+- `sign`: the beta project's `kernel-core` and stub into `build/rpms` and `build/secureboot`, step 25 with the key
+  in `SECUREBOOT_KEY_DIR`, then `upload`: Copr builds the image's source RPM in the beta project, and its package
+  must carry step 25's files (`rpm -qp --dump`: paths, sizes, digests, modes). On GitHub the key is unlocked with
+  `openssl pkey` into `/dev/shm` for that step and shredded at its end.
+- `promote` (`copr-cli fork` of beta into stable, which copies the newest finished build of each package) runs only
+  when the beta project's newest kernel and image are those the checkout pins, and compares the copies' files with
+  beta's. `fetch` takes the beta project's kernel, stub and image for steps 25, 26 and 36 on the host; `status`
+  prints the pinned kernel's and image's states in the beta project.
+- Reads go to Copr's public API, writes through `copr-cli` (2.9 in Fedora 45); a run takes over what Copr already
+  has, waits for a build on its way and submits a failed one again. Copr's results keep a build's RPMs at its result
+  URL on Pulp storage too (the backend clears only the repository metadata), which the script reads them from.
+- Fedora Copr builds hold no user secrets and take no prebuilt RPMs (the server's `DIRECT_RPM_UPLOAD` is off): the
+  image goes in as a source RPM. Its normal builders have 140 GB of disk, high-performance ones are given on
+  request, a build may run 50 hours; the kernel-vanilla project's `fedora-45-aarch64` build of 7.3.0 took 49 minutes
+  (2026-10-18).
+- The device takes the channel's packages through support 3.24's dnf override (`docs/fedora-media.md`, The dnf5
+  repository override).
+
 ## Versions and content pins
 
 `CLAUDE.md` lists the version variables; here are rationale and enforcement.
@@ -156,7 +198,8 @@ The ISO keeps Fedora's libcamera; step 20 checks the kernel side: sensors, priva
   The add-on's input hash holds the stub's inputs, the `kernel-core` RPM's checksum, the device tree's name and
   the certificate's checksum, not the signature: `sbsign` records the signing time. The key directory
   (`SECUREBOOT_KEY_DIR`, `sp11-secureboot/` of the checkout) is ignored by git, the key in it encrypted: signing
-  needs a terminal for its passphrase.
+  needs a terminal for its passphrase. The kernel channel's signing job takes the key, still encrypted, and its
+  passphrase from the secrets of the GitHub environment `kernel-signing` (Kernel channels).
 
 Cache checks: steps 20, 25, 30, 40, 45 and 47 skip when the cached RPM matches, so a bump or a release switch
 rebuilds; `build_rpm`, `mock_rebuild` and `mock_rebuild_family` delete older RPMs of the same name, so
@@ -187,7 +230,7 @@ rebuilds; `build_rpm`, `mock_rebuild` and `mock_rebuild_family` delete older RPM
 - WSL2 Fedora 45 aarch64 on the Surface itself (12 cores, 11 GiB RAM), passwordless sudo, Windows at `/mnt/c`;
   `powershell.exe` interop serves the hardware detection and the registry export. The host's release matters only to
   step 40: with host and target both 45, `IPTSD_BUILD_MODE=auto` builds `sp11-iptsd` on the host; the kernel and the
-  sensors chain always build in mock.
+  sensors chain always build in mock (the kernel also on Copr, Kernel channels).
 - No Docker: the kernel and the cross-release packages build in mock buildroots of the target release; the
   kernel's root needs about 40 GiB on the same disk, hence the 80 GiB check in step 0.
 - `00-setup-host.sh` installs every tool, even those the stock WSL image lacks; its checks before the install

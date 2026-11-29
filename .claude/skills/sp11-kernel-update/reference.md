@@ -131,8 +131,10 @@ In a worktree whose submodule is not initialized, make the scratch clone from th
 (`$(dirname "$(git rev-parse --path-format=absolute --git-common-dir)")/linux-sp11`) and read the identity from
 it; section 4 initializes the worktree's submodule from the scratch clone.
 
-A point release of the same series has no merge (7.3.3 to 7.3.5: 1769 commits, fetched in 4 s), so the scratch
-clone serves the surveys and no second repository is needed. Its fetch still records the range's first commit as
+A point release of the same series has no merge (7.3.3 to 7.3.5: 1769 commits, fetched in 4 s), so the scratch clone
+serves the surveys and no second repository is needed. Fetch only `refs/tags/v$NEW` then: the series' first tag lies
+behind the excluded old tag, and asked for it kernel.org sends the whole history (7.3.5 to 7.3.6: 11.8 million
+objects announced, stopped; `v7.3.6` alone, 17771 objects). Its fetch still records the range's first commit as
 shallow although its parent, the old tag, is in the clone: until the entry is removed that commit is a root,
 `git merge-base` finds nothing and `git merge-tree` cannot be used. With `$R/linux` in place of `$R/linux2` in the
 surveys below:
@@ -354,17 +356,17 @@ SECUREBOOT_KEY_DIR=$(dirname "$(git rev-parse --path-format=absolute --git-commo
 ```
 
 Expected: `stub already built: sp11-secureboot-stub-<version>.aarch64.rpm` (the stub linked in section 4), the
-passphrase prompt, `add-on RPM: sp11-kernel-secureboot-<abi>-1-1.fc<n>.aarch64.rpm (17M); image <n> bytes,
-sections: ... signed` and `next: scripts/26-verify-secureboot-rpms.sh ...`. A second run signs nothing and says
-`add-on already built`. Then step 26, which the session runs:
+passphrase prompt, `add-on RPM: sp11-kernel-secureboot-<new>-<rel>.sp11.<rev>.2.fc<n>.aarch64.rpm (17M); image <n>
+bytes, sections: ... signed` and `next: scripts/26-verify-secureboot-rpms.sh ...`. A second run signs nothing and
+says `add-on already built`. Then step 26, which the session runs:
 
 ```bash
 scripts/26-verify-secureboot-rpms.sh > "build/logs/step26-$NEW-rev$REV.log" 2>&1; echo "step 26 rc=$?"; sed 's/\x1b\[[0-9;]*m//g' "build/logs/step26-$NEW-rev$REV.log" | grep -cE '^\[sp11\] +ok:'; sed 's/\x1b\[[0-9;]*m//g' "build/logs/step26-$NEW-rev$REV.log" | grep -E 'FAIL|ERROR|add-on verified'
 ```
 
 Expected: `step 26 rc=0`; 72 checks (7.3.5 revisions 3 and 4); `Secure Boot add-on verified with
-sp11-surface-support-<version> on an installed system: sp11-kernel-secureboot-<abi>-1-1...`; no `FAIL` or
-`ERROR` line.
+sp11-surface-support-<version> on an installed system: sp11-kernel-secureboot-<new>-<rel>.sp11.<rev>.2...`; no
+`FAIL` or `ERROR` line.
 
 Beyond step 20 (`ABI` is the new uname):
 
@@ -404,11 +406,14 @@ REPO=$(git config -f .gitmodules submodule.linux-sp11.url); git ls-remote "$REPO
 
 When the maintainer signed the series in place in this checkout's submodule and pushed from there (handoff.md), the
 submodule's HEAD is the pushed head: `git add linux-sp11` pins it. Otherwise fetch the pushed commit into the
-submodule (the rehearsal's commits stay in its repository, unreferenced). Then `kernel_rev_sha256` (section 4) into
+submodule (the rehearsal's commits stay in its repository, unreferenced): from the scratch clone when the maintainer
+signed and pushed there (7.3.6), as the id `git ls-remote` printed fixes the content and a depth fetch from GitHub
+sends the base's whole tree again (280 MB, over three minutes at 7.3.6); `FROM=origin` otherwise. Note the
+rehearsal head (`git rev-parse :linux-sp11`) first. Then `kernel_rev_sha256` (section 4) into
 `KERNEL_SP11_REV_SHA256`, the revision number unchanged:
 
 ```bash
-PUSHED=<the pushed head>; N=$(git -C "$R/linux" rev-list --count "v$NEW..HEAD"); [ "$(git -C linux-sp11 rev-parse HEAD)" = "$PUSHED" ] || { git -C linux-sp11 fetch -q --no-tags --depth=$((N + 1)) origin "$PUSHED" && git -C linux-sp11 checkout -q --detach "$PUSHED"; }; git add linux-sp11 && git rev-parse :linux-sp11
+PUSHED=<the pushed head>; FROM=$PWD/$R/linux; N=$(git -C "$R/linux" rev-list --count "v$NEW..HEAD"); [ "$(git -C linux-sp11 rev-parse HEAD)" = "$PUSHED" ] || { git -C linux-sp11 fetch -q --no-tags --depth=$((N + 1)) "$FROM" "$PUSHED" && git -C linux-sp11 checkout -q --detach "$PUSHED"; }; git add linux-sp11 && git rev-parse :linux-sp11
 ```
 
 ```bash
@@ -420,17 +425,19 @@ scripts/20-build-kernel.sh 2>&1 | sed 's/\x1b\[[0-9;]*m//g' | grep -E 'already b
 ```
 
 Expected: `SP11 patch set: <n> commits, v<new>..<head>`; two equal tree ids; `kernel RPMs already built: ...
-checking them` and step 20's configuration line, no `ERROR`.
+checking them` and step 20's configuration line, no `ERROR`. When Copr builds the revision (`docs/pipeline.md`,
+Kernel channels), step 20 with `KERNEL_SRPM_ONLY=1` instead, as the build job runs it: `source RPM: ...`, no
+`ERROR` (7.3.6: five seconds).
 
-The pushed branch in the submodule, read-only: signatures, and authors, dates and messages against the tested
-series (the maintainer's own new patches gain a `Signed-off-by` line, nothing else may differ):
+The pushed branch in the submodule, read-only: signatures, and authors, dates, messages and each commit's tree
+against the rehearsal's (the maintainer's own new patches gain a `Signed-off-by` line, nothing else may differ):
 
 ```bash
-BASE=$(sed -n 's/^KERNEL_PATCH_BASE_COMMIT="\([0-9a-f]*\)".*/\1/p' sp11.conf); git -C linux-sp11 log --format=%G? "$BASE..HEAD" | sort | uniq -c; diff <(git -C linux-sp11 log --reverse --format='%an <%ae>|%ad|%s%n%b' --date=raw "$BASE..HEAD") <(git -C "$R/linux" log --reverse --format='%an <%ae>|%ad|%s%n%b' --date=raw "v$NEW..HEAD")
+REH=<the rehearsal head>; BASE=$(sed -n 's/^KERNEL_PATCH_BASE_COMMIT="\([0-9a-f]*\)".*/\1/p' sp11.conf); git -C linux-sp11 log --format=%G? "$BASE..HEAD" | sort | uniq -c; diff <(git -C linux-sp11 log --reverse --format='%an <%ae>|%ad|%s%n%b' --date=raw "$BASE..HEAD") <(git -C linux-sp11 log --reverse --format='%an <%ae>|%ad|%s%n%b' --date=raw "$BASE..$REH"); diff <(git -C linux-sp11 log --format=%T "$BASE..HEAD") <(git -C linux-sp11 log --format=%T "$BASE..$REH") && echo 'same trees'
 ```
 
 Expected: `<n> G` (on `sp11/7.3.5` also 4 `N`: revision 4's commits, merged from a pull request on GitHub); only
-`Signed-off-by` lines in the diff. Then remove the rehearsal's series from `build/cache/kernel-patches/` (every
+`Signed-off-by` lines in the first diff; `same trees`. Then remove the rehearsal's series from `build/cache/kernel-patches/` (every
 directory but the pinned commit's). Before handing over the commit message, check that the change set applies
 onto the main checkout as it is now (it may have moved since the worktree was made; the new skill or other
 untracked files come on top):

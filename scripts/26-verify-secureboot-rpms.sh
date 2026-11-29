@@ -11,8 +11,7 @@
 . "$(dirname "$0")/lib.sh"
 load_hardware
 
-NAME="sp11-kernel-secureboot-$KERNEL_ABI"
-ADDON=$(ls -t "$RPM_DIR/$NAME"-[0-9]*."$FEDORA_ARCH".rpm 2>/dev/null | head -1 || true)
+ADDON=$(ls -t "$RPM_DIR/sp11-kernel-secureboot-$SECUREBOOT_IMAGE_EVR.$FEDORA_ARCH.rpm" 2>/dev/null | head -1 || true)
 if [ -z "$ADDON" ]; then
   log "no Secure Boot add-on for $KERNEL_ABI in $RPM_DIR (no signing key, or step 25 not run): nothing to verify"
   exit 0

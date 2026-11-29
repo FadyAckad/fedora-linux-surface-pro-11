@@ -71,8 +71,8 @@ release.
 5. `scripts/25-build-secureboot-rpms.sh` runs only with a Secure Boot signing key
    ([`docs/guide/secure-boot.md`](secure-boot.md)); without one it says so and builds nothing. It builds the boot
    stub, packs it with the kernel and the device tree into one signed file and packages that as
-   `sp11-kernel-secureboot-<kernel version>`, for an installed system; signing asks for the key's passphrase. The
-   ISO does not carry it.
+   `sp11-kernel-secureboot`, versioned like the kernel, for an installed system; signing asks for the key's
+   passphrase. The ISO does not carry it.
 6. `scripts/30-build-support-rpm.sh` builds `sp11-surface-support`: the firmware from the Windows DriverStore, the
    audio topology and UCM, the Wi-Fi board data, the Bluetooth address service, the boot policy (kernel-install
    plugin, dracut and module settings, the dnf override that keeps stock kernels off the system), the Windows GRUB

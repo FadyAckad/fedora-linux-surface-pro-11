@@ -46,7 +46,7 @@ a GRUB menu entry that chainloads the Windows Boot Manager, the tool, kernel-ins
 and GRUB block that start a kernel's signed boot image while Secure Boot is on (the
 sp11-kernel-secureboot packages carry the images), a dnf repository override
 that keeps Fedora's stock kernel packages (which lack the SP11 patch set) off the
-system, the first-boot finalizer and, built for the 5G SKU, a udev rule that keeps
+system and lets the SP11 kernel's Copr projects offer theirs, the first-boot finalizer and, built for the 5G SKU, a udev rule that keeps
 the modem's QMI port from ModemManager, a GNSS feed that passes the modem's
 positions to GeoClue, and a drop-in that makes ModemManager keep the modem across
 a system sleep.
@@ -141,6 +141,7 @@ fi
 /usr/lib/dracut/dracut.conf.d/90-sp11.conf
 /usr/lib/modules-load.d/sp11-scmi-cpufreq.conf
 /usr/share/dnf5/repos.override.d/90-sp11-kernel.repo
+/usr/share/dnf5/repos.override.d/91-sp11-kernel-copr.repo
 %dir /etc/sp11
 %config(noreplace) /etc/sp11/bluetooth-address
 /etc/sp11/sp11.env

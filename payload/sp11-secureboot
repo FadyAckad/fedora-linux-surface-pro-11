@@ -2,8 +2,9 @@
 # sp11-secureboot: the signed boot images of the Surface Pro 11 (docs/secure-boot.md).
 #
 # With Secure Boot on, Fedora's own boot entries start no kernel on this firmware. GRUB's chainloader does start
-# one signed file per kernel (/usr/lib/modules/<version>/sp11-secureboot.efi, package
-# sp11-kernel-secureboot-<version>): a stub that starts the kernel and reads the initramfs from the ESP.
+# one signed file per kernel (/usr/lib/modules/<version>/sp11-secureboot.efi, package sp11-kernel-secureboot of that
+# kernel's version; up to its release 1 sp11-kernel-secureboot-<version>): a stub that starts the kernel and reads the
+# initramfs from the ESP.
 #
 #   sync     copy every ready kernel's image and initramfs to the ESP, write GRUB's entries for them
 #            (/boot/grub2/sp11-secureboot.cfg) and the menu shown with Secure Boot on, and delete what belongs to
@@ -316,7 +317,7 @@ cmd_status() {
   # a kernel that came without its signed image is not offered while Secure Boot is on
   while IFS= read -r kver; do
     if [ -f "$MODULES/$kver/vmlinuz" ] && [ ! -f "$MODULES/$kver/$IMAGE" ]; then
-      echo "kernel:         $kver: no signed boot image (package sp11-kernel-secureboot-$kver is not installed)"
+      echo "kernel:         $kver: no signed boot image (no sp11-kernel-secureboot package of this kernel is installed)"
     fi
   done < <(ls -1 "$MODULES" 2>/dev/null | sort -rV)
   if [ -f "$GRUBCFG" ] && grep -q 'sp11-secureboot\.cfg' "$GRUBCFG"; then block=yes; fi

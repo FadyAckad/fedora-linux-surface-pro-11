@@ -11,8 +11,8 @@ removal, SELinux.
 - The result: Fedora's package family with the same names, provides and scriptlets (`kernel`, `kernel-core`,
   `kernel-modules{,-core,-extra,-internal}`, `kernel-uki-dtbloader`, `kernel-devel`, ...), uname
   `<version>-<release>.sp11.<rev>.fc<n>.aarch64`.
-- The tarball `linux-<version>.tar.xz` is the stable tag's tree (checked for every version built, 7.2.5 to 7.3.5).
-  Fedora's own `patch-<x.y>-redhat.patch` (86 files in 7.3.5) is applied before the series and shares only
+- The tarball `linux-<version>.tar.xz` is the stable tag's tree (checked for every version built, 7.2.5 to 7.3.6).
+  Fedora's own `patch-<x.y>-redhat.patch` (82 files in 7.3.6) is applied before the series and shares only
   `MAINTAINERS` with it.
 
 ### The builds, by revision
@@ -55,6 +55,7 @@ removal, SELinux.
 | 7.3.5 revision 2 | 2026-11-22 | `kernel-7.3.5-300.fc45` | A driver for the TPM behind the TrustZone application `qcom.tz.mssecapp` (`docs/hardware.md`, TPM) |
 | 7.3.5 revision 3 | 2026-11-23 | `kernel-7.3.5-300.fc45` | The TPM registered from a work item: the kernel's start does not wait for the TPM's first self test |
 | 7.3.5 revision 4 | 2026-11-24 | `kernel-7.3.5-300.fc45` | The LCD model's device tree (PWM backlight, the X1P64100's ten cores, video codec) and `scmi-cpufreq`'s all-boost frequency tables, from the fork's pull request 1; the OLED trees keep their content |
+| 7.3.6 revision 1 | 2026-11-28 | `kernel-7.3.6-300.fc45` | Rebased onto `v7.3.6` (four patches now upstream dropped, the POS tablet switch among them) |
 
 Revisions 1 to 11 are one count over 7.2.5 to 7.2.9; from 7.2.11 on a revision is named with its kernel version.
 Every revision but 2, 6 and 9 to 12 passed its device round (`docs/verified.md`); the fork branch head of each is
@@ -144,7 +145,7 @@ No listed feature uses the CDSP, but its fault showed that the boot votes were n
   devices they wait for. Whether a DSP is awake: a QMI ping over QRTR (the kernel-update skill's
   `sp11-dsp-ping.py`; CDSP node 10, ADSP node 5). Forcing the sync: write `1` without a newline to `state_synced`;
   the stuck CDSP answers at once.
-- The fix: `kernel-local` enables the video clock controller's driver, and patch 0086 disables the crypto engine's
+- The fix: `kernel-local` enables the video clock controller's driver, and patch 0083 disables the crypto engine's
   node in the Denali tree, since 7.3 marks its driver `BROKEN` (`df373d39c6f0`: the engine is shared with the secure
   world and the driver races with it). A disabled node is no user of the interconnect and casts no vote; on 7.2 the
   driver, limited to its hashes because its AES XTS and CTR failed the kernel's self-tests, voted 394 MB/s from its
@@ -158,7 +159,7 @@ No listed feature uses the CDSP, but its fault showed that the boot votes were n
   into a failed open's unregistration: the name server, holding `qrtr_node_lock` and the node's `ep_lock`, waited
   for the send lock, the probe for `ep_lock`, every QRTR user behind them. Three boots of 2026-11-05/06 sat 212 s in
   dracut-initqueue, udevd unkillable, and ran without battery, Wi-Fi and sensors until a long power press. Patch
-  0085 releases the lock before the unregistration: a blocked sender drops its packet and the probe fails as in the
+  0082 releases the lock before the unregistration: a blocked sender drops its packet and the probe fails as in the
   other boots. The name server's blocking send under `qrtr_node_lock` is left as is.
 
 ## Rebase to a new Fedora kernel
@@ -193,12 +194,25 @@ onto the new stable tag, whatever lies between (a stable tag contains every earl
   patch replaces with its own, and the patch takes both fixes in its form. The other changes meet none of the
   series' code (the WSA884x's hwmon range, Compander1's v2.5 addresses, UCSI's alternate-mode check, ath12k's PHY
   count, PERST# lines collected from bridge nodes only, which the Denali trees name in the root ports).
-- Fedora's side of 7.3.5: its patch reverts `910b828b22b7` ("phy: qcom: qmp-pcie: Skip PHY reset if already up", new
-  in 7.3; upstream's revert `9a07dfa7f6fe` is queued), so a PCIe PHY the firmware left running is reset at its first
-  start again (`docs/modem.md`, The link at boot). On the device (2026-11-19): FastRPC's assignment of the ADSP's
-  remote heap at its channel's probe (`9e47ad9c562e`) passes (`docs/sensors.md`, Kernel); the three PCIe links come
-  up at the first probe under the restored PHY reset and the iATU's DMA bypass bit (`efadda401c5c`); the QRTR lines
-  at a wake stay with `743b5c86276b`, which announces the services again.
+- 7.3.5 to 7.3.6 (7.3.6 revision 1): 28 stable commits touch files of the series; four patches dropped as upstream,
+  three adapted (`docs/kernel-patches.md`). 7.3.6 gives the Surface Pro 11 the POS tablet switch (`ee2e7315dedc`)
+  and drops its SAM sensors HID node (`f1db1b80190b`), reports the X1E80100 battery's capacity and a full battery
+  (`f7c62ebfd912`, `6c8098e04ee4`) and sets the DP debugfs connector pointer. The platform-profile patch sits next
+  to 7.3.6's handler list (`b66621ad2a8f`); the `max bpc` patch removes 7.3.6's state check (`54acd0c74eba`) with
+  the early state allocation it belongs to.
+- Neutral on this unit in 7.3.6: the WSA884x VI sense port declared with two channels (`a6093f98cbfc`), which the
+  Denali tree's `qcom,visense-channel-mask = <3>` already set; ath12k signalling a dropped regulatory event
+  (`f2576dc0f894`), which 0078's wait checks against the stored country; the PCIe SID map (`5121d76cb9dd`), which
+  only `ops_1_9_0` uses. For the device test: the battery's USB type (`a49f86cd1333`), pmic_glink's early rpmsg
+  probe (`0c79a829af36`), the DSPs' resource tables (`57e43df2e426`, `324103eb65ba`), the GPU's rail votes
+  (`eab0aff8965e`, `128a0edde507`), the RCG2 and Lucid Ole clock changes (`d4e8c6b9aef4`, `72f34d429f6e`,
+  `eb34e2804ce4`) and DPU's DSC and bandwidth changes (`6b93e8b453fa`, `480ba24aa340`).
+- Fedora's side of 7.3.5 and 7.3.6: its patch reverts `910b828b22b7` ("phy: qcom: qmp-pcie: Skip PHY reset if
+  already up", new in 7.3; upstream's revert `9a07dfa7f6fe` is queued, not in 7.3.6), so a PCIe PHY the firmware
+  left running is reset at its first start again (`docs/modem.md`, The link at boot). On the device (2026-11-19):
+  FastRPC's assignment of the ADSP's remote heap at its channel's probe (`9e47ad9c562e`) passes (`docs/sensors.md`,
+  Kernel); the three PCIe links come up at the first probe under the restored PHY reset and the iATU's DMA bypass
+  bit (`efadda401c5c`); the QRTR lines at a wake stay with `743b5c86276b`, which announces the services again.
 
 ### Procedure
 
@@ -213,16 +227,18 @@ onto the new stable tag, whatever lies between (a stable tag contains every earl
 3. Review: a clean merge is not a correct one; read every stable change to a file the series touches and compare
    the branches with `git range-diff`. At 7.2.6 `spi_geni_init()` lost its `out_pm` label, and the QSPI path's
    `goto out_pm` merged but did not compile; 7.2.6's SoundWire check `pn >= maxport` merged cleanly but refused the
-   CPS feedback port 13 (patch 0051).
+   CPS feedback port 13 (patch 0050).
 4. Compile on the host before the mock build: the directories the series touches and the DTBs, with Fedora's
    configuration plus `kernel-local` (under two minutes).
 5. Pin the patch set: `KERNEL_PATCH_BASE_COMMIT` in `sp11.conf`, the rehearsal head as the gitlink of `linux-sp11`
    (fetched from the scratch clone with `--depth=<commits + 1>`, checked out, `git add linux-sp11`; the branch line
    of `.gitmodules`), and `KERNEL_SP11_REV`: 1 for a new Fedora kernel version, the next number otherwise.
-6. Build before the push: step 10 reads the submodule, so the rehearsal head builds without a push; step 20's
-   sync-state check then covers Fedora's new configuration.
-7. Push after the device test and never rewrite the branch (the gitlink pins its head); a re-signed copy with the
-   tested tree (`git rev-parse <head>^{tree}`) keeps the revision number.
+6. A local build needs no push: step 10 reads the submodule, and step 20's sync-state check covers Fedora's new
+   configuration. Copr's build in the beta project reads the fork, so the series is signed and pushed first
+   (`docs/pipeline.md`, Kernel channels); a re-signed copy with the tested tree (`git rev-parse <head>^{tree}`)
+   keeps the revision number.
+7. Never rewrite a pushed branch (the gitlink pins its head): a fix the device test asks for is a new commit on top
+   and a new revision.
 
 ## Install and removal
 

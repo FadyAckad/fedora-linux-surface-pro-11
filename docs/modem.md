@@ -29,10 +29,10 @@ holds no profile); mobile data on 2026-10-29 with a nano-SIM.
 
 ## Device tree
 
-- `x1e80100-microsoft-denali-oled-5g.dts` (patch 0070): the OLED tree plus the CRD's PCIe 5 block: `vreg_wwan` on
+- `x1e80100-microsoft-denali-oled-5g.dts` (patch 0067): the OLED tree plus the CRD's PCIe 5 block: `vreg_wwan` on
   TLMM 221 (on at boot), `pcie5` and `pcie5_phy` with `vreg_l3i_0p8` and `vreg_l3e_1p2`, reset on TLMM 149, CLKREQ#
-  on 150, WAKE# on 151 (patch 0114, The link at boot); the OLED tree's compatibles, model "(OLED, 5G)".
-- `vreg_wwan` (`SDX_VPH_PWR`) is `regulator-always-on` and not PCIe 5's `vddpe-3v3` supply (patch 0080): the qcom
+  on 150, WAKE# on 151 (patch 0110, The link at boot); the OLED tree's compatibles, model "(OLED, 5G)".
+- `vreg_wwan` (`SDX_VPH_PWR`) is `regulator-always-on` and not PCIe 5's `vddpe-3v3` supply (patch 0077): the qcom
   driver switches a controller's supplies off when a sleep takes the link down (host deinit), so as the slot supply
   it took the modem's power in every deep sleep (7.2.11 revisions 4 to 8). Now the modem keeps its power through a
   sleep (Across a sleep).
@@ -88,7 +88,7 @@ holds no profile); mobile data on 2026-10-29 with a nano-SIM.
   (pciehp) reported nothing within 229 s.
 - A reboot from a boot without the modem gave another such boot twice. A shutdown of ten seconds brought the modem
   back (owner, 2026-11-14), as did a Windows session and, once, a reboot into revision 3.
-- From 7.3.3 revision 5 the controller's driver probes again itself (0113). When the host initialization times out
+- From 7.3.3 revision 5 the controller's driver probes again itself (0109). When the host initialization times out
   and the controller's node names the WAKE# line, a work item waits up to 20 s for the line (polled every 100 ms,
   the GPIO held only for the wait) and has the bus probe the controller again, up to three times, 5 s apart; a list
   keeps a probe that fails meanwhile from scheduling a second work item. Its lines in the kernel's log:
@@ -99,7 +99,7 @@ holds no profile); mobile data on 2026-10-29 with a nano-SIM.
   modem was on the bus 8.1 s after the kernel's start, ModemManager's modem at 31.8 s.
 - The wait is not in the probe: the driver probes asynchronously, and `do_init_module()` waits for every
   asynchronous probe, so each module load of that time would wait with it.
-- The 5G tree names the line in PCIe 5's controller node (0114: `wake-gpios` on TLMM 151, with its pin state)
+- The 5G tree names the line in PCIe 5's controller node (0110: `wake-gpios` on TLMM 151, with its pin state)
   and not, as the CRD's, in the root port's: there the PCI core arms it as the port's wake-up interrupt
   (`pci_configure_of_wake_gpio()`), and whether the modem should wake the tablet is open.
 - In `/sys/kernel/debug/gpio` nine PMIC chips come before the pin controller, and one read returns only the
@@ -147,7 +147,7 @@ holds no profile); mobile data on 2026-10-29 with a nano-SIM.
   cannot carry that: the connection came up with the carrier's addresses but carried nothing, the modem forwarded
   none of the packets it took (ModemManager's counters: 48 bytes per connection), and the NTBs it sent ended as IPv4
   header errors (`IpInHdrErrors`; an NTB starts with `NCMH`).
-- Patch 0079 gives the modem's IDs the generic channel set with the data channels named `IP_HW0_MBIM`, for
+- Patch 0076 gives the modem's IDs the generic channel set with the data channels named `IP_HW0_MBIM`, for
   `mhi_wwan_mbim`, without `IP_SW0`: one network device, `wwan0`. ModemManager 1.24.2 lists
   `wwan0 (net), wwan0mbim0 (mbim)` and connects session 0 on `wwan0`. Its driver check for MBIM data ports knows
   only `cdc_mbim` and `mhi_net`, but no connect path calls it; upstream (c3ef78cc, 1.25.95-dev) accepts
@@ -160,7 +160,7 @@ holds no profile); mobile data on 2026-10-29 with a nano-SIM.
 
 ## Across a sleep
 
-- The modem keeps its power through a deep sleep (patch 0080, from 7.2.11 revision 9); the link still goes down.
+- The modem keeps its power through a deep sleep (patch 0077, from 7.2.11 revision 9); the link still goes down.
   ModemManager's quick suspend/resume (`--test-quick-suspend-resume`, from support 3.9 a drop-in on its unit in 5G
   builds: `/usr/lib/systemd/system/ModemManager.service.d/sp11-quick-suspend-resume.conf`) keeps the modem object
   across the sleep, which works only for a modem that stays powered: terse mode at the suspend, a state sync at the
@@ -178,7 +178,7 @@ holds no profile); mobile data on 2026-10-29 with a nano-SIM.
 - A modem that lost its power in a sleep (7.2.11 revisions 4 to 8, `vreg_wwan` the slot supply) comes back through
   `mhi-pci-generic`'s recovery: `Resuming from non M3 state (RESET)` and `failed to resume device: -22`, its WWAN
   ports about 1.5 s later, its main processor on QRTR 13 s after the wake, its answer to ModemManager's MBIM open 33
-  to 36 s after the wake (0.5 s after a driver reload without a power cycle). Patch 0071 restarts a modem busy at a
+  to 36 s after the wake (0.5 s after a driver reload without a power cycle). Patch 0068 restarts a modem busy at a
   suspend started within 15 s of a wake through that recovery instead of aborting the suspend (`docs/sleep.md`).
 
 ## Open

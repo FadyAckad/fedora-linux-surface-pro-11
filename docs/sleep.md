@@ -12,7 +12,7 @@ own behaviour across a sleep is in `docs/modem.md`, the sensor streams' in `docs
   TLMM GPIO 2 (`wakeup-event-action = EV_ACT_DEASSERTED`: opening wakes, closing does not) and the volume keys on
   PM8550 GPIO 6 and 8; both USB controllers (`a600000.usb`, `a800000.usb`); the four tsens thermal sensors; the
   ADSP and CDSP remoteprocs. Not armed: `smp2p-adsp` and `smp2p-cdsp` (upstream default), the Surface Aggregator.
-- The TLMM's GPIO wake interrupts stay on its summary interrupt, not on the PDC (patch 0087): 7.3 routes them
+- The TLMM's GPIO wake interrupts stay on its summary interrupt, not on the PDC (patch 0084): 7.3 routes them
   through the PDC again (it reverted 7.2's X1E80100 bypass with its PDC rework), and on 7.3.3 revision 1 a suspend
   started with the lid open ended after 2 s, woken by the lid's interrupt (2026-11-08); with the bypass it held
   (2026-11-09). Since 7.3.3 every suspend logs `qcom-pcie 1c08000.pcie: Timeout waiting for L2 entry! LTSSM: 0x11`
@@ -64,7 +64,7 @@ own behaviour across a sleep is in `docs/modem.md`, the sensor streams' in `docs
   compiled but was not tested.
 - A suspend that `mhi-pci-generic` refuses (`failed to suspend device: -16`; the MHI core refuses while ModemManager
   probes a restarted modem) makes systemd fall back to `s2idle`: revision 4's night, woken by an ADSP notice and
-  suspended again 26 s later, drew 1.40 W (2026-10-28). Patch 0071 powers a busy modem down for the suspend instead
+  suspended again 26 s later, drew 1.40 W (2026-10-28). Patch 0068 powers a busy modem down for the suspend instead
   (`device busy, powering it down for system suspend`).
 - The Surface Aggregator's hub can refuse a suspend as well: on 2026-11-12 (7.3.3 revision 3) a suspend started
   20 s after a wake waited 9 s for the EC's answer to its display-off notice (`ssam_serial_hub_pm_prepare`
@@ -159,7 +159,7 @@ so a kernel figure never includes the firmware's part; journald's wall clock doe
 - The PCIe links: each controller's link resume costs 0.31 to 0.36 s by construction (`qcom_pcie_perst_deassert()`'s
   100 ms, `dw_pcie_wait_for_link()`'s 90 ms polling steps, the 100 ms post-training wait). Platform devices lack
   `power.async_suspend` (`is_async()` in `drivers/base/power/main.c`), and without `CONFIG_PM_ADVANCED_DEBUG` (off
-  in Fedora's configuration) there is no `power/async` attribute to switch at runtime. Patch 0083 calls
+  in Fedora's configuration) there is no `power/async` attribute to switch at runtime. Patch 0080 calls
   `device_enable_async_suspend()` in `qcom_pcie_probe()`: the three controllers suspend and resume side by side,
   each still after its parent and suppliers and before its root port and endpoints, which were async already. The
   suspend side runs the same code to the same end state (the links down, the votes released).
@@ -168,7 +168,7 @@ so a kernel figure never includes the firmware's part; journald's wall clock doe
   0.2 to 0.3 s for its restart: 0.73 s of the kernel's remaining 1.35 s.
 - The touch controller: `g6ts_resume()` (patch 0043) ran the 500 and 300 ms delays of `g6ts_power_on()` inside the
   PM callback and scheduled the recovery work, which 100 ms later powered the controller off and on again on its
-  hardware path, so the callback's power-on was thrown away. Patch 0082 leaves the power-on to the recovery work,
+  hardware path, so the callback's power-on was thrown away. Patch 0079 leaves the power-on to the recovery work,
   once.
 - User space: logind sends `PrepareForSleep(false)`, on which mutter and gsd-power light the panel, only when
   systemd-sleep exits. ooaklee's pen hook (`sp11-iptsd-restart`, up to 3.1.0-3) polled for the hidraw node in its

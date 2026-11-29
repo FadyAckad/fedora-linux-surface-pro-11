@@ -74,14 +74,22 @@ GRUB's behaviour under Secure Boot, what it protects, known issues. The build st
   and signs the file with `sbsign`. The image has no `.cmdline` and no `.initrd` section; `--hwids=""` keeps
   ukify from adding a hardware-ID table from the host's systemd. Its `.linux` and `.dtb` sections are byte for
   byte the package's files. It is 17.9 MB for 7.3.5 revision 1.
-- Package `sp11-kernel-secureboot-<uname -r>`, with the kernel's version in its name so that several install
-  side by side: `/usr/lib/modules/<version>/sp11-secureboot.efi`, `.der` (the certificate) and `.info` (the
-  kernel's checksum, the device tree, the stub, the certificate's checksum). It requires `kernel-core` of that
-  version; `kernel-core-uname-r` would also be met by `kernel-uki-dtbloader`.
+- Package `sp11-kernel-secureboot`: `/usr/lib/modules/<version>/sp11-secureboot.efi`, `.der` (the certificate) and
+  `.info` (the kernel's checksum, the device tree, the stub, the certificate's checksum). It requires `kernel-core`
+  of that version; `kernel-core-uname-r` would also be met by `kernel-uki-dtbloader`.
+- From its release 2 one name serves every kernel, versioned like the kernel and followed by its own release
+  (`7.3.6-300.sp11.1.2` for 7.3.6 revision 1) and install-only like a kernel module package
+  (`installonlypkg(kernel-module)`): `dnf upgrade` installs a new kernel's image next to the older ones, also after
+  the kernel, and dnf's limit of three kernels removes an image with its kernel (stand-in packages, dnf5 5.4.7,
+  2026-11-25). Up to release 1 the name carried the kernel's version, and `dnf upgrade` never brought a new one;
+  such a package stays until its kernel goes.
 - The key directory (`SECUREBOOT_KEY_DIR`, default `sp11-secureboot/` of the checkout: `sp11-mok.key`,
-  `sp11-mok.crt`) is kept out of git by `.gitignore`, which also ignores `sp11-mok.key` anywhere in the tree. Only
-  `sbsign` in step 25 reads the private key: it enters no mock root, no RPM and no file under `build/`. Without the
-  directory step 25 builds nothing and step 26 has nothing to check.
+  `sp11-mok.crt`) is kept out of git by `.gitignore`, which also ignores `sp11-mok.key` anywhere in the tree. On the
+  host only `sbsign` in step 25 reads the private key: it enters no mock root, no RPM and no file under `build/`.
+  Without the directory step 25 builds nothing and step 26 has nothing to check.
+- The kernel channel's signing job (`docs/pipeline.md`, Kernel channels) uses a copy: the key file, still encrypted,
+  and its passphrase are secrets of the GitHub environment `kernel-signing`, which a job receives only once the
+  maintainer approved its run; the job unlocks the key into `/dev/shm` for step 25 and shreds it at the step's end.
 - The private key is kept encrypted with its owner's passphrase (PKCS#8, scrypt). `sbsign` asks for the passphrase
   on the terminal; step 25 stops with a message when it has to sign without one, so a session without a terminal
   hands that step to the owner.

@@ -39,7 +39,7 @@ probe. The kernel commits are in `docs/kernel-patches.md` (7.3.3 revisions 3 and
   for 0.18 s; the DSPPs reserved again and the backlight off for 1065 ms. From the first black to the steady
   login screen 2.3 s; no mode set at the login.
 - From revision 4 every mode set reserves the DSPPs of the CRTC's mixers while mixers with a free DSPP are left
-  (0112), and only a CRTC without them needs a mode set for a gamma table or a CTM (0111). Recorded the same
+  (0108), and only a CRTC without them needs a mode set for a gamma table or a CTM (0107). Recorded the same
   day: the DSPPs reserved from Plymouth's picture on, no mode set at the login screen's start, at the login or
   while Night Light came and went; no flashing picture at boot or logout (owner).
 - What stays a mode set, with the backlight off for about 1.06 s: a switch between SDR and HDR and a login into
@@ -63,7 +63,7 @@ agree on both halves (`src/backends/native/meta-output-kms.c`, `src/backends/met
 | EOTF PQ | connector property `HDR_OUTPUT_METADATA` | HDR static metadata with type 1 and `pq` |
 
 - The kernel: up to 7.3.3 revision 2 the msm driver attaches neither property and sends a VSC packet only for
-  YUV 4:2:0. Revision 3 carries the DisplayPort HDR series (0088–0109): `max bpc`, `Colorspace` and
+  YUV 4:2:0. Revision 3 carries the DisplayPort HDR series (0085–0105): `max bpc`, `Colorspace` and
   `HDR_OUTPUT_METADATA` on eDP-1, DP-1 and DP-2, the BT.2020 VSC packet and the HDR static metadata packet, HDR
   only at 10 bits per colour, HDR streams kept out of PSR.
 - The library: Fedora's libdisplay-info 0.3.0 searches CTA-861 extension blocks only and reads just the header
@@ -97,7 +97,7 @@ agree on both halves (`src/backends/native/meta-output-kms.c`, `src/backends/met
 - The HDR series is not merged (second version of 2026-10-09, changes asked for): the next rebase takes
   upstream's current version instead of these commits.
 - Not exercised on this unit: 0035's link-rate quirk under the series (the 5G SKU's panel reports its rates
-  itself), PSR with HDR (`msm.psr_enabled=1`; 0105 keeps the peripheral flush for a stream outside PSR), HDR on
+  itself), PSR with HDR (`msm.psr_enabled=1`; 0101 keeps the peripheral flush for a stream outside PSR), HDR on
   an external display.
 - The login screen at full brightness after an HDR session: the session leaves the backlight at 4095, that
   level is restored at the next boot, and the login screen kept it (2026-11-13, revision 4).

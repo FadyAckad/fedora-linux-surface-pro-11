@@ -17,7 +17,7 @@ License: GPL-2.0 like the kernel files they modify; `mshw0485_touch.c` and its h
 
 Dates and Fedora kernels: the revision table in `docs/kernel.md`. One row per revision, with the head of the fork
 branch it was pushed as and the patches it added, by the numbers of its own branch; a rebase names the patches it
-dropped or adapted by the numbers of the branch it started from (Contents uses `sp11/7.3.5`'s). Adapted commits
+dropped or adapted by the numbers of the branch it started from (Contents uses `sp11/7.3.6`'s). Adapted commits
 carry an `[sp11: ...]` note after their trailers that names the source and the change.
 
 | Revision | Fork head | What it added |
@@ -45,22 +45,25 @@ carry an `[sp11: ...]` note after their trailers that names the source and the c
 | 7.3.5 revision 1 | `sp11/7.3.5` `1b01078e` | rebased onto `v7.3.5`: 0003 (the pmic_glink altmode worker) and 0071 (the charger supplies' change notice) dropped as upstream since 7.3.4; 0046, the AudioReach patch, on 7.3.4's unmap and position fixes (`docs/kernel.md`, Rebase) |
 | 7.3.5 revisions 2 and 3 | `d18c8996` | 0115 and 0116, the TPM behind `qcom.tz.mssecapp` (`docs/hardware.md`, TPM); 0117, its registration from a work item. Revision 2 was committed as `8de86335` and pushed with revision 3 |
 | 7.3.5 revision 4 | `67d93d33` | 0118–0121 from the fork's pull request 1 for the X1P64100 LCD model, of which this project has no unit: Dale Whinham's backlight and `x1p64100.dtsi`, Friedrich Schrödter's `scmi-cpufreq` change, the pull request's video codec. Merged by GitHub's rebase merge: new ids, no signature, the tested authors, dates, messages and changes |
+| 7.3.6 revision 1 | `sp11/7.3.6` `c36a83ed` | rebased onto `v7.3.6`: 0050 (the POS tablet switch), 0068 and 0069 (the battery's capacity and full state) and 0089 (the DP debugfs connector pointer) dropped as upstream in 7.3.6; 0040 (the platform profile), 0074 (the boot-up bandwidth vote) and 0091 (`max bpc`) adapted (`docs/kernel.md`, Rebase) |
 
-The maps across the two rebases onto 7.3, for the older numbers in the rows above and in `docs/verified.md`:
+The maps across the rebases since 7.2.15, for the older numbers in the rows above and in `docs/verified.md`:
 
 - `sp11/7.2.15` to `sp11/7.3.3`: 0001–0012 unchanged, 0014–0017 to 0013–0016, 0022–0030 to 0017–0025, 0032–0078 to
   0026–0072, 0082–0096 to 0073–0087; 0088 new.
 - `sp11/7.3.3` to `sp11/7.3.5`: 0001 and 0002 unchanged, 0004–0070 to 0003–0069, 0072–0116 to 0070–0114.
+- `sp11/7.3.5` to `sp11/7.3.6`: 0001–0049 unchanged, 0051–0067 to 0050–0066, 0070–0088 to 0067–0085, 0090–0121 to
+  0086–0117.
 
 ## Contents
 
-The patches by number in `sp11/7.3.5`, with their origin and what each is needed for.
+The patches by number in `sp11/7.3.6`, with their origin and what each is needed for.
 
 | Patches | What | Origin | Needed for |
 |---|---|---|---|
 | 0001 | EFI stub: signal the before-ExitBootServices event group | Johan Hovold (T14s workaround, applies to every arm64 machine) | boot (kept until a boot without it is tested) |
 | 0002 | UCSI connector worker on a freezable workqueue | Abel Vesa | USB-C across suspend (the pmic_glink altmode worker's fix is upstream since 7.3.4) |
-| 0003–0005 | rpmsg announce order, an rpmsg helper to open an endpoint during probe (needed by 0005), QRTR SMD open/close races | Stephan Gerhold | ADSP services (audio, battery, sensors); 0005's probe deadlock is fixed by 0085 |
+| 0003–0005 | rpmsg announce order, an rpmsg helper to open an endpoint during probe (needed by 0005), QRTR SMD open/close races | Stephan Gerhold | ADSP services (audio, battery, sensors); 0005's probe deadlock is fixed by 0082 |
 | 0006 | x1e80100 machine driver match data (Dell XPS 13 channel map) | Abel Vesa | prerequisite of 0047 |
 | 0007 | qcom_battmgr request input checks | Jens Glathe | battery |
 | 0008 | WCN7850 Bluetooth: drop the unused baud-rate event | Cheng Jiang | Bluetooth |
@@ -79,49 +82,46 @@ The patches by number in `sp11/7.3.5`, with their origin and what each is needed
 | 0044–0047 | SoundWire feedback ports, AudioReach speaker protection graph, WSA8845 and LPASS macros, x1e80100 VI/CPS backends | geocausa (SP11X1e-audio), ported by Leon Silcott | speakers, microphone (the LPASS macros on upstream's PM-clock drivers since 7.3.3 revision 1) |
 | 0048 | surface_battery: no second battery on the SP11 | Justin White | battery |
 | 0049 | Denali device tree: touch controller, audio feedback links, volume keys, USB PHY re-init, no cluster idle states | x1e-nixos, ooaklee, Leon Silcott | touch, audio, volume keys, suspend |
-| 0050 | POS tablet-mode switch for the Surface Pro 11 | this repository | tablet mode, auto-rotation |
-| 0051 | SoundWire: accept the controller's highest master port again (7.2.6's port check refuses it) | this repository | speakers (the CPS feedback of the speaker protection) |
-| 0052–0054 | CAMSS binding resources, OV13858 and VD55G0 bindings, the X1E80100 camera nodes (camera clock controller, CAMSS, CCI) | turbineBMW | cameras |
-| 0055 | camera sensors: IMX681 driver, OV13858 device-tree support and Surface Pro 11 mode, VD55G0 (STMicroelectronics' GPL driver) | turbineBMW | cameras |
-| 0056, 0057, 0060 | CAMSS: unwind failed stream starts, X1E80100 C-PHY links, the Denali C-PHY sequence observed on the device | turbineBMW | front camera |
-| 0058, 0061 | Denali device tree: camera rails, clocks, CCI buses and CAMSS endpoints of the three cameras; the IR illuminator on the PM8550 flash controller | turbineBMW | cameras |
-| 0059 | provenance record of the camera sources | turbineBMW | — |
-| 0062 | OV13858: retry the first register write after power-up | turbineBMW | rear camera |
-| 0063 | IMX681: exposure through the 24-bit coarse integration register | Leon Silcott (ooaklee) | front camera exposure |
-| 0064 | Denali device tree: the front camera's privacy LED on GPIO 225 | this repository | the light next to the front camera while it streams |
-| 0065 | IMX681: the frame length at `0x033d`, the sensor's line time, an exposure margin of 8 lines | this repository | a third more exposure at 30 fps; the vertical blanking sets the frame rate |
-| 0066 | OV13858: the lowest pixel rate from the lowest link frequency | this repository | the rear camera's line and exposure times in libcamera |
-| 0067 | IMX681: the controls applied at stream start under the control handler's lock | this repository | no race with control changes at stream start |
-| 0068 | qcom_battmgr: the `capacity` property on X1E80100, lost when the variant got its own property table | Liviu Nicoara | the battery percentage from the kernel |
-| 0069 | qcom_battmgr: `Full` instead of `Not charging` for a full battery on external power | Bjorn Andersson | the battery state on the charger |
-| 0070 | Device tree of the 5G SKU: the OLED tree plus the Snapdragon X65 modem on PCIe 5 (supply switch on TLMM 221, reset 149, CLKREQ# 150), as on the CRD | this repository | the 5G modem and its GNSS receiver (`docs/modem.md`) |
-| 0071 | MHI PCI: power a busy modem down for system suspend instead of aborting it | this repository | deep sleep shortly after a wake (no `s2idle` fallback) |
-| 0072 | Type-C mux: initialize the orientation switch array | Haobo Cheng (posted 2026-08-04) | the orientation switch chain (not the reversed plug) |
-| 0073–0077 | Adreno GMU shutdown idle check, boot-up bandwidth vote, devfreq idle time, scheduler priority, preemption records across suspend | Jie Zhang, Akhil P Oommen (posted 2026-10-24) | GPU stability around its idle power-downs, a little power while awake |
-| 0078 | Denali device tree: the video codec with the Surface's firmware | this repository | hardware video decoding and encoding |
-| 0079 | MHI PCI: the Surface Pro 11 5G modem's data channels for the MBIM driver | this repository | mobile data (`docs/modem.md`) |
-| 0080 | 5G device tree: the modem's supply stays on through a system sleep | this repository | mobile data back within seconds of a wake (`docs/modem.md`, Across a sleep) |
-| 0081 | ath12k: a known country kept when the 11d scan reports none, restored when a radio starts | this repository | the first Wi-Fi scan after a wake with the country known (`docs/hardware.md`, Wi-Fi) |
-| 0082 | MSHW0485 touch: no power-on in the resume callback; the recovery work powers the controller, once | this repository | 0.8 s less in a wake's resume phase (`docs/sleep.md`, Wake) |
-| 0083 | PCIe (qcom): the controllers suspend and resume asynchronously | this repository | the three links resumed side by side, about 0.65 s less in a wake |
-| 0084 | PS8830 retimer: the connection announced 30 ms before its mode | this repository | USB 3 with the plug reversed (`docs/hardware.md`, USB-C data) |
-| 0085 | QRTR SMD: the probe's send lock released before a failed open's unregistration | this repository | boots that sat 212 s in dracut-initqueue and ran without battery, Wi-Fi and sensors (`docs/kernel.md`, Sync state and the CDSP) |
-| 0086 | Denali device tree: the crypto engine's node disabled | this repository | no user of the interconnect without a driver, since 7.3 marks the engine's driver `BROKEN` (`docs/kernel.md`, Sync state and the CDSP) |
-| 0087 | X1E80100 pin controller: GPIO wake interrupts stay on the TLMM summary interrupt, not the PDC (7.2's state) | this repository | a suspend with the lid open that holds; 7.3's PDC wake path woke it at once (`docs/sleep.md`) |
-| 0088, 0089 | DP: hot-plug state updates serialized, the debugfs connector pointer initialized | Xilin Wu (posted 2026-09-30; 0088 in msm-next) | prerequisites of 0090–0109 |
-| 0090–0092 | DRM core: `max bpc` attached before a connector has a state, and by the bridge connector for non-HDMI chains | Xilin Wu (posted 2026-10-09) | 10 bits per colour on DP and eDP |
-| 0093–0109 | DP and eDP: the output bit depth, the BT.2020 VSC packet, the HDR static metadata packet, `Colorspace` and `HDR_OUTPUT_METADATA`; stream enable, PHY power and the eDP capability read reworked | Xilin Wu (posted 2026-10-09) | HDR (`docs/display.md`) |
-| 0110, 0111 | DPU: a mixer's DSPP pointer cleared when a mode set leaves it without one; a mode set asked for only by a CRTC that has a CTM or gamma LUT and no DSPP (in place of 0016's forced mode set) | Dmitry Baryshkov (posted 2026-10-24) | no mode set when a gamma table or CTM comes or goes |
-| 0112 | DPU: the mixers' DSPPs reserved with every mode set while mixers with a free one are left | this repository | a compositor's first gamma table without a mode set and the panel's power cycle (`docs/display.md`) |
-| 0113 | PCIe (qcom): the controller probed again, from a work item, once an endpoint whose link missed the probe asserts WAKE# | this repository | the 5G modem in a boot where it is not ready at the first probe (`docs/modem.md`, The link at boot) |
-| 0114 | 5G device tree: the modem's WAKE# (TLMM 151) in PCIe 5's controller node, with its pin state | this repository | 0113's wait for the modem |
-| 0115 | QSEECOM: a client device for the TrustZone application `qcom.tz.mssecapp` | this repository | 0116 |
-| 0116 | TPM: `tpm_qcom_mssecapp`, the TPM 2.0 behind `qcom.tz.mssecapp` (ACPI start method 14's CRB) | this repository | the TPM under Linux (`docs/hardware.md`, TPM) |
-| 0117 | TPM: `tpm_qcom_mssecapp` registers the chip from a work item | this repository | a kernel start that does not wait for the TPM's first self test |
-| 0118 | LCD device tree: a `pwm-backlight` on the PMK8550 PWM with its supply and enable lines; the panel's compatible and enable line move from the common file into the two board files | Dale Whinham (dwhinham/linux-sp11) | the LCD model's brightness (reported by owners of LCD units, not tested here) |
-| 0119 | `x1p64100.dtsi`: `hamoa.dtsi` without the two cores the X1P64100 lacks, for the LCD tree | Dale Whinham (dwhinham/linux-sp11) | the LCD model's ten cores without PSCI's refusal of CPUs 7 and 11 (reported) |
-| 0120 | scmi-cpufreq: a frequency table made only of boost entries is used as regular frequencies | Friedrich Schrödter (dwhinham/linux-sp11) | frequency scaling on the LCD model's clusters 1 and 2 (reported) |
-| 0121 | LCD device tree: the video codec enabled with `qcvss8380.mbn`, as in the OLED tree | Openanonwriter (the fork's pull request 1) | hardware video on the LCD model (reported) |
+| 0050 | SoundWire: accept the controller's highest master port again (7.2.6's port check refuses it) | this repository | speakers (the CPS feedback of the speaker protection) |
+| 0051–0053 | CAMSS binding resources, OV13858 and VD55G0 bindings, the X1E80100 camera nodes (camera clock controller, CAMSS, CCI) | turbineBMW | cameras |
+| 0054 | camera sensors: IMX681 driver, OV13858 device-tree support and Surface Pro 11 mode, VD55G0 (STMicroelectronics' GPL driver) | turbineBMW | cameras |
+| 0055, 0056, 0059 | CAMSS: unwind failed stream starts, X1E80100 C-PHY links, the Denali C-PHY sequence observed on the device | turbineBMW | front camera |
+| 0057, 0060 | Denali device tree: camera rails, clocks, CCI buses and CAMSS endpoints of the three cameras; the IR illuminator on the PM8550 flash controller | turbineBMW | cameras |
+| 0058 | provenance record of the camera sources | turbineBMW | — |
+| 0061 | OV13858: retry the first register write after power-up | turbineBMW | rear camera |
+| 0062 | IMX681: exposure through the 24-bit coarse integration register | Leon Silcott (ooaklee) | front camera exposure |
+| 0063 | Denali device tree: the front camera's privacy LED on GPIO 225 | this repository | the light next to the front camera while it streams |
+| 0064 | IMX681: the frame length at `0x033d`, the sensor's line time, an exposure margin of 8 lines | this repository | a third more exposure at 30 fps; the vertical blanking sets the frame rate |
+| 0065 | OV13858: the lowest pixel rate from the lowest link frequency | this repository | the rear camera's line and exposure times in libcamera |
+| 0066 | IMX681: the controls applied at stream start under the control handler's lock | this repository | no race with control changes at stream start |
+| 0067 | Device tree of the 5G SKU: the OLED tree plus the Snapdragon X65 modem on PCIe 5 (supply switch on TLMM 221, reset 149, CLKREQ# 150), as on the CRD | this repository | the 5G modem and its GNSS receiver (`docs/modem.md`) |
+| 0068 | MHI PCI: power a busy modem down for system suspend instead of aborting it | this repository | deep sleep shortly after a wake (no `s2idle` fallback) |
+| 0069 | Type-C mux: initialize the orientation switch array | Haobo Cheng (posted 2026-08-04) | the orientation switch chain (not the reversed plug) |
+| 0070–0074 | Adreno GMU shutdown idle check, boot-up bandwidth vote, devfreq idle time, scheduler priority, preemption records across suspend | Jie Zhang, Akhil P Oommen (posted 2026-10-24) | GPU stability around its idle power-downs, a little power while awake |
+| 0075 | Denali device tree: the video codec with the Surface's firmware | this repository | hardware video decoding and encoding |
+| 0076 | MHI PCI: the Surface Pro 11 5G modem's data channels for the MBIM driver | this repository | mobile data (`docs/modem.md`) |
+| 0077 | 5G device tree: the modem's supply stays on through a system sleep | this repository | mobile data back within seconds of a wake (`docs/modem.md`, Across a sleep) |
+| 0078 | ath12k: a known country kept when the 11d scan reports none, restored when a radio starts | this repository | the first Wi-Fi scan after a wake with the country known (`docs/hardware.md`, Wi-Fi) |
+| 0079 | MSHW0485 touch: no power-on in the resume callback; the recovery work powers the controller, once | this repository | 0.8 s less in a wake's resume phase (`docs/sleep.md`, Wake) |
+| 0080 | PCIe (qcom): the controllers suspend and resume asynchronously | this repository | the three links resumed side by side, about 0.65 s less in a wake |
+| 0081 | PS8830 retimer: the connection announced 30 ms before its mode | this repository | USB 3 with the plug reversed (`docs/hardware.md`, USB-C data) |
+| 0082 | QRTR SMD: the probe's send lock released before a failed open's unregistration | this repository | boots that sat 212 s in dracut-initqueue and ran without battery, Wi-Fi and sensors (`docs/kernel.md`, Sync state and the CDSP) |
+| 0083 | Denali device tree: the crypto engine's node disabled | this repository | no user of the interconnect without a driver, since 7.3 marks the engine's driver `BROKEN` (`docs/kernel.md`, Sync state and the CDSP) |
+| 0084 | X1E80100 pin controller: GPIO wake interrupts stay on the TLMM summary interrupt, not the PDC (7.2's state) | this repository | a suspend with the lid open that holds; 7.3's PDC wake path woke it at once (`docs/sleep.md`) |
+| 0085 | DP: hot-plug state updates serialized | Xilin Wu (posted 2026-09-30, in msm-next) | prerequisite of 0086–0105 |
+| 0086–0088 | DRM core: `max bpc` attached before a connector has a state, and by the bridge connector for non-HDMI chains | Xilin Wu (posted 2026-10-09) | 10 bits per colour on DP and eDP |
+| 0089–0105 | DP and eDP: the output bit depth, the BT.2020 VSC packet, the HDR static metadata packet, `Colorspace` and `HDR_OUTPUT_METADATA`; stream enable, PHY power and the eDP capability read reworked | Xilin Wu (posted 2026-10-09) | HDR (`docs/display.md`) |
+| 0106, 0107 | DPU: a mixer's DSPP pointer cleared when a mode set leaves it without one; a mode set asked for only by a CRTC that has a CTM or gamma LUT and no DSPP (in place of 0016's forced mode set) | Dmitry Baryshkov (posted 2026-10-24) | no mode set when a gamma table or CTM comes or goes |
+| 0108 | DPU: the mixers' DSPPs reserved with every mode set while mixers with a free one are left | this repository | a compositor's first gamma table without a mode set and the panel's power cycle (`docs/display.md`) |
+| 0109 | PCIe (qcom): the controller probed again, from a work item, once an endpoint whose link missed the probe asserts WAKE# | this repository | the 5G modem in a boot where it is not ready at the first probe (`docs/modem.md`, The link at boot) |
+| 0110 | 5G device tree: the modem's WAKE# (TLMM 151) in PCIe 5's controller node, with its pin state | this repository | 0109's wait for the modem |
+| 0111 | QSEECOM: a client device for the TrustZone application `qcom.tz.mssecapp` | this repository | 0112 |
+| 0112 | TPM: `tpm_qcom_mssecapp`, the TPM 2.0 behind `qcom.tz.mssecapp` (ACPI start method 14's CRB) | this repository | the TPM under Linux (`docs/hardware.md`, TPM) |
+| 0113 | TPM: `tpm_qcom_mssecapp` registers the chip from a work item | this repository | a kernel start that does not wait for the TPM's first self test |
+| 0114 | LCD device tree: a `pwm-backlight` on the PMK8550 PWM with its supply and enable lines; the panel's compatible and enable line move from the common file into the two board files | Dale Whinham (dwhinham/linux-sp11) | the LCD model's brightness (reported by owners of LCD units, not tested here) |
+| 0115 | `x1p64100.dtsi`: `hamoa.dtsi` without the two cores the X1P64100 lacks, for the LCD tree | Dale Whinham (dwhinham/linux-sp11) | the LCD model's ten cores without PSCI's refusal of CPUs 7 and 11 (reported) |
+| 0116 | scmi-cpufreq: a frequency table made only of boost entries is used as regular frequencies | Friedrich Schrödter (dwhinham/linux-sp11) | frequency scaling on the LCD model's clusters 1 and 2 (reported) |
+| 0117 | LCD device tree: the video codec enabled with `qcvss8380.mbn`, as in the OLED tree | Openanonwriter (the fork's pull request 1) | hardware video on the LCD model (reported) |
 
 ## Left out of v23.2
 
@@ -137,8 +137,8 @@ Nothing here drives hardware the feature table depends on; in parentheses, what 
   `clk_ignore_unused` and `pd_ignore_unused` the unused clocks went off and the boot worked, but `cxsd` stayed at 0
   in a sleep and the eDP pixel clock logged "rcg didn't update its configuration" twice at the display's enable.
 - The PCIe ASPM API series and ath12k's MAC-from-device-tree hack (Wi-Fi and NVMe, also after resume).
-- v23.2's camera stack (far too dark): revision 6 carries turbineBMW's instead (0052–0063 in the current
-  numbering), revision 7 the privacy LED (0064).
+- v23.2's camera stack (far too dark): revision 6 carries turbineBMW's instead (0051–0062 in the current
+  numbering), revision 7 the privacy LED (0063).
 - The spi-hid series (the MSHW0485 driver frames HID-over-SPI itself) and the uncalled
   `qcom_geni_spi_biosref_xfer()` helper.
 - Debug output (DP, QMP combo, drm_dp_helper, UCSI), the DPU underflow colour, DP audio (Denali's sound card has no
