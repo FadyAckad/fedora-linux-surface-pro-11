@@ -176,9 +176,9 @@ The ISO keeps Fedora's libcamera; step 20 checks the kernel side: sensors, priva
   DriverStore of six placeholder ELF files, which step 30 takes by name (148 KB against the unit's 11 MB).
 - The job in a privileged fedora:45 container on the host, the workspace another owner's as on GitHub
   (2026-11-29): steps 36 and 26 passed with their 40 and 72 checks for 7.3.6 revision 1, in 7 minutes with the
-  ISO cached. On GitHub the first runs failed step 36's menu check: the Windows entry's generator, scanning the
-  runner's own ESP, wrote a `mount` warning into `grub.cfg` (support 3.25 fixes it; `docs/fedora-media.md`, GRUB
-  image, font and modules).
+  ISO cached. On GitHub it passes from support 3.25 on, in 7 minutes with the ISO's download (2026-11-29); the
+  first runs failed step 36's menu check, where the Windows entry's generator, scanning the runner's own ESP, had
+  written a `mount` warning into `grub.cfg` (`docs/fedora-media.md`, GRUB image, font and modules).
 - The device takes the channel's packages through support 3.24's dnf override (`docs/fedora-media.md`, The dnf5
   repository override).
 - In GitHub's container jobs root runs git in a workspace that belongs to the runner's user, and git refuses such a
