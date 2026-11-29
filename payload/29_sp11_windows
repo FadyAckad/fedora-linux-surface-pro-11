@@ -31,9 +31,11 @@ for dev in $(blkid -c /dev/null -o device -t TYPE=vfat 2>/dev/null); do
   else
     tmp=$(mktemp -d)
     hit=""
-    if mount -o ro "$dev" "$tmp" 2>/dev/null; then
+    # This script's output is grub.cfg: mount writes some warnings to stdout ("Can't mount, would change RO state"
+    # for an ESP another mount namespace holds read-write), and one apostrophe there leaves grub.cfg unparsable.
+    if mount -o ro "$dev" "$tmp" >/dev/null 2>&1; then
       [ -f "$tmp/$bootmgr" ] && hit=1
-      umount "$tmp"
+      umount "$tmp" >/dev/null
     fi
     rmdir "$tmp"
     if [ -n "$hit" ]; then found_dev=$dev; break; fi
