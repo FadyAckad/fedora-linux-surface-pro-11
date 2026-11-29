@@ -293,3 +293,11 @@ One entry per round; the facts each established live in the topic notes.
   charge and state. By hand (owner): the round's checks, the keyboard folded back, charging, power modes and HDR.
 - Found: one new kind of kernel error, the GPU's `Mx Level … not found in the RPMh list`, in a vote table that
   only A8xx GPUs receive (`docs/display.md`, Known issues).
+
+## Support 3.25: the Windows entry's generator (2026-11-30)
+
+- Installed: 3.25 over 3.24 with dnf; kernel 7.3.6 revision 1, Secure Boot on.
+- Confirmed: the upgrade rebuilt `grub.cfg` and left no `grub.cfg.new`; the Windows entries of `grub.cfg` and the
+  Secure Boot menu unchanged, on Windows' EFI partition, which the generator mounts as Fedora keeps it unmounted.
+  By hand (owner): Windows started from the rebuilt menu, through shim and GRUB as in the boot before (Windows'
+  measured-boot log).
