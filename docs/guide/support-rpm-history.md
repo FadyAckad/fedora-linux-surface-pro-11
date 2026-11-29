@@ -91,3 +91,7 @@ in [`docs/verified.md`](../verified.md).
   alone instead of to any unconfined service ([`docs/gnss.md`](../gnss.md)). A first build of 3.23 lacked the
   rule for systemd's notify socket, so the feed's start timed out; the second build was confirmed, and the third,
   which only corrects a comment in its uninstall script, is the one released.
+- 3.24: dnf may take the SP11 kernel's packages from its Copr projects (`sp11-kernel` and the test channel
+  `sp11-kernel-beta`), which the kernel override otherwise excludes like those of every other repository
+  ([`docs/fedora-media.md`](../fedora-media.md), The dnf5 repository override); `sp11-secureboot` names the signed
+  image's package by its new name, `sp11-kernel-secureboot`.

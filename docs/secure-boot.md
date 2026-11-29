@@ -90,6 +90,9 @@ GRUB's behaviour under Secure Boot, what it protects, known issues. The build st
 - The kernel channel's signing job (`docs/pipeline.md`, Kernel channels) uses a copy: the key file, still encrypted,
   and its passphrase are secrets of the GitHub environment `kernel-signing`, which a job receives only once the
   maintainer approved its run; the job unlocks the key into `/dev/shm` for step 25 and shreds it at the step's end.
+  The first image signed there (7.3.6 revision 1, 2026-11-29) started through shim on the device, and the TPM
+  opened the root as under the images signed on the host: PCR 7 records the certificate that verified the image,
+  and that is the same.
 - The private key is kept encrypted with its owner's passphrase (PKCS#8, scrypt). `sbsign` asks for the passphrase
   on the terminal; step 25 stops with a message when it has to sign without one, so a session without a terminal
   hands that step to the owner.
@@ -228,3 +231,4 @@ GRUB's behaviour under Secure Boot, what it protects, known issues. The build st
   encrypted root opened by a key sealed in the TPM against PCR 7; confirmed on the device.
 - 2026-11-25: the cause of shim's loader not returning (shim's loader), from five trace rounds on the device;
   the same after a firmware update; left without a local fix.
+- 2026-11-29: the first image signed by the kernel channel's job on GitHub, confirmed on the device.

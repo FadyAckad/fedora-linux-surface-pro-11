@@ -105,6 +105,11 @@ agree on both halves (`src/backends/native/meta-output-kms.c`, `src/backends/met
   (`HFI_H2F_MSG_GX_BW_PERF_VOTE`), `hangcheck recover` follows 3 s later with gnome-shell as the offending
   task, and the session goes on. Seen in one of five boots on 2026-11-12 (7.3.3 revision 3, HDR off, 25 s
   after the boot) and in one boot on 2026-11-13 (revision 4, an HDR session, within the boot's first minute).
+- From 7.3.6 the GPU driver logs `Mx Level <n> not found in the RPMh list` with the MX rail's levels at every boot
+  (revision 1, 2026-11-29), without effect here: 7.3.6's `eab0aff8965e` builds the dependency votes from the GPU's
+  OPP table, whose levels above 1.1 GHz exceed MX's highest (`TURBO_L1`, 416), and stops at the first. Only A8xx
+  GMUs receive that table (`a8xx_hfi_send_perf_table`); the X1-85 is `ADRENO_7XX_GEN2`, its GMU gets the GX and CX
+  votes only. Mainline's `86f80884fb7f` (no stable tag) takes MX's highest level instead, which ends the lines.
 
 ## The display probe
 
@@ -126,3 +131,4 @@ agree on both halves (`src/backends/native/meta-output-kms.c`, `src/backends/met
   revision 4 built with the DSPPs reserved in every mode set.
 - 2026-11-13: the starts of revision 3 and 4 recorded: two mode sets before the login screen settles on
   revision 3, none on revision 4; its round passed. The GPU hang at login seen once more.
+- 2026-11-29: 7.3.6 revision 1 on the device: a new MX vote error at boot, without effect on the X1-85.

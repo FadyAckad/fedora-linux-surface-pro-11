@@ -203,10 +203,12 @@ onto the new stable tag, whatever lies between (a stable tag contains every earl
 - Neutral on this unit in 7.3.6: the WSA884x VI sense port declared with two channels (`a6093f98cbfc`), which the
   Denali tree's `qcom,visense-channel-mask = <3>` already set; ath12k signalling a dropped regulatory event
   (`f2576dc0f894`), which 0078's wait checks against the stored country; the PCIe SID map (`5121d76cb9dd`), which
-  only `ops_1_9_0` uses. For the device test: the battery's USB type (`a49f86cd1333`), pmic_glink's early rpmsg
-  probe (`0c79a829af36`), the DSPs' resource tables (`57e43df2e426`, `324103eb65ba`), the GPU's rail votes
-  (`eab0aff8965e`, `128a0edde507`), the RCG2 and Lucid Ole clock changes (`d4e8c6b9aef4`, `72f34d429f6e`,
-  `eb34e2804ce4`) and DPU's DSC and bandwidth changes (`6b93e8b453fa`, `480ba24aa340`).
+  only `ops_1_9_0` uses.
+- On the device (2026-11-29, revision 1), as with revision 4: charging and the battery's state after pmic_glink's
+  early rpmsg probe (`0c79a829af36`), both DSPs with their resource tables (`57e43df2e426`, `324103eb65ba`), the
+  display under the RCG2, Lucid Ole and DPU changes (`d4e8c6b9aef4`, `72f34d429f6e`, `eb34e2804ce4`,
+  `6b93e8b453fa`, `480ba24aa340`). Not read: the battery's USB type (`a49f86cd1333`). The GPU's rail votes
+  (`eab0aff8965e`) add an MX vote error that changes nothing on the X1-85 (`docs/display.md`, Known issues).
 - Fedora's side of 7.3.5 and 7.3.6: its patch reverts `910b828b22b7` ("phy: qcom: qmp-pcie: Skip PHY reset if
   already up", new in 7.3; upstream's revert `9a07dfa7f6fe` is queued, not in 7.3.6), so a PCIe PHY the firmware
   left running is reset at its first start again (`docs/modem.md`, The link at boot). On the device (2026-11-19):

@@ -161,10 +161,17 @@ The ISO keeps Fedora's libcamera; step 20 checks the kernel side: sensors, priva
   URL on Pulp storage too (the backend clears only the repository metadata), which the script reads them from.
 - Fedora Copr builds hold no user secrets and take no prebuilt RPMs (the server's `DIRECT_RPM_UPLOAD` is off): the
   image goes in as a source RPM. Its normal builders have 140 GB of disk, high-performance ones are given on
-  request, a build may run 50 hours; the kernel-vanilla project's `fedora-45-aarch64` build of 7.3.0 took 49 minutes
-  (2026-10-18).
+  request, a build may run 50 hours. The kernel of 7.3.6 revision 1 built there in 25 minutes (2026-11-29; 32
+  Neoverse-V1 cores, `make -j32`), the whole build job took 29 minutes; mock on the 12-core build host took 51
+  minutes for 7.3.5 revision 4.
 - The device takes the channel's packages through support 3.24's dnf override (`docs/fedora-media.md`, The dnf5
   repository override).
+- In GitHub's container jobs root runs git in a workspace that belongs to the runner's user, and git refuses such a
+  repository: the build job marks the workspace safe (`safe.directory`), as `actions/checkout` does so only for its
+  own commands; without it `lib.sh` found no `linux-sp11` pin (the first run, 2026-11-29). Job logs need a GitHub
+  login; the public API shows each job's and step's state.
+- The first round through the channel (7.3.6 revision 1, 2026-11-29): Copr built kernel and stub, GitHub signed
+  the image after the maintainer's approval, and the device installed both with dnf (`docs/verified.md`).
 
 ## Versions and content pins
 

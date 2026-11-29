@@ -437,7 +437,14 @@ REH=<the rehearsal head>; BASE=$(sed -n 's/^KERNEL_PATCH_BASE_COMMIT="\([0-9a-f]
 ```
 
 Expected: `<n> G` (on `sp11/7.3.5` also 4 `N`: revision 4's commits, merged from a pull request on GitHub); only
-`Signed-off-by` lines in the first diff; `same trees`. Then remove the rehearsal's series from `build/cache/kernel-patches/` (every
+`Signed-off-by` lines in the first diff; `same trees`.
+
+With the kernel channel the device steps' dnf lines come from the same commands in an overlay of the live root
+(`docs/pipeline.md`, Kernel channels): mount it as step 36 does, chroot with the host's network settings, install
+the support RPM there without its scripts (its dnf overrides are what counts), and run each command on a
+pseudo-terminal that answers dnf's questions, a few lines of python's `pty` (neither the live root nor the host
+has `script`); the kernel transaction with `--setopt=tsflags=test`, which downloads, imports the key and stops
+before the scripts (7.3.6 revision 1). Then remove the rehearsal's series from `build/cache/kernel-patches/` (every
 directory but the pinned commit's). Before handing over the commit message, check that the change set applies
 onto the main checkout as it is now (it may have moved since the worktree was made; the new skill or other
 untracked files come on top):

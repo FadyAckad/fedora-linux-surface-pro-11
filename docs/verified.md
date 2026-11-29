@@ -282,3 +282,14 @@ One entry per round; the facts each established live in the topic notes.
 - Confirmed: `libwacom-list-local-devices` names the stylus "Microsoft Surface Pro 11", bus `serial`, also after a
   wake, where 3.1.0-4 had "not supported by libwacom"; libinput's `Left-handed` `n/a`. By hand (owner): the tablet
   and the General Pen in GNOME's Graphics Tablets panel, the pen as before, after a wake too.
+
+## Kernel 7.3.6 revision 1 from the Copr test channel, support 3.24 (2026-11-29)
+
+- Installed: support 3.24 over 3.23, then `7.3.6-300.sp11.1.fc45` and its signed image `7.3.6-300.sp11.1.2` with
+  dnf from the beta Copr project (its signing key imported once), Secure Boot on.
+- Confirmed: the standard checks but for the crypto node; dnf listed the project's kernel packages and none of
+  Fedora's; the bound devices revision 4's (458); the root opened by the TPM under the image signed on GitHub, 1.4 s
+  after `systemd-cryptsetup` started; the POS tablet-mode switch alone, no `surface_hid` probe error; the battery's
+  charge and state. By hand (owner): the round's checks, the keyboard folded back, charging, power modes and HDR.
+- Found: one new kind of kernel error, the GPU's `Mx Level … not found in the RPMh list`, in a vote table that
+  only A8xx GPUs receive (`docs/display.md`, Known issues).

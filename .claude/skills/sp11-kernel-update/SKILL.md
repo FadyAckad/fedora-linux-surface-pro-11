@@ -116,6 +116,11 @@ objects. No error, no warning; about two minutes on the 12-core WSL host.
    checkout's: without `SECUREBOOT_KEY_DIR` step 25 finds none, builds nothing and ends with status 0
    (reference.md, section 5). A unit that runs with Secure Boot on starts the previous kernel until the new
    one's image is installed.
+6. With the kernel channel (`docs/pipeline.md`, Kernel channels) Copr builds instead of items 2 and 5: the
+   maintainer signs and pushes the fork branch first (handoff.md, the fork steps), the session pins the pushed
+   head (section 8, items 1 and 2), the maintainer commits and pushes the branch `sp11-kernel-<new>`, and the
+   build job builds in the beta project and runs step 20's checks; the signing job follows the maintainer's
+   approval. Then `scripts/kernel-channel.sh fetch` and steps 26 and 36 on Copr's packages (7.3.6 revision 1).
 
 ## 6. Documents now
 
@@ -138,6 +143,9 @@ the device steps, the fork steps, the series as a tarball,
 [sp11-dsp-ping.py](sp11-dsp-ping.py), `README.txt`. Templates, and what each device check covers, in
 [handoff.md](handoff.md). Expected log lines come from the previous device round (the maintainer's returned
 `sp11-diag` output), not from reading the code.
+With the kernel channel the folder holds no kernel packages: the device steps take the revision and its image
+from the beta project, and their dnf lines come from the same commands run in an overlay of the live root
+(reference.md, section 8).
 
 ## 8. After the device test and the push
 
@@ -152,6 +160,8 @@ the device steps, the fork steps, the series as a tarball,
    step 20 (accepts the cached packages, reruns its checks).
 3. `README.md`, `docs/guide/design.md`, `docs/guide/build.md` and `docs/verified.md` from the device results; the
    pushed head in the revision's row of `docs/kernel-patches.md`.
+   With the kernel channel items 1 and 2 come before the build (section 5, item 6); after the round the
+   documents go into the branch, and the maintainer's pull request into `main` starts the promotion.
 4. Ask whether the ISO should get the new kernel.
 5. One commit message for the maintainer: an imperative subject of at most about 65 characters, one to three
    sentences; first check that the change set still applies onto the main checkout, which may have moved.

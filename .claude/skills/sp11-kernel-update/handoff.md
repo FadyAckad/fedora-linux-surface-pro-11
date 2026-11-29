@@ -8,6 +8,12 @@ the new kernel `ready`), `sp11-dsp-ping.py` from this skill's directory, the ser
 three files below. Before handing over, apply the tarball with `git am` onto `v<new>` in a throwaway clone
 (`git clone --shared --no-checkout linux-sp11`, detached at the tag's commit, signing off): 58 commits and one
 whitespace warning for 7.2.7 (74 commits since revision 9, 88 at 7.3.3), and the rehearsal's tree.
+With the kernel channel (`docs/pipeline.md`, Kernel channels) the folder holds neither the RPMs nor the series:
+the fork steps ran before the build, and the device steps 1 to 3 below become: the checksums, `/boot`'s room,
+then once support 3.24 or later and `sudo dnf copr enable <owner>/sp11-kernel-beta`, a `dnf list` of
+`kernel-core` and `sp11-kernel-secureboot` (the beta project's rows, no Fedora kernel), and the new revision's
+five packages and `sp11-kernel-secureboot` installed by name from the project, whose key dnf asks to import
+once (7.3.6 revision 1, `build/handoff/sp11-kernel-7.3.6-rev1-copr-2026-11-29/`).
 
 The folder, `README.txt` and the steps files follow the hand-off standard
 ([sp11-handoff](../sp11-handoff/SKILL.md)): a `#` title with topic, version and date; an intro (what changed, what
@@ -73,7 +79,7 @@ Add a check for every patch the rebase adapted or added (for 7.2.7, step 6 cover
 adapted SPI patch). Send back: the terminal output of the steps, `sp11-diag-<new>-sp11.<rev>.txt`, one line per
 by-hand check. Compare its `recent journal errors` section with the previous round's.
 
-## `sp11-fork-<new>-steps.md` (in WSL, after the device test)
+## `sp11-fork-<new>-steps.md` (in WSL, after the device test; with the kernel channel before the build)
 
 Intro: the series sits in the checkout's submodule `linux-sp11` exactly as built (authors and dates kept, unsigned,
 the maintainer's own new patches without a sign-off); the steps sign it in place and push the new branch, with no
