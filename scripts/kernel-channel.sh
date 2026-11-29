@@ -105,9 +105,18 @@ take_stub() {
   install -m 0644 "$d/$f" "$BUILD_DIR/secureboot/"
 }
 
+# downloadable ID FILE — FILE of Copr build ID can be downloaded (a fork's copies come after their build records).
+downloadable() {
+  local url
+  url=$(curl -fsS "$API/build-chroot/?build_id=$1&chrootname=$COPR_CHROOT" \
+        | python3 -I -c 'import json, sys; print(json.load(sys.stdin)["result_url"] or "")') || return 1
+  [ -n "$url" ] && curl -fsSL -o /dev/null -r 0-0 "${url%/}/$2"
+}
+
 # same_files RPM RPM — the two packages carry the same files: paths, sizes, digests and modes.
 same_files() {
-  [ "$(rpm -qp --dump "$1" | awk '{print $1, $2, $4, $5}' | sort)" = "$(rpm -qp --dump "$2" | awk '{print $1, $2, $4, $5}' | sort)" ]
+  [ "$(rpm -qp --nosignature --dump "$1" | awk '{print $1, $2, $4, $5}' | sort)" = \
+    "$(rpm -qp --nosignature --dump "$2" | awk '{print $1, $2, $4, $5}' | sort)" ]
 }
 
 # The stub's pins need Fedora's systemd source RPM (step 10 fetches it with the kernel's inputs).
@@ -173,27 +182,43 @@ sign_action() {
   upload_action
 }
 
+# copies_ready KID IID — the stable project's copies KID (kernel) and IID (image) exist and every file the
+# comparison takes can be downloaded.
+copies_ready() {
+  local f
+  if [ -z "$1" ] || [ -z "$2" ] || ! downloadable "$2" "$IMAGE_RPM"; then return 1; fi
+  for f in "${KERNEL_FILES[@]}"; do downloadable "$1" "$f" || return 1; done
+}
+
 promote_action() {
-  local kid iid k2="" i2="" n f
+  local kid iid k2="" i2="" n f ok=""
   find_build "$STABLE" kernel "$KVR" "$DONE"; k2=${BUILD[0]:-}
   find_build "$STABLE" sp11-kernel-secureboot "$IVR" "$DONE"; i2=${BUILD[0]:-}
-  if [ -n "$k2" ] && [ -n "$i2" ]; then log "the stable project has kernel $KVR and its image: nothing to promote"; return 0; fi
-  # copr fork copies the newest finished build of each package: those must be the pinned ones.
-  find_build "$BETA" kernel '' succeeded
-  [ "${BUILD[2]:-}" = "$KVR" ] || die "the beta project's newest kernel is ${BUILD[2]:-none}, this checkout pins $KVR"
-  kid=${BUILD[0]}
-  find_build "$BETA" sp11-kernel-secureboot '' succeeded
-  [ "${BUILD[2]:-}" = "$IVR" ] || die "the beta project's newest image is ${BUILD[2]:-none}, not $IVR ($0 sign)"
-  iid=${BUILD[0]}
-  copr-cli fork "$BETA" "$STABLE" --confirm >/dev/null || die "copr fork $BETA $STABLE failed"
-  log "copr fork $BETA $STABLE: waiting for the copies"
+  if [ -n "$k2" ] && [ -n "$i2" ]; then
+    # Run again after a fork: no new fork, but the comparison.
+    log "the stable project has kernel $KVR and its image: comparing them with the beta project's"
+    find_build "$BETA" kernel "$KVR" succeeded; kid=${BUILD[0]:-}
+    find_build "$BETA" sp11-kernel-secureboot "$IVR" succeeded; iid=${BUILD[0]:-}
+    [ -n "$kid" ] && [ -n "$iid" ] || die "the beta project has no finished build of kernel $KVR or of its image"
+  else
+    # copr fork copies the newest finished build of each package: those must be the pinned ones.
+    find_build "$BETA" kernel '' succeeded
+    [ "${BUILD[2]:-}" = "$KVR" ] || die "the beta project's newest kernel is ${BUILD[2]:-none}, this checkout pins $KVR"
+    kid=${BUILD[0]}
+    find_build "$BETA" sp11-kernel-secureboot '' succeeded
+    [ "${BUILD[2]:-}" = "$IVR" ] || die "the beta project's newest image is ${BUILD[2]:-none}, not $IVR ($0 sign)"
+    iid=${BUILD[0]}
+    copr-cli fork "$BETA" "$STABLE" --confirm >/dev/null || die "copr fork $BETA $STABLE failed"
+    log "copr fork $BETA $STABLE: waiting for the copies"
+  fi
+  # A fork's build records come at once and its files minutes later (about five on 2026-11-29).
   for n in $(seq 1 60); do
     find_build "$STABLE" kernel "$KVR" "$DONE"; k2=${BUILD[0]:-}
     find_build "$STABLE" sp11-kernel-secureboot "$IVR" "$DONE"; i2=${BUILD[0]:-}
-    [ -z "$k2" ] || [ -z "$i2" ] || break
+    if copies_ready "$k2" "$i2"; then ok=1; break; fi
     sleep 60
   done
-  [ -n "$k2" ] && [ -n "$i2" ] || die "the stable project shows no copy of kernel $KVR and its image after $n minutes"
+  [ -n "$ok" ] || die "the stable project's copies of kernel $KVR and its image are not complete after $n minutes"
   # The copies are the tested packages: the same files, whatever signature Copr gave them.
   fetch_files "$kid" "$WORK_DIR/copr-$kid" "${KERNEL_FILES[@]}"
   fetch_files "$k2" "$WORK_DIR/copr-$k2" "${KERNEL_FILES[@]}"

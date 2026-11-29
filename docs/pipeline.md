@@ -154,8 +154,10 @@ The ISO keeps Fedora's libcamera; step 20 checks the kernel side: sensors, priva
   `openssl pkey` into `/dev/shm` for that step and shredded at its end.
 - `promote` (`copr-cli fork` of beta into stable, which copies the newest finished build of each package) runs only
   when the beta project's newest kernel and image are those the checkout pins, and compares the copies' files with
-  beta's. `fetch` takes the beta project's kernel, stub and image for steps 25, 26 and 36 on the host; `status`
-  prints the pinned kernel's and image's states in the beta project.
+  beta's. A fork's build records come at once and its files minutes later (about five on 2026-11-29, when the first
+  run compared too early and failed): `promote` waits until every file it compares downloads, and run again it
+  compares without a new fork. `fetch` takes the beta project's kernel, stub and image for steps 25, 26 and 36 on
+  the host; `status` prints the pinned kernel's and image's states in the beta project.
 - Reads go to Copr's public API, writes through `copr-cli` (2.9 in Fedora 45); a run takes over what Copr already
   has, waits for a build on its way and submits a failed one again. Copr's results keep a build's RPMs at its result
   URL on Pulp storage too (the backend clears only the repository metadata), which the script reads them from.
