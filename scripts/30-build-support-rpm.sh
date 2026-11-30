@@ -1,18 +1,18 @@
 #!/usr/bin/bash
-# Step 4: build the sp11-surface-support RPM: device firmware from this machine's Windows installation,
-# ooaklee FullIO v19c audio files, Wi-Fi board data, Bluetooth address service, kernel-install boot
-# policy plugin, dracut policy, the stock-kernel repository override, the first-boot finalizer and, for the 5G
-# SKU's modem, the ModemManager rule and the GNSS feed for GeoClue.
+# Step 4: build the sp11-surface-support RPM: the unit that runs Fedora's qcom-firmware-extract and the links that
+# give its DSP firmware the names the Denali tree requests, ooaklee FullIO v19c audio files, Wi-Fi board data,
+# Bluetooth address service, kernel-install boot policy plugin, dracut policy, the stock-kernel repository override,
+# the first-boot finalizer and, for the 5G SKU's modem, the ModemManager rule and the GNSS feed for GeoClue.
 . "$(dirname "$0")/lib.sh"
-require_cmd gcc python3 xz rpm2cpio cpio rpmbuild file grub2-mkfont
+require_cmd gcc python3 xz rpm2cpio cpio rpmbuild grub2-mkfont
 load_hardware
 
 # Bump with every change to the payload: the files this script installs from payload/, the spec template and the
 # sp11.conf values rendered into sp11.env. `dnf upgrade` acts on the version alone, so the guard below refuses to
 # rebuild the same version from other inputs.
-VERSION="3.25"
+VERSION="4.0"
 
-# What the payload is built from, apart from this unit's firmware and identity (device-bound by design): every
+# What the payload is built from, apart from this unit's identity (device-bound by design): every
 # file directly under payload/ except the ISO templates and the kernel config fragment, the spec, the font's cell
 # helper, and the sp11.conf values that reach sp11.env, the UCM matcher and microphone gain, the board data and the
 # font. Recorded in the RPM's description.
@@ -48,21 +48,16 @@ fi
 SDIR="$BUILD_DIR/support"; STAGE="$SDIR/stage"
 rm -rf "$STAGE"; mkdir -p "$STAGE"
 
-## 1. Qualcomm platform firmware from the Windows DriverStore (device-bound; newest copy of each file wins,
-##    the same rule Fedora's qcom-firmware-extract uses): exactly the files the Denali device tree requests,
-##    under the names it requests them by. Windows ships the DSP device-tree blobs as *_dtbs.elf.
-FR="$WINDOWS_ROOT/Windows/System32/DriverStore/FileRepository"
-[ -d "$FR" ] || die "Windows DriverStore not found at $FR (is Windows mounted at $WINDOWS_ROOT?)"
-FWD="$STAGE/usr/lib/firmware/qcom/x1e80100/microsoft/Denali"; install -d "$FWD"
-for pair in qcadsp8380.mbn:qcadsp8380.mbn adsp_dtbs.elf:adsp_dtb.mbn qccdsp8380.mbn:qccdsp8380.mbn \
-            cdsp_dtbs.elf:cdsp_dtb.mbn qcdxkmsuc8380.mbn:qcdxkmsuc8380.mbn qcvss8380.mbn:qcvss8380.mbn; do
-  win=${pair%%:*}; dt=${pair#*:}
-  src=$(find "$FR" -maxdepth 2 -type f -iname "$win" -printf '%T@ %p\n' 2>/dev/null | sort -rn | head -1 | cut -d' ' -f2- || true)
-  [ -n "$src" ] || die "firmware $win not found in $FR"
-  file -b "$src" | grep ELF >/dev/null || die "$win does not look like a signed ELF image"
-  install -m 0644 "$src" "$FWD/$dt"
-  log "firmware $dt <- ${src#"$FR"/}"
-done
+## 1. Qualcomm platform firmware: Fedora's qcom-firmware-extract copies it from the Windows partition into
+##    /usr/lib/firmware/updates/qcom/x1e80100/microsoft/Denali/, xz-compressed under Windows' names. The Denali tree
+##    requests the DSPs' device-tree images as adsp_dtb.mbn and cdsp_dtb.mbn, so two links give them those names.
+##    A unit runs the tool at a start while the firmware is missing.
+FWU="$STAGE/usr/lib/firmware/updates/qcom/x1e80100/microsoft/Denali"; install -d "$FWU"
+ln -s adsp_dtbs.elf.xz "$FWU/adsp_dtb.mbn.xz"
+ln -s cdsp_dtbs.elf.xz "$FWU/cdsp_dtb.mbn.xz"
+install -D -m 0644 "$PAYLOAD_DIR/sp11-firmware-extract.service" "$STAGE/usr/lib/systemd/system/sp11-firmware-extract.service"
+install -d "$STAGE/usr/lib/systemd/system/multi-user.target.wants"
+ln -sf ../sp11-firmware-extract.service "$STAGE/usr/lib/systemd/system/multi-user.target.wants/sp11-firmware-extract.service"
 
 ## 2. Audio: FullIO v19c topology + UCM (regex corrected for the 5G SKU and validated against this machine; the
 ##    internal microphone gain, which v19c leaves at the 0 dB reset value, set from UCM_MIC_GAIN)
@@ -238,7 +233,11 @@ fi
 log "building sp11-surface-support RPM"
 RPM=$(build_rpm "$SPEC_DIR/sp11-surface-support.spec.in" sp11-surface-support "$SDIR" \
   STAGE="$STAGE" VERSION="$VERSION" SKU="$SP11_SKU" AUDIO_TAG="$AUDIO_RELEASE_TAG" INPUTS="$INPUTS" MODEM="$MODEM")
-rpm -qpl "$RPM" | grep -x "/usr/lib/firmware/qcom/x1e80100/microsoft/Denali/qcdxkmsuc8380.mbn" >/dev/null || die "RPM lacks GPU zap firmware"
+for l in adsp_dtb.mbn.xz:adsp_dtbs.elf.xz cdsp_dtb.mbn.xz:cdsp_dtbs.elf.xz; do
+  rpm -qp --qf '[%{FILENAMES} -> %{FILELINKTOS}\n]' "$RPM" \
+    | grep -x "/usr/lib/firmware/updates/qcom/x1e80100/microsoft/Denali/${l%%:*} -> ${l#*:}" >/dev/null \
+    || die "RPM lacks the link ${l%%:*} -> ${l#*:}"
+done
 log "support RPM: $RPM ($(du -h "$RPM" | cut -f1))"
 
 ## 9. Prove the package applies the policy on both paths it reaches a machine by (dnf upgrade over the

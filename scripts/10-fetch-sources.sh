@@ -80,6 +80,10 @@ verify_sha256 "$CACHE_DIR/sp11-bt-set-addr.c" "$BT_HELPER_SHA256"
 fetch "$BDENCODER_URL" "$CACHE_DIR/ath12k-bdencoder"
 python3 -m py_compile "$CACHE_DIR/ath12k-bdencoder" || die "ath12k-bdencoder is not valid Python"
 
+## DSP and GPU firmware (scripts/32): Fedora's qcom-firmware-extract, pinned in sp11.conf
+fetch "$QCOM_FIRMWARE_EXTRACT_RPM_URL" "$CACHE_DIR/$QCOM_FIRMWARE_EXTRACT_RPM"
+verify_sha256 "$CACHE_DIR/$QCOM_FIRMWARE_EXTRACT_RPM" "$QCOM_FIRMWARE_EXTRACT_SHA256"
+
 ## linux-firmware board-2.bin (WCN7850) from Fedora's atheros-firmware package. Unlike the pinned downloads
 ## above, the dnf caches float with the repos and carry no checksum: key them by release and honour FORCE=1.
 WIFI_DIR="$CACHE_DIR/wifi/f$FEDORA_RELEASE"; mkdir -p "$WIFI_DIR"

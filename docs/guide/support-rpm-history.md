@@ -98,3 +98,7 @@ in [`docs/verified.md`](../verified.md).
 - 3.25: the Windows entry's generator keeps `mount`'s warnings out of `grub.cfg`, where an apostrophe made
   `grub2-mkconfig` fail and left the previous menu in place ([`docs/fedora-media.md`](../fedora-media.md), GRUB
   image, font and modules).
+- 4.0: the DSP firmware no longer ships in the package. Fedora's `qcom-firmware-extract` copies it from Windows,
+  started by `sp11-firmware-extract.service` while it is missing, and a restart during that run waits for it; the
+  package recommends the tool and links the DSPs' device-tree images to the names the device tree requests
+  ([`docs/hardware.md`](../hardware.md), Firmware).

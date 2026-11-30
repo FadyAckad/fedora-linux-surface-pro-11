@@ -6,7 +6,9 @@
 #   entry with the Denali DTB and the SP11 arguments and make it the saved default; dracut builds the initramfs;
 #   the support RPM's %posttrans (installed next, as one dnf transaction would; skipped when the live root already
 #   carries that version, as dnf leaves an installed package out; SUPPORT_PREVIOUS_RPM=<rpm> installs that version
-#   first) regenerates the menu.
+#   first) regenerates the menu. The DSP firmware package goes in before it, the one Fedora's qcom-firmware-extract
+#   builds on a device: from support 4.0 on the initramfs takes the firmware from there. By default step 32's build
+#   of it; FIRMWARE_RPM=<rpm> names another (the verify job's stand-in).
 # Then the way back: `rpm -e` of the new kernel removes its entry and leaves the previous kernel in place.
 # Runs in an overlay of the extracted live root with a real ext4 /boot (grub2-editenv cannot work on an overlay
 # root) and the grub2 stubs of 35-verify-support-rpm.sh. The live root must carry a *different* kernel than the one
@@ -107,6 +109,15 @@ as_root rm -f "$M/etc/kernel/install.conf"
 as_root test -s "$M/boot/loader/entries/$MID-$PREV_ABI.conf" \
   || { cat "$T/kernel-install-prev.log" >&2; die "no boot entry for the previous kernel"; }
 
+FIRMWARE_RPM=${FIRMWARE_RPM:-$(rpm_of qcom-x1e-firmware-extracted-x1e80100-microsoft-denali)}
+if [ -n "$FIRMWARE_RPM" ]; then
+  # The firmware package a device has from qcom-firmware-extract, in place before the support package as there.
+  [ -f "$FIRMWARE_RPM" ] || die "no such RPM: $FIRMWARE_RPM"
+  as_root cp "$FIRMWARE_RPM" "$M/tmp/"
+  in_root /usr/bin/rpm -U --replacepkgs --define '_pkgverify_level none' "/tmp/${FIRMWARE_RPM##*/}" >"$T/rpm-firmware.log" 2>&1 \
+    || { cat "$T/rpm-firmware.log" >&2; die "rpm -U of ${FIRMWARE_RPM##*/} failed in the chroot"; }
+  log "firmware package installed beforehand: ${FIRMWARE_RPM##*/}"
+fi
 if [ -n "${SUPPORT_PREVIOUS_RPM:-}" ]; then
   # The support version the system runs when the new kernel arrives (the live root carries the one step 50
   # installed), put in place after the previous kernel's entry, as on a system that got it later.
@@ -158,7 +169,9 @@ if as_root test -s "$M/boot/initramfs-$KERNEL_ABI.img"; then
   as_root lsinitrd "$M/boot/initramfs-$KERNEL_ABI.img" >"$T/lsinitrd.txt" 2>&1 || true
   check grep -q "usr/lib/modules/$KERNEL_ABI/" "$T/lsinitrd.txt"
   check grep -q 'qcom/gen70500_sqe.fw' "$T/lsinitrd.txt"
-  check grep -q 'qcom/x1e80100/microsoft/Denali/qcadsp8380.mbn' "$T/lsinitrd.txt"
+  # The ADSP's image from qcom-firmware-extract's package and the support RPM's link to its device-tree image.
+  check grep -q 'firmware/updates/qcom/x1e80100/microsoft/Denali/qcadsp8380\.mbn\.xz$' "$T/lsinitrd.txt"
+  check grep -q 'firmware/updates/qcom/x1e80100/microsoft/Denali/adsp_dtb\.mbn\.xz -> adsp_dtbs\.elf\.xz$' "$T/lsinitrd.txt"
   # dracut's selinux module is not asserted: its check() returns 255 (included only as a dependency or when
   # added explicitly), the live media's initramfs does not carry it either, and the policy is loaded by systemd
   # in the real root. The module list is logged for the record.

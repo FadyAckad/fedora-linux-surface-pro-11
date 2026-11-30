@@ -78,11 +78,13 @@ bullet is in the working note it names.
   stock ones (`kernel`, `kernel-core`, `kernel-modules*`, `kernel-uki-*`) in every configured repository, while
   SP11 kernel RPMs install from local files as they are ([`docs/guide/update.md`](update.md)).
   [`docs/fedora-media.md`](../fedora-media.md).
-- Firmware: only the six files the Denali device tree requests (ADSP and CDSP images with their device-tree
-  blobs, GPU zap shader, video codec), under the names it requests them by. [`docs/hardware.md`](../hardware.md).
-- Initramfs: the ADSP/CDSP firmware (about 24 MiB) and the Adreno microcode go into every initramfs, the live
-  one included, so that the DSP starts before the root is looked for. No rescue image: Fedora's rescue entry would
-  name a device-tree directory that does not exist. [`docs/fedora-media.md`](../fedora-media.md).
+- Firmware: Fedora's `qcom-firmware-extract` copies it from Windows on the device, so no package carries Windows'
+  files; the support RPM runs the tool while the firmware is missing and links the DSPs' device-tree images to the
+  names the Denali device tree requests. [`docs/hardware.md`](../hardware.md).
+- Initramfs: the DSP firmware and the Adreno microcode go into every initramfs, the live one included, so that
+  the DSP starts before the root is looked for; the ISO carries the firmware package step 32 builds. No rescue
+  image: Fedora's rescue entry would name a device-tree directory that does not exist.
+  [`docs/fedora-media.md`](../fedora-media.md).
 - Live image: repacked as LZMA EROFS with the source image's file times (`mkfs.erofs --mkfs-time`), because `-T`
   alone stamps every file with the build time, which the installer then copies onto the installed system.
   [`docs/fedora-media.md`](../fedora-media.md).
