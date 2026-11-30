@@ -46,6 +46,7 @@ carry an `[sp11: ...]` note after their trailers that names the source and the c
 | 7.3.5 revisions 2 and 3 | `d18c8996` | 0115 and 0116, the TPM behind `qcom.tz.mssecapp` (`docs/hardware.md`, TPM); 0117, its registration from a work item. Revision 2 was committed as `8de86335` and pushed with revision 3 |
 | 7.3.5 revision 4 | `67d93d33` | 0118–0121 from the fork's pull request 1 for the X1P64100 LCD model, of which this project has no unit: Dale Whinham's backlight and `x1p64100.dtsi`, Friedrich Schrödter's `scmi-cpufreq` change, the pull request's video codec. Merged by GitHub's rebase merge: new ids, no signature, the tested authors, dates, messages and changes |
 | 7.3.6 revision 1 | `sp11/7.3.6` `c36a83ed` | rebased onto `v7.3.6`: 0050 (the POS tablet switch), 0068 and 0069 (the battery's capacity and full state) and 0089 (the DP debugfs connector pointer) dropped as upstream in 7.3.6; 0040 (the platform profile), 0074 (the boot-up bandwidth vote) and 0091 (`max bpc`) adapted (`docs/kernel.md`, Rebase) |
+| 7.3.6 revision 2 | `e7386bfc` | 0118, the 5G tree without a model of its own: it keeps the OLED tree's, which Fedora's `qcom-firmware-extract` requires (`docs/hardware.md`, Firmware) |
 
 The maps across the rebases since 7.2.15, for the older numbers in the rows above and in `docs/verified.md`:
 
@@ -122,6 +123,7 @@ The patches by number in `sp11/7.3.6`, with their origin and what each is needed
 | 0115 | `x1p64100.dtsi`: `hamoa.dtsi` without the two cores the X1P64100 lacks, for the LCD tree | Dale Whinham (dwhinham/linux-sp11) | the LCD model's ten cores without PSCI's refusal of CPUs 7 and 11 (reported) |
 | 0116 | scmi-cpufreq: a frequency table made only of boost entries is used as regular frequencies | Friedrich Schrödter (dwhinham/linux-sp11) | frequency scaling on the LCD model's clusters 1 and 2 (reported) |
 | 0117 | LCD device tree: the video codec enabled with `qcvss8380.mbn`, as in the OLED tree | Openanonwriter (the fork's pull request 1) | hardware video on the LCD model (reported) |
+| 0118 | 5G device tree: no model of its own, the OLED tree's `Microsoft Surface Pro 11th Edition (OLED)` kept | this repository | Fedora's `qcom-firmware-extract`, which chooses the firmware directory by the exact model (`docs/hardware.md`, Firmware) |
 
 ## Left out of v23.2
 

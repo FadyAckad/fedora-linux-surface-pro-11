@@ -31,7 +31,8 @@ holds no profile); mobile data on 2026-10-29 with a nano-SIM.
 
 - `x1e80100-microsoft-denali-oled-5g.dts` (patch 0067): the OLED tree plus the CRD's PCIe 5 block: `vreg_wwan` on
   TLMM 221 (on at boot), `pcie5` and `pcie5_phy` with `vreg_l3i_0p8` and `vreg_l3e_1p2`, reset on TLMM 149, CLKREQ#
-  on 150, WAKE# on 151 (patch 0110, The link at boot); the OLED tree's compatibles, model "(OLED, 5G)".
+  on 150, WAKE# on 151 (patch 0110, The link at boot); the OLED tree's compatibles and, since patch 0118, its model
+  (`docs/hardware.md`, Firmware).
 - `vreg_wwan` (`SDX_VPH_PWR`) is `regulator-always-on` and not PCIe 5's `vddpe-3v3` supply (patch 0077): the qcom
   driver switches a controller's supplies off when a sleep takes the link down (host deinit), so as the slot supply
   it took the modem's power in every deep sleep (7.2.11 revisions 4 to 8). Now the modem keeps its power through a
@@ -208,3 +209,4 @@ holds no profile); mobile data on 2026-10-29 with a nano-SIM.
   built to do it in the driver.
 - 2026-11-19: revision 5's second probe brought the modem up in a boot whose first probe had failed; 7.3.5 restores
   the PHY reset at the first probe.
+- 2026-11-30: the 5G tree keeps the OLED tree's model for Fedora's `qcom-firmware-extract` (7.3.6 revision 2).
