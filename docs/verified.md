@@ -341,3 +341,13 @@ One entry per round; the facts each established live in the topic notes.
   on again and the installed system through the signed entry (ACTIVE).
 - Found: the ADSP came up 10.9 s after its image, after two notifications to the CDSP timed out (`docs/hardware.md`,
   Firmware); the stick enumerated at 13.1 s, 6.9 s on 2026-11-23.
+
+## Support 4.1: the Bluetooth address from the firmware (2026-11-30)
+
+- Installed: 4.1 over 3.26 (4.0's files) with dnf under kernel 7.3.6 revision 2, Secure Boot on; the upgrade erased
+  `/etc/sp11/bluetooth-address`.
+- Confirmed: at the start `sp11-bluetooth-address@hci0.service` set the address it derived from
+  `MacAddressEmulationAddress` (`status 0x00`), and the controller kept the address it had with the file; the
+  keyboard's and the pen's bonds still listed, the keyboard connected. After a deep sleep the same address and the
+  keyboard connected again, with no second run of the service. SELinux `Enforcing`, no denial in the boot
+  (`docs/hardware.md`, Bluetooth address).

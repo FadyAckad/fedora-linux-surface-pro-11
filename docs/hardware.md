@@ -174,9 +174,11 @@ Windows. Sleep and its wake sources: `docs/sleep.md`. The 5G modem: `docs/modem.
   `/etc/sp11/bluetooth-address` (`SP11_BT_MAC="AA:BB:CC:DD:EE:FF"`), created by hand, takes precedence. Up to 4.0
   the package carried that file, with the address step 05 read from Windows. The upgrade to 4.1 erases it; a copy
   edited by hand stays as `bluetooth-address.rpmsave`, which nothing reads.
-- `sp11-bluetooth-address@hci0.service` logs at a boot: `short write 0/12` twice, `hci0 ready at T+1s`,
-  `set-public-address  status 0x00 (success)`, `Success: public address set` (2026-11-10). `bluetoothctl show` then
-  names the controller with the address of `/etc/sp11/bluetooth-address`.
+- `sp11-bluetooth-address@hci0.service` logs at a start: `short write 0/12` twice, `hci0 ready at T+1s`,
+  `set-public-address  status 0x00 (success)`, `Success: public address set`, with the file's address (2026-11-10)
+  as with the derived one (4.1, 2026-11-30). With 4.1 `bluetoothctl show` names the controller with the address it
+  had with the file, the keyboard's and the pen's bonds stay valid, and a wake from deep sleep does not run the
+  service again (2026-11-30).
 
 ## Pen
 
