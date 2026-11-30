@@ -32,7 +32,6 @@ hifi="$ROOTFS/usr/share/alsa/ucm2/Qualcomm/x1e80100/SP11-HiFi.conf"
 for d in 0 1; do check r grep -qE "^[[:space:]]*cset \"name='TX_DEC$d Volume' $UCM_MIC_GAIN\"\$" "$hifi"; done
 check r test -x "$ROOTFS/usr/libexec/sp11-iptsd"
 check r test -x "$ROOTFS/usr/libexec/sp11/sp11-bt-set-addr"
-check r grep -q "SP11_BT_MAC=\"$SP11_BT_MAC\"" "$ROOTFS/etc/sp11/bluetooth-address"
 check r test -x "$ROOTFS/usr/lib/kernel/install.d/15-sp11-surface.install"
 check r test -x "$ROOTFS/etc/grub.d/29_sp11_windows"
 check r test -f "$ROOTFS/usr/lib/grub/arm64-efi/chain.mod"

@@ -6,8 +6,9 @@ Windows. Sleep and its wake sources: `docs/sleep.md`. The 5G modem: `docs/modem.
 ## Tested unit
 
 - Product `Microsoft Surface Pro with 5G, 11th Edition`, SKU `Surface_Pro_with_5G_11th_Edition_2077`, X1E80100,
-  Samsung (SDC) OLED 2880x1920. The Bluetooth and Wi-Fi addresses are per unit: step 05 writes the Bluetooth
-  address to `build/hardware.env`, the support RPM to `/etc/sp11/bluetooth-address`.
+  Samsung (SDC) OLED 2880x1920. The Bluetooth and Wi-Fi addresses are per unit: the support RPM derives the
+  Bluetooth address on the device (Bluetooth address), and step 05 writes it to `build/hardware.env` for step 70's
+  pairing export.
 - Device tree: `qcom/x1e80100-microsoft-denali-oled.dtb`; the 5G SKU boots
   `qcom/x1e80100-microsoft-denali-oled-5g.dtb`, the same tree plus its modem. `dtb_for_sku` in `scripts/lib.sh`
   picks the tree by SKU (`SP11_SKU_5G_REGEX`); the SKUs without a modem keep the OLED tree. The X1P LCD variant
@@ -163,8 +164,16 @@ Windows. Sleep and its wake sources: `docs/sleep.md`. The 5G modem: `docs/modem.
 
 - The controller enumerates without an address; `sp11-bt-set-addr.c` (OE commit 69f40d5) sets it over raw HCI
   management before `bluetooth.service` (udev-triggered). Upstream's `parse_mac` fills the little-endian `bdaddr_t`
-  in printed order, so step 30 patches `out[i]` to `out[5 - i]`; `sp11-bt-apply` only maps the unit instance
-  `hciN` to `N`.
+  in printed order, so step 30 patches `out[i]` to `out[5 - i]`.
+- The address is the one Windows uses: one below the six bytes of the UEFI variable
+  `MacAddressEmulationAddress-b7f95555-4ea5-4786-b088-78ba350a1b56`, whose attributes (0x7) make it readable at
+  runtime through efivarfs. On the tested unit the variable is one above the Bluetooth address under Fedora and
+  under Windows (2026-11-25), and Windows' Wi-Fi address is one below Bluetooth's (2026-11-30); omarchy-pkgs PR
+  972 reports the same layout on a second Surface Pro 11.
+- Since support 4.1 `sp11-bt-apply` computes it from the six bytes after efivarfs' four attribute bytes;
+  `/etc/sp11/bluetooth-address` (`SP11_BT_MAC="AA:BB:CC:DD:EE:FF"`), created by hand, takes precedence. Up to 4.0
+  the package carried that file, with the address step 05 read from Windows. The upgrade to 4.1 erases it; a copy
+  edited by hand stays as `bluetooth-address.rpmsave`, which nothing reads.
 - `sp11-bluetooth-address@hci0.service` logs at a boot: `short write 0/12` twice, `hci0 ready at T+1s`,
   `set-public-address  status 0x00 (success)`, `Success: public address set` (2026-11-10). `bluetoothctl show` then
   names the controller with the address of `/etc/sp11/bluetooth-address`.
