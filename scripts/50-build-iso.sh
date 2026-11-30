@@ -1,8 +1,8 @@
 #!/usr/bin/bash
 # Step 6: remaster the Fedora live ISO (FEDORA_EDITION: Workstation, KDE Plasma Desktop or a spin) for the Surface Pro 11.
 #   - extract the LZMA EROFS live root, replace Fedora's stock kernel packages with the SP11 build of the same packages
-#     (scripts/20), install sp11-surface-support, sp11-iptsd and the sensors stack (hexagonrpc, libssc,
-#     iio-sensor-proxy, sp11-sensors; inert on the live media, see below)
+#     (scripts/20), install sp11-surface-support, the DSP firmware package (scripts/32), sp11-iptsd and the sensors
+#     stack (hexagonrpc, libssc, iio-sensor-proxy, sp11-sensors; inert on the live media, see below)
 #   - generate a dracut-live initramfs for the SP11 kernel
 #   - repack the root as LZMA EROFS with SELinux labels; Fedora's own live GRUB menu gains the Denali OLED DTB, the
 #     kernel arguments and the large console font
@@ -26,6 +26,10 @@ for n in $KERNEL_PKGS; do
 done
 SRPM=$(rpm_of sp11-surface-support); [ -n "$SRPM" ] || die "sp11-surface-support RPM missing (run scripts/30-build-support-rpm.sh)"
 IRPM=$(rpm_of sp11-iptsd);           [ -n "$IRPM" ] || die "sp11-iptsd RPM missing (run scripts/40-build-iptsd-rpm.sh)"
+# From support 4.0 the DSP firmware is the package Fedora's qcom-firmware-extract builds; the live initramfs needs it
+# to start the ADSP, and the installed system keeps it.
+FRPM=$(rpm_of qcom-x1e-firmware-extracted-x1e80100-microsoft-denali)
+[ -n "$FRPM" ] || die "DSP firmware package missing (run scripts/32-build-firmware-rpm.sh)"
 # The sensors stack (scripts/45): active wherever the ADSP runs, on the installed system from its first boot and,
 # since the live initramfs starts the ADSP (step 6 below), on the live media; without the ADSP's FastRPC node nothing
 # starts hexagonrpcd or the online unit, and iio-sensor-proxy without sensors behaves as the stock build.
@@ -148,12 +152,12 @@ if [ "${LIVE_ROOT_ONLY:-0}" = 1 ]; then
   exit 0
 fi
 log "installing the SP11 kernel and RPMs into the live root"
-as_root rpm --root "$ROOTFS" "${RPM_VERIFY[@]}" -U --test --replacepkgs "${KERNEL_RPMS[@]}" "$SRPM" "$IRPM" "${SENSOR_RPMS[@]}" >"$W/rpm-test.log" 2>&1 \
+as_root rpm --root "$ROOTFS" "${RPM_VERIFY[@]}" -U --test --replacepkgs "${KERNEL_RPMS[@]}" "$FRPM" "$SRPM" "$IRPM" "${SENSOR_RPMS[@]}" >"$W/rpm-test.log" 2>&1 \
   || { cat "$W/rpm-test.log" >&2; die "SP11 RPMs have unmet dependencies in the live root (add the package to LIVE_EXTRA_PKGS or SENSORS_DEPS_PKGS)"; }
-as_root rpm --root "$ROOTFS" "${RPM_VERIFY[@]}" -Uvh --noscripts --replacefiles --replacepkgs "${KERNEL_RPMS[@]}" "$SRPM" "$IRPM" "${SENSOR_RPMS[@]}" >"$W/rpm-install.log" 2>&1 \
+as_root rpm --root "$ROOTFS" "${RPM_VERIFY[@]}" -Uvh --noscripts --replacefiles --replacepkgs "${KERNEL_RPMS[@]}" "$FRPM" "$SRPM" "$IRPM" "${SENSOR_RPMS[@]}" >"$W/rpm-install.log" 2>&1 \
   || { cat "$W/rpm-install.log" >&2; die "rpm install into live root failed"; }
 # shellcheck disable=SC2086
-as_root rpm --root "$ROOTFS" -q $KERNEL_PKGS sp11-surface-support sp11-iptsd hexagonrpc libssc iio-sensor-proxy sp11-sensors >/dev/null \
+as_root rpm --root "$ROOTFS" -q $KERNEL_PKGS qcom-x1e-firmware-extracted-x1e80100-microsoft-denali sp11-surface-support sp11-iptsd hexagonrpc libssc iio-sensor-proxy sp11-sensors >/dev/null \
   || die "RPMs not registered in the live root database"
 as_root chroot "$ROOTFS" /usr/libexec/sp11/sp11-ucm-apply || die "UCM matcher install failed"
 for bin in /usr/libexec/sp11-iptsd /usr/libexec/sp11-iptsd-check-device; do
@@ -227,12 +231,12 @@ as_root install -m 0644 -o "$(id -u)" -g "$(id -g)" "$FONT_SP11_SRC" "$W/$GRUB_F
 ##    The live media starts the ADSP from its initramfs as the installed system does: on kernel 7.3.5 USB-C carries
 ##    no data until the ADSP driver runs, so the stick the live system boots from appears only then
 ##    (docs/hardware.md, The DSP on the live media). Fedora 45's qcom-adsp module modprobes qcom_q6v5_pas from a
-##    pre-udev hook, before the root is looked for; the support RPM's dracut drop-in brings the Denali firmware.
-# devicetree-firmware stays omitted: its --no-hostonly glob ($fw_dir/qcom/x1e80100/*/*/*.mbn|elf) would add the
-# same Denali files the drop-in installs. multipath is Fedora's own live omission.
+##    pre-udev hook, before the root is looked for; the support RPM's dracut drop-in brings the firmware package's
+##    Denali directory.
+# devicetree-firmware stays omitted: the drop-in brings the Denali files. multipath is Fedora's own live omission.
 LIVE_DRACUT_OMIT="multipath devicetree-firmware"
 DRACUT_DROPIN="$ROOTFS/usr/lib/dracut/dracut.conf.d/90-sp11.conf"
-ZAP_FW="/usr/lib/firmware/qcom/x1e80100/microsoft/Denali/qcdxkmsuc8380.mbn"
+ZAP_FW="/usr/lib/firmware/updates/qcom/x1e80100/microsoft/Denali/qcdxkmsuc8380.mbn.xz"
 cleanup_mounts() { for m in run sys proc dev; do as_root umount -R "$ROOTFS/$m" 2>/dev/null || true; done; }
 trap cleanup_mounts EXIT
 for m in dev proc sys run; do as_root mount --rbind "/$m" "$ROOTFS/$m"; as_root mount --make-rslave "$ROOTFS/$m"; done
@@ -266,7 +270,10 @@ as_root install -m 0644 -o "$(id -u)" -g "$(id -g)" "$ROOTFS/boot/initramfs-$KER
 lsinitrd -m "$W/initrd" | grep -x dmsquash-live >/dev/null || die "initramfs lacks dmsquash-live"
 lsinitrd "$W/initrd" | grep "usr/lib/modules/$KERNEL_ABI/kernel/fs/erofs/erofs.ko" >/dev/null || die "initramfs lacks the erofs module for $KERNEL_ABI"
 lsinitrd "$W/initrd" | grep -F "${ZAP_FW#/}" >/dev/null || die "live initramfs lacks the GPU zap shader"
-lsinitrd "$W/initrd" | grep -F 'Denali/qcadsp8380.mbn' >/dev/null || die "live initramfs lacks the ADSP firmware"
+lsinitrd "$W/initrd" | grep -E 'usr/lib/firmware/updates/qcom/x1e80100/microsoft/Denali/qcadsp8380\.mbn\.xz$' >/dev/null \
+  || die "live initramfs lacks the ADSP firmware"
+lsinitrd "$W/initrd" | grep -E 'Denali/adsp_dtb\.mbn\.xz -> adsp_dtbs\.elf\.xz$' >/dev/null \
+  || die "live initramfs lacks the ADSP's device-tree image link"
 lsinitrd "$W/initrd" | grep -E 'hooks/pre-udev/[0-9]+-qcom-adsp-pre-udev\.sh$' >/dev/null || die "live initramfs lacks the qcom-adsp hook"
 lsinitrd "$W/initrd" | grep -E 'sp11-sensors|hexagonrpc' >/dev/null && die "live initramfs carries files of the sensors stack"
 as_root rm -f "$ROOTFS/boot/initramfs-$KERNEL_ABI.img"

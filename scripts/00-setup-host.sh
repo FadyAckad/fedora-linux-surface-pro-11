@@ -17,6 +17,8 @@ PKGS=(
   util-linux patch
   # RPM packaging
   rpm-build rpmdevtools
+  # the firmware package (scripts/32): Fedora's qcom-firmware-extract in a sandbox
+  bubblewrap
   # iptsd build
   gcc-c++ cmake meson ninja-build pkgconf-pkg-config cli11-devel eigen3-devel fmt-devel spdlog-devel
   inih-devel guidelines-support-library-devel systemd-rpm-macros
@@ -45,7 +47,7 @@ case " $(id -nG) " in
 esac
 
 FR="$WINDOWS_ROOT/Windows/System32/DriverStore/FileRepository"
-[ -d "$FR" ] || warn "Windows DriverStore not found at $FR; firmware extraction (scripts/30) will fail"
+[ -d "$FR" ] || warn "Windows DriverStore not found at $FR; the sensors build (scripts/45) will fail"
 command -v powershell.exe >/dev/null 2>&1 || warn "powershell.exe not reachable; hardware detection (scripts/05) needs WSL interop with Windows"
 
 log "host ready: $(nproc) CPUs, ${free_gib} GiB free, gcc $(gcc -dumpversion), rpm $(rpm --version | awk '{print $3}')"

@@ -181,7 +181,9 @@ Installation order, from `modules/boss/installation.py`:
 - `%systemd_postun_with_restart NAME@.service` on a template unit is a no-op (`systemctl try-restart` rejects a
   name without instance); restart `'NAME@*.service'` explicitly.
 - dracut `install_items` applies to `--no-hostonly` builds too: the support RPM's drop-in brings the Denali
-  firmware into the live initramfs as well, which starts the ADSP.
+  firmware into the live initramfs as well, which starts the ADSP. Up to support 3.25 the files were the support
+  RPM's own; from 4.0 they are the package Fedora's `qcom-firmware-extract` builds, which step 32 builds on the
+  host with the same tool and step 50 installs into the live root, so an installation from the ISO has it.
 - `rpm --noscripts` also skips triggers, so step 50 runs `sp11-ucm-apply` in the chroot itself; on a normal install
   the support RPM's `%triggerin -- alsa-ucm` and `%triggerin -- grub2-efi-aa64-modules` fire for its own
   installation too, and systemd's file triggers reload systemd and udev, so the spec needs no `%post`.

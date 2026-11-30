@@ -110,7 +110,7 @@ jobs:
           COPR_CONFIG: ${{ secrets.COPR_CONFIG }}
         run: install -D -m 0600 /dev/null "$HOME/.config/copr" && printf '%s\n' "$COPR_CONFIG" > "$HOME/.config/copr"
       - name: Stand-ins for the unit's data
-        run: printf 'WINDOWS_ROOT=%s\n' "$(.github/kernel-verify-standins.sh)" >> "$GITHUB_ENV"
+        run: printf 'FIRMWARE_RPM=%s\n' "$(.github/kernel-verify-standins.sh)" >> "$GITHUB_ENV"
       - name: Inputs
         run: scripts/10-fetch-sources.sh
       - name: Support RPM from the stand-ins
@@ -122,8 +122,8 @@ jobs:
           LIVE_ROOT_ONLY=1 scripts/50-build-iso.sh
           rm -f build/cache/Fedora-*.iso build/work/iso/live.erofs
           df -h "$GITHUB_WORKSPACE"
-      # Support in place before the kernel, as on a device: the kernel's initramfs takes its firmware and dracut
-      # configuration.
+      # The firmware package and the support RPM in place before the kernel, as on a device: the kernel's
+      # initramfs takes the firmware and the support RPM's dracut configuration (FIRMWARE_RPM from the stand-ins).
       - name: Install check (step 36)
         run: SUPPORT_PREVIOUS_RPM=$(ls build/rpms/sp11-surface-support-*.rpm) scripts/36-verify-kernel-install.sh
       - name: Secure Boot check (step 26)

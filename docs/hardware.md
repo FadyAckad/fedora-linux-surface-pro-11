@@ -25,23 +25,29 @@ Windows. Sleep and its wake sources: `docs/sleep.md`. The 5G modem: `docs/modem.
 
 ## Firmware
 
-- The ADSP, CDSP and GPU blobs come from Windows' DriverStore (`surfacepro_ext_adsp8380*`,
+- The ADSP, CDSP and GPU blobs are Windows' (DriverStore packages `surfacepro_ext_adsp8380*`,
   `qcnspmcdm_ext_cdsp8380*`, `qcdx8380*`); Fedora's `qcom-firmware` has no Denali directory. The Denali tree
   requests `qcadsp8380.mbn`, `adsp_dtb.mbn`, `qccdsp8380.mbn`, `cdsp_dtb.mbn`, the zap shader `qcdxkmsuc8380.mbn`
-  and the video codec's `qcvss8380.mbn` (in `qcdx8380*`); Windows' `adsp_dtbs.elf` and `cdsp_dtbs.elf` get the DT
-  names.
-- Not shipped: the `*_dtbs.elf` copies; `*.jsn` (the in-kernel pd-mapper, `CONFIG_QCOM_PD_MAPPER=m`, needs none);
-  `qcdxkmsucpurwa.mbn` (the X1P zap shader); `qcvss8380_pa.mbn` (the X1P video firmware).
-- Fedora's `qcom-firmware-extract` (21, Fedora 45) takes the same files from Windows into a package it builds on
-  the device. It chooses the firmware directory by the device tree's exact `model` and knows only `Microsoft Surface
-  Pro 11th Edition (OLED)` and `(LCD)`: the 5G tree's own `(OLED, 5G)` stopped it with "Device is currently not
+  and the video codec's `qcvss8380.mbn` (in `qcdx8380*`).
+- Since support 4.0 Fedora's `qcom-firmware-extract` (21, Fedora 45) copies them on the device: it mounts Windows
+  read-only, installs a package it builds (`qcom-x1e-firmware-extracted-x1e80100-microsoft-denali`, 12 files under
+  `/usr/lib/firmware/updates/qcom/x1e80100/microsoft/Denali/`, xz-compressed under Windows' names) and rebuilds
+  every kernel's initramfs. The support RPM recommends the tool; `sp11-firmware-extract.service` runs it at a start
+  while `qcadsp8380.mbn.xz` is missing. Up to 3.25 step 30 copied the six files into the support RPM.
+- A shutdown stops the unit. Its stop command waits for the tool, at most 10 minutes, and the unit stops before
+  `sp11-secureboot.service` copies the initramfs onto the ESP (host test, 2026-11-30). A run cut short (power lost)
+  leaves the images not yet rebuilt without the firmware, and the unit does not run again:
+  `sudo dracut --regenerate-all --force` repairs that.
+- Windows names the DSPs' device-tree images `adsp_dtbs.elf` and `cdsp_dtbs.elf`, which the Denali tree, mainline's
+  included, does not request: the support RPM links `adsp_dtb.mbn.xz` and `cdsp_dtb.mbn.xz` to them, and
+  `90-sp11.conf` puts the directory into the initramfs. Without the tool's package dracut reports the two links as
+  dangling and the initramfs has no DSP firmware (host, 2026-11-30).
+- The tool chooses the firmware directory by the device tree's exact `model` and knows only `Microsoft Surface Pro
+  11th Edition (OLED)` and `(LCD)`: the 5G tree's own `(OLED, 5G)` stopped it with "Device is currently not
   supported" (host run, 2026-11-30). Since 7.3.6 revision 2 the 5G tree keeps the OLED tree's model (patch 0118).
-- Its package holds the two DSP device-tree images under Windows' names (`adsp_dtbs.elf.xz`, `cdsp_dtbs.elf.xz`),
-  which the Denali tree, mainline's included, does not request; the support RPM's uncompressed copies win.
-- On the device with revision 2 (2026-11-30) it ran through. It mounted Windows read-only, installed its package of
-  12 files under `/usr/lib/firmware/updates/qcom/x1e80100/microsoft/Denali/` and rebuilt every kernel's
-  initramfs; the next boot came up as before. Its dependencies took 58 packages and 44 MiB (rpm-build, dislocker,
-  Ruby).
+- On the device with revision 2 (2026-11-30) it ran through and the next boot came up as before. Its dependencies
+  took 58 packages and 44 MiB (rpm-build, dislocker, Ruby). It also installs `*.jsn` files, which the in-kernel
+  pd-mapper (`CONFIG_QCOM_PD_MAPPER=m`) does not read, and `qcdxkmsucpurwa.mbn`, the X1P zap shader.
 
 ## Audio
 
@@ -366,10 +372,10 @@ Windows. Sleep and its wake sources: `docs/sleep.md`. The 5G modem: `docs/modem.
 
 - The live initramfs starts the ADSP as the installed one does, before the root is looked for (support 3.18): Fedora
   45's dracut module `qcom-adsp` modprobes `qcom_q6v5_pas` from a pre-udev hook, and the support RPM's dracut
-  drop-in installs the Denali firmware. On 7.3.5 the stick is not found otherwise (USB-C data, above). On 2026-11-23
-  the ADSP was up 5.8 s into the live start, the stick enumerated at 5000 Mb/s at 6.9 s and the live root was
-  mounted at 10.9 s; sound and the battery level worked live. An ADSP restart resets USB-C, which the live system
-  runs from.
+  drop-in installs the Denali firmware (from 4.0 the package step 32 builds). On 7.3.5 the stick is not found
+  otherwise (USB-C data, above). On 2026-11-23 the ADSP was up 5.8 s into the live start, the stick enumerated at
+  5000 Mb/s at 6.9 s and the live root was mounted at 10.9 s; sound and the battery level worked live. An ADSP
+  restart resets USB-C, which the live system runs from.
 - Media before support 3.18 booted with `modprobe.blacklist=qcom_q6v5_pas rd.driver.blacklist=qcom_q6v5_pas`;
   Anaconda makes `/etc/modprobe.d/anaconda-denylist.conf` from the first argument, and the kernel-install plugin and
   `sp11-first-boot.service` still remove that file and the arguments (`module_blacklist=` would avoid the file but

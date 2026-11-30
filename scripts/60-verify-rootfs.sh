@@ -15,12 +15,14 @@ check r test -s "$ROOTFS/usr/lib/modules/$KERNEL_ABI/vmlinuz"
 check r test -s "$ROOTFS/usr/lib/modules/$KERNEL_ABI/dtb/$SP11_DTB"
 check r test -s "$ROOTFS/usr/lib/modules/$KERNEL_ABI/modules.dep"
 check r test ! -e "$ROOTFS/etc/system-fips"
-# The Denali firmware directory holds exactly the files the device tree requests.
+# Every firmware file the device tree requests is in the DSP firmware package's directory, xz-compressed: the
+# package's file, or for the two DSP device-tree images the support RPM's link to it.
 dt_fw=$(dtc -I dtb -O dts "$ROOTFS/usr/lib/modules/$KERNEL_ABI/dtb/$SP11_DTB" 2>/dev/null \
   | grep -o 'qcom/x1e80100/microsoft/Denali/[^"]*' | sort -u | tr '\n' ' ' || true)
-pkg_fw=$(cd "$ROOTFS/usr/lib/firmware" && find qcom/x1e80100/microsoft/Denali -type f | sort | tr '\n' ' ')
 check test -n "$dt_fw"
-check test "$pkg_fw" = "$dt_fw"
+for f in $dt_fw; do check r test -s "$ROOTFS/usr/lib/firmware/updates/$f.xz"; done
+check r test ! -e "$ROOTFS/usr/lib/firmware/qcom/x1e80100/microsoft/Denali"
+check r rpm --root "$ROOTFS" -q qcom-x1e-firmware-extracted-x1e80100-microsoft-denali
 check r test -s "$ROOTFS/usr/lib/firmware/qcom/x1e80100/X1E80100-Microsoft-Surface-Pro-11-tplg.bin"
 check r test -s "$ROOTFS/usr/lib/firmware/ath12k/WCN7850/hw2.0/board.bin"
 check r test -f "$ROOTFS/usr/share/alsa/ucm2/conf.d/x1e80100/x1e80100.conf"
@@ -70,7 +72,8 @@ check test "$(r stat -c %Y "$ROOTFS/var/lib/sp11/hexagonrpc/sensors/persist/regi
 check r grep -q 'iio-sensor-proxy' "$ROOTFS/etc/dnf/libdnf5.conf.d/91-sp11-sensors.conf"
 check r test ! -e "$ROOTFS/usr/lib/dracut/modules.d/95sp11-sensors"
 check sh -c "! lsinitrd '$WORK_DIR/iso/initrd' | grep -qE 'sp11-sensors|hexagonrpc'"
-for rpmf in "$(rpm_of kernel-core)" "$(rpm_of sp11-surface-support)" "$(rpm_of sp11-iptsd)"; do
+for rpmf in "$(rpm_of kernel-core)" "$(rpm_of qcom-x1e-firmware-extracted-x1e80100-microsoft-denali)" \
+            "$(rpm_of sp11-surface-support)" "$(rpm_of sp11-iptsd)"; do
   check r rpm --root "$ROOTFS" "${RPM_VERIFY[@]}" -U --test --replacepkgs "$rpmf"
 done
 for bin in /usr/libexec/sp11-iptsd /usr/libexec/sp11-iptsd-check-device /usr/libexec/sp11/sp11-bt-set-addr; do

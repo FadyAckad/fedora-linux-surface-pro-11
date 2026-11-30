@@ -73,26 +73,30 @@ release.
    stub, packs it with the kernel and the device tree into one signed file and packages that as
    `sp11-kernel-secureboot`, versioned like the kernel, for an installed system; signing asks for the key's
    passphrase. The ISO does not carry it.
-6. `scripts/30-build-support-rpm.sh` builds `sp11-surface-support`: the firmware from the Windows DriverStore, the
-   audio topology and UCM, the Wi-Fi board data, the Bluetooth address service, the boot policy (kernel-install
-   plugin, dracut and module settings, the dnf override that keeps stock kernels off the system), the Windows GRUB
-   entry, the first-boot service, `sp11-bt-import-pairings`, `sp11-diag`, `sp11-secureboot` and the tool that
-   draws the menu shown while Secure Boot is on; on the 5G SKU also the modem's udev rule and the GNSS feed. The
+6. `scripts/30-build-support-rpm.sh` builds `sp11-surface-support`: the unit that has Fedora's
+   `qcom-firmware-extract` copy the DSP firmware from Windows on the device, the audio topology and UCM, the Wi-Fi
+   board data, the Bluetooth address service, the boot policy (kernel-install plugin, dracut and module settings,
+   the dnf override that keeps stock kernels off the system), the Windows GRUB entry, the first-boot service,
+   `sp11-bt-import-pairings`, `sp11-diag`, `sp11-secureboot` and the tool that draws the menu shown while Secure
+   Boot is on; on the 5G SKU also the modem's udev rule and the GNSS feed. The
    step rebuilds when its `VERSION=` or the target Fedora release changes, refuses to rebuild the same version from
    a changed payload, and then runs step 35 (see Checks) when a live root is there.
-7. `scripts/40-build-iptsd-rpm.sh` builds `sp11-iptsd`: pinned upstream iptsd with ooaklee's Surface Pro 11
+7. `scripts/32-build-firmware-rpm.sh` builds the DSP and GPU firmware package from this host's Windows: Fedora's
+   `qcom-firmware-extract`, unmodified, builds the same package as on the device. The ISO carries it, and step 36
+   installs it first.
+8. `scripts/40-build-iptsd-rpm.sh` builds `sp11-iptsd`: pinned upstream iptsd with ooaklee's Surface Pro 11
    integration.
-8. `scripts/45-build-sensors-rpms.sh` builds the sensors stack: `hexagonrpc`, `libssc` and the SSC-enabled
+9. `scripts/45-build-sensors-rpms.sh` builds the sensors stack: `hexagonrpc`, `libssc` and the SSC-enabled
    `iio-sensor-proxy` in a mock buildroot of the target release, and `sp11-sensors` from this unit's registry
    export (step 75) and the Windows sensor configuration. The step runs step 46 when a live root is there.
-9. `scripts/47-build-libdisplay-info-rpm.sh` rebuilds Fedora's `libdisplay-info` in a mock buildroot of the
+10. `scripts/47-build-libdisplay-info-rpm.sh` rebuilds Fedora's `libdisplay-info` in a mock buildroot of the
    target release with the upstream commits that read the panel's HDR data
    ([`docs/display.md`](../display.md)), compares the result with Fedora's own build and runs step 48 when a
    live root is there.
-10. `scripts/50-build-iso.sh` builds the ISO: it replaces the live root's stock kernel packages with the SP11
-    build of the same packages, installs the support, iptsd and sensors RPMs, builds the live initramfs, adds the
-    device tree, the kernel arguments and the console font to Fedora's own live GRUB menu, then assembles the ISO
-    and implants the media-check checksum. The result is, for example,
+11. `scripts/50-build-iso.sh` builds the ISO: it replaces the live root's stock kernel packages with the SP11
+    build of the same packages, installs the support, firmware, iptsd and sensors RPMs, builds the live initramfs,
+    adds the device tree, the kernel arguments and the console font to Fedora's own live GRUB menu, then
+    assembles the ISO and implants the media-check checksum. The result is, for example,
     `build/out/Fedora-Workstation-Live-45-1.4-SP11-7.3.6-300.sp11.2.fc45.aarch64.iso`, plus `.sha256`.
 
 ## Checks

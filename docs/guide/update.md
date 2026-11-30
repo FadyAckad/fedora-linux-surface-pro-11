@@ -17,6 +17,15 @@ The package regenerates the GRUB menu itself. Upgrading `sp11-iptsd` the same wa
 the ISO afterwards so new installations get the same version. What each version changed:
 [`docs/guide/support-rpm-history.md`](support-rpm-history.md).
 
+From 4.0 on the DSP firmware (audio, battery, USB-C data) comes from Fedora's `qcom-firmware-extract`, which dnf
+installs with the package. Where its files are missing, `sp11-firmware-extract.service` copies them from Windows at
+the next start; the start after that one uses them. A restart while it runs waits for it, a few minutes at most.
+Check that it has run:
+
+```bash
+rpm -q qcom-x1e-firmware-extracted-x1e80100-microsoft-denali
+```
+
 ## Kernel
 
 A new SP11 kernel installs next to the current one, like Fedora's own kernels. Run this from the directory holding

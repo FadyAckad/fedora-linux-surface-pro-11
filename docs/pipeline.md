@@ -10,7 +10,7 @@ What each file is, for a user: `docs/guide/layout.md`. What matters to the pipel
   the support RPM's `VERSION=` lives in step 30.
 - `rpm/*.spec.in`: the spec templates; `render()` fills their `@KEY@` placeholders, a leftover one fails the build.
 - `scripts/NN-*.sh`: the pipeline steps, idempotent; `FORCE=1` rebuilds. `build-all.sh` runs 00, 05, 10, 20, 25,
-  30, 40, 45, 47 and 50, then steps 35, 46 and 48, which need step 50's live root (steps 30, 45 and 47 run them
+  30, 32, 40, 45, 47 and 50, then steps 35, 46 and 48, which need step 50's live root (steps 30, 45 and 47 run them
   when it exists). Step 25 builds only on a host with a Secure Boot signing key (`docs/secure-boot.md`).
   Outside the pipeline: `70-export-bt-pairings.sh` (`docs/hardware.md`), `75-export-sensor-registry.sh`
   (`docs/sensors.md`), `sync-state-drivers.py`, step 20's check that the Denali device trees' rail and
@@ -67,6 +67,10 @@ never touches the host.
   scriptlets, one transaction, next to the previous kernel), then the support RPM with `rpm -U` unless the live root
   carries that version, and checks the BLS entry, `saved_entry`, the initramfs, the menu, `kernel-local` in the
   shipped `config` and the `rpm -e` way back.
+- From support 4.0 the initramfs takes the DSP firmware from the package `qcom-firmware-extract` builds, installed
+  before the support RPM: by default step 32's build of it, or `FIRMWARE_RPM` (the verify job's stand-in). The
+  check wants its `qcadsp8380.mbn.xz` and the support RPM's `adsp_dtb.mbn.xz` link in the initramfs; without the
+  package both fail (2026-11-30: 41 checks with it, the two failing without).
 - After an ISO build, pass the support RPM the live root carries as `SUPPORT_PREVIOUS_RPM`: its reinstall's
   `%posttrans` writes the menu an installed system has; `20-grub.install` regenerates it only when
   `/etc/kernel/cmdline` is older than `/etc/default/grub`, and the SP11 plugin rewrites that file first.
@@ -122,7 +126,8 @@ never touches the host.
 
 ### Step 60: the remastered root
 
-Optional, not in `build-all.sh`. Checks the remastered root step 50 leaves and the Denali firmware directory, and
+Optional, not in `build-all.sh`. Checks the remastered root step 50 leaves, the DSP firmware package with every
+file the Denali tree requests, and
 simulates the installed system's kernel-install hand-off in a chroot: the BLS entry must get the unit's Denali DTB
 and the SP11 arguments; on a 5G unit the GNSS feed's policy module, which step 50 loads, must be in the policy
 store.
@@ -171,11 +176,13 @@ The ISO keeps Fedora's libcamera; step 20 checks the kernel side: sensors, priva
 - `verify` (after `sign`, also when it had nothing to sign): steps 36 and 26 on the beta project's packages in a
   privileged container, in Fedora's live root from the pinned ISO (step 50 with `LIVE_ROOT_ONLY=1`: the live
   image's `kernel-uki-dtbloader` replaced by Fedora's own `kernel-core` of the pinned version, which provides the
-  `vmlinuz` the steps want a previous kernel to have), and step 36 with the support RPM installed first
-  (`SUPPORT_PREVIOUS_RPM`), as on a device; otherwise the kernel's initramfs lacks the support RPM's firmware.
+  `vmlinuz` the steps want a previous kernel to have), and step 36 with the firmware package and the support RPM
+  installed first (`FIRMWARE_RPM`, `SUPPORT_PREVIOUS_RPM`), as on a device; otherwise the kernel's initramfs lacks
+  the DSP firmware.
 - The verify job's support RPM is step 30's, built from stand-ins (`.github/kernel-verify-standins.sh`): the 5G
-  model's values, `AA:BB:CC:DD:EE:FF` and `0.0.0` for the Bluetooth address and firmware version, and a
-  DriverStore of six placeholder ELF files, which step 30 takes by name (148 KB against the unit's 11 MB).
+  model's values, `AA:BB:CC:DD:EE:FF` and `0.0.0` for the Bluetooth address and firmware version. With them
+  comes a stand-in of the package `qcom-firmware-extract` builds: its six files as xz-compressed placeholder ELF
+  images, which step 36 installs first (`FIRMWARE_RPM`).
 - The job in a privileged fedora:45 container on the host, the workspace another owner's as on GitHub
   (2026-11-29): steps 36 and 26 passed with their 40 and 72 checks for 7.3.6 revision 1, in 7 minutes with the
   ISO cached. On GitHub it passes from support 3.25 on, in 7 minutes with the ISO's download (2026-11-29); the
@@ -248,6 +255,12 @@ rebuilds; `build_rpm`, `mock_rebuild` and `mock_rebuild_family` delete older RPM
   scripts would rewrite.
 - Step 10 honours `FORCE=1` only for the two dnf-downloaded caches, `build/cache/wifi/f<release>` and
   `build/cache/rpm-deps/f<release>`; checksum-pinned downloads are never re-fetched.
+- Step 32 runs Fedora's `qcom-firmware-extract` (pinned in `sp11.conf` by URL and checksum) unmodified in
+  bubblewrap. It stands in for what only the device has: the model from the SP11 kernel's device tree, `lsblk`
+  with an NTFS partition, and `mount`, `umount`, `dislocker` and `dracut` as no-ops. The tool's `rpm` copies the
+  package out, and its `rpmbuild` gets `--target aarch64`. The package is versioned by its build date, as on a
+  device, and step 32 replaces the older one in `build/rpms/`. Its output equals the device's run line for line
+  (2026-11-30).
 - Step 50 caches the extracted live image as `build/work/iso/live.erofs`, keyed to its source ISO by the
   `live.erofs.source` stamp, and asserts the root's `VERSION_ID` equals `FEDORA_RELEASE`.
 - `fetch()` in `lib.sh` resumes into `DEST.part` across attempts; curl's own `--retry` restarts from byte zero and
