@@ -301,3 +301,17 @@ One entry per round; the facts each established live in the topic notes.
   Secure Boot menu unchanged, on Windows' EFI partition, which the generator mounts as Fedora keeps it unmounted.
   By hand (owner): Windows started from the rebuilt menu, through shim and GRUB as in the boot before (Windows'
   measured-boot log).
+
+## Kernel 7.3.6 revision 2 from the Copr test channel (2026-11-30)
+
+- Installed: `7.3.6-300.sp11.2.fc45` and its signed image `7.3.6-300.sp11.2.2` with dnf from the beta Copr project
+  under support 3.25, after 7.3.5 revision 3 and its image were removed; Secure Boot on. The same dnf run took 19
+  Fedora updates (systemd 262.2 among them).
+- Confirmed: the standard checks but for the crypto node, the CDSP again in Part D's boot after a restart; the
+  device tree's model and the kernel's `Machine model:` line `Microsoft Surface Pro 11th Edition (OLED)`; the
+  modem's PCIe link and mobile data, also after a suspend; the root opened by the TPM; no SELinux denial. Fedora's
+  `qcom-firmware-extract` 21 ran through on the device (`docs/hardware.md`, Firmware), and the next boot came up
+  as before. By hand (owner): the round's checks.
+- Found: dnf listed no revision 2 until `--refresh` (`docs/pipeline.md`, Kernel channels). The bound devices
+  revision 1's plus PCIe's bandwidth controller on the modem's root port (`0005:00:00.0`), which no diagnostics
+  since 7.3.3 revision 5 show; not traced.

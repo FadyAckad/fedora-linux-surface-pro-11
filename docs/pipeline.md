@@ -183,6 +183,10 @@ The ISO keeps Fedora's libcamera; step 20 checks the kernel side: sensors, priva
   written a `mount` warning into `grub.cfg` (`docs/fedora-media.md`, GRUB image, font and modules).
 - The device takes the channel's packages through support 3.24's dnf override (`docs/fedora-media.md`, The dnf5
   repository override).
+- dnf5 5.4.7 keeps a repository's metadata for 48 hours (`metadata_expire`, 172800 s) unless the repository sets
+  its own: Fedora's `updates` sets 6 hours, the channel's repository file nothing. A round within two days of the
+  last one lists and installs with `--refresh`; on 2026-11-30, the day after revision 1's round, dnf listed no
+  revision 2 without it.
 - In GitHub's container jobs root runs git in a workspace that belongs to the runner's user, and git refuses such a
   repository: the build job marks the workspace safe (`safe.directory`), as `actions/checkout` does so only for its
   own commands; without it `lib.sh` found no `linux-sp11` pin (the first run, 2026-11-29). Job logs need a GitHub
