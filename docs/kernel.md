@@ -56,6 +56,7 @@ removal, SELinux.
 | 7.3.5 revision 3 | 2026-11-23 | `kernel-7.3.5-300.fc45` | The TPM registered from a work item: the kernel's start does not wait for the TPM's first self test |
 | 7.3.5 revision 4 | 2026-11-24 | `kernel-7.3.5-300.fc45` | The LCD model's device tree (PWM backlight, the X1P64100's ten cores, video codec) and `scmi-cpufreq`'s all-boost frequency tables, from the fork's pull request 1; the OLED trees keep their content |
 | 7.3.6 revision 1 | 2026-11-28 | `kernel-7.3.6-300.fc45` | Rebased onto `v7.3.6` (four patches now upstream dropped, the POS tablet switch among them) |
+| 7.3.6 revision 2 | 2026-11-30 | `kernel-7.3.6-300.fc45` | The 5G tree keeps the OLED tree's model, which Fedora's `qcom-firmware-extract` requires |
 
 Revisions 1 to 11 are one count over 7.2.5 to 7.2.9; from 7.2.11 on a revision is named with its kernel version.
 Every revision but 2, 6 and 9 to 12 passed its device round (`docs/verified.md`); the fork branch head of each is

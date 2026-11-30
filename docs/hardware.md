@@ -32,6 +32,12 @@ Windows. Sleep and its wake sources: `docs/sleep.md`. The 5G modem: `docs/modem.
   names.
 - Not shipped: the `*_dtbs.elf` copies; `*.jsn` (the in-kernel pd-mapper, `CONFIG_QCOM_PD_MAPPER=m`, needs none);
   `qcdxkmsucpurwa.mbn` (the X1P zap shader); `qcvss8380_pa.mbn` (the X1P video firmware).
+- Fedora's `qcom-firmware-extract` (21, Fedora 45) takes the same files from Windows into a package it builds on
+  the device. It chooses the firmware directory by the device tree's exact `model` and knows only `Microsoft Surface
+  Pro 11th Edition (OLED)` and `(LCD)`: the 5G tree's own `(OLED, 5G)` stopped it with "Device is currently not
+  supported" (host run, 2026-11-30). Since 7.3.6 revision 2 the 5G tree keeps the OLED tree's model (patch 0118).
+- Its package holds the two DSP device-tree images under Windows' names (`adsp_dtbs.elf.xz`, `cdsp_dtbs.elf.xz`),
+  which the Denali tree, mainline's included, does not request; the support RPM's uncompressed copies win.
 
 ## Audio
 
