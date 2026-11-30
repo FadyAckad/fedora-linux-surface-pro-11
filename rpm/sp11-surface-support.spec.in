@@ -155,7 +155,6 @@ fi
 /usr/share/dnf5/repos.override.d/90-sp11-kernel.repo
 /usr/share/dnf5/repos.override.d/91-sp11-kernel-copr.repo
 %dir /etc/sp11
-%config(noreplace) /etc/sp11/bluetooth-address
 /etc/sp11/sp11.env
 %if %{sp11_modem}
 /usr/lib/udev/rules.d/77-sp11-modem.rules

@@ -36,8 +36,8 @@ says only what concretely works. Update the guide whose procedure or result chan
 - The repo is public under GPL-3.0-or-later (`LICENSE`; the support RPM's `License:` tag must agree). Tracked files
   carry no per-unit identifiers: Bluetooth/Wi-Fi/peripheral addresses, firmware versions, local paths and the
   owner's name stay out of `CLAUDE.md`, `README.md`, `docs/`, `payload/` and `scripts/`. Per-unit values live in
-  `build/hardware.env`, `build/bt-pairings/`, `build/sensors/` and, inside the built RPMs,
-  `/etc/sp11/bluetooth-address` and the `sp11-sensors` registry. Check before staging:
+  `build/hardware.env`, `build/bt-pairings/`, `build/sensors/` and, inside the built `sp11-sensors` RPM, its
+  registry. Check before staging:
   `git grep -nE '([0-9A-Fa-f]{2}:){5}[0-9A-Fa-f]{2}'` must show only the `AA:BB:CC:DD:EE:FF` placeholders.
 - The Secure Boot signing key lives in `sp11-secureboot/` of the checkout (`SECUREBOOT_KEY_DIR` in `sp11.conf`),
   which `.gitignore` keeps out of git; never stage it, never `git add -f` anything there. The private key enters no

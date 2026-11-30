@@ -1,8 +1,8 @@
 #!/usr/bin/bash
 # Stand-ins for the tested unit's data, for the kernel workflow's verify job (.github/workflows/kernel.yml), which
 # builds the support RPM (step 30) and runs steps 36 and 26 on a checkout without any unit's data:
-#   - build/hardware.env with the 5G OLED model's own values (README.md, Status and scope) and placeholders for the
-#     two per-unit ones, the Bluetooth address and the firmware version;
+#   - build/hardware.env with the 5G OLED model's own values (README.md, Status and scope) and a placeholder for the
+#     per-unit one, the firmware version;
 #   - a stand-in of the package Fedora's qcom-firmware-extract builds on a device from the Windows partition: its
 #     six Denali files, xz-compressed under Windows' names, as placeholder ELF images. Step 36 installs it before
 #     the support RPM, whose links and dracut policy put them into the initramfs; steps 36 and 26 never start a DSP
@@ -27,7 +27,6 @@ SP11_BOARD_NAME="Microsoft Surface Pro with 5G, 11th Edition"
 SP11_CPU="Snapdragon(R) X 12-core X1E80100 @ 3.40 GHz"
 SP11_BIOS="0.0.0"
 SP11_PANEL_VENDOR="SDC"
-SP11_BT_MAC="AA:BB:CC:DD:EE:FF"
 SP11_UCM_DMI_INFO="Microsoft Corporation-Surface-Microsoft Surface Pro with 5G, 11th Edition"
 SP11_DTB_SELECTED="qcom/x1e80100-microsoft-denali-oled-5g.dtb"
 EOF

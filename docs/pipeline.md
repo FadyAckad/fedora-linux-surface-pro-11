@@ -180,7 +180,7 @@ The ISO keeps Fedora's libcamera; step 20 checks the kernel side: sensors, priva
   installed first (`FIRMWARE_RPM`, `SUPPORT_PREVIOUS_RPM`), as on a device; otherwise the kernel's initramfs lacks
   the DSP firmware.
 - The verify job's support RPM is step 30's, built from stand-ins (`.github/kernel-verify-standins.sh`): the 5G
-  model's values, `AA:BB:CC:DD:EE:FF` and `0.0.0` for the Bluetooth address and firmware version. With them
+  model's values and `0.0.0` for the firmware version. With them
   comes a stand-in of the package `qcom-firmware-extract` builds: its six files as xz-compressed placeholder ELF
   images, which step 36 installs first (`FIRMWARE_RPM`).
 - The job in a privileged fedora:45 container on the host, the workspace another owner's as on GitHub
