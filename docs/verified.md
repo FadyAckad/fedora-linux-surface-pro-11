@@ -315,3 +315,29 @@ One entry per round; the facts each established live in the topic notes.
 - Found: dnf listed no revision 2 until `--refresh` (`docs/pipeline.md`, Kernel channels). The bound devices
   revision 1's plus PCIe's bandwidth controller on the modem's root port (`0005:00:00.0`), which no diagnostics
   since 7.3.3 revision 5 show; not traced.
+
+## Support 4.0: the DSP firmware from Fedora's `qcom-firmware-extract` (2026-11-30)
+
+- Installed: 4.0's files, then still numbered 3.26, over 3.25 with dnf under kernel 7.3.6 revision 2, Secure Boot
+  on, with Fedora's `qcom-firmware-extract` 21 and the package it built in revision 2's round; then the second
+  build, whose unit waits at a shutdown for the tool, with `dnf reinstall`. 4.0 carries the second build's files.
+- Confirmed: 3.25's Denali directory removed; every initramfs with the tool's ADSP image and the `adsp_dtb.mbn.xz`
+  link; the DSPs started from the tool's files, no firmware load failure; both DSPs over FastRPC, the battery, the
+  speaker stage with VI+CPS feedback, the five sensors' readings as in revision 2's round; the root opened by the
+  TPM. With the tool's package removed the unit ran the tool at the next start, in about 2 minutes; a restart 53 s
+  into that run waited 70 s for it, and `sp11-secureboot.service`'s copy followed (`docs/hardware.md`, Firmware).
+  By hand (owner): the GPU in Settings.
+- Found: under the first build a restart ended the tool 7 s into the last of three images; the images of the
+  earlier rebuild still held the firmware, and nothing was left in `/boot` or `/var/tmp`. Once the login's TPM
+  measurement failed without a sleep before it (`docs/hardware.md`, TPM). The Surface hub's `received response
+  before ACK` once, in no earlier round; not traced.
+
+## The live ISO with support 4.0 (2026-11-30)
+
+- Started: the ISO with kernel 7.3.6 revision 2, support 4.0 and the firmware package step 32 built, from a stick
+  with Secure Boot off; nothing installed.
+- Confirmed: the live start from the package's compressed firmware, no firmware load failure, both DSPs running,
+  the firmware unit skipped, the speaker protection at both playbacks, the battery reading. Afterwards Secure Boot
+  on again and the installed system through the signed entry (ACTIVE).
+- Found: the ADSP came up 10.9 s after its image, after two notifications to the CDSP timed out (`docs/hardware.md`,
+  Firmware); the stick enumerated at 13.1 s, 6.9 s on 2026-11-23.

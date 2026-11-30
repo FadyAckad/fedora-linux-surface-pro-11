@@ -34,10 +34,19 @@ Windows. Sleep and its wake sources: `docs/sleep.md`. The 5G modem: `docs/modem.
   `/usr/lib/firmware/updates/qcom/x1e80100/microsoft/Denali/`, xz-compressed under Windows' names) and rebuilds
   every kernel's initramfs. The support RPM recommends the tool; `sp11-firmware-extract.service` runs it at a start
   while `qcadsp8380.mbn.xz` is missing. Up to 3.25 step 30 copied the six files into the support RPM.
+- A run on the tested unit takes about 2 minutes: the mount and the copy from Windows 8.5 s, about 30 s per
+  initramfs image (2026-11-30). Under the unit dracut's output fills the journal: Fedora's dracut configuration
+  logs at level 5 there.
 - A shutdown stops the unit. Its stop command waits for the tool, at most 10 minutes, and the unit stops before
-  `sp11-secureboot.service` copies the initramfs onto the ESP (host test, 2026-11-30). A run cut short (power lost)
-  leaves the images not yet rebuilt without the firmware, and the unit does not run again:
-  `sudo dracut --regenerate-all --force` repairs that.
+  `sp11-secureboot.service` copies the initramfs onto the ESP: a restart 53 s into a run waited 70 s for the tool,
+  and the copy followed 3 ms after the unit (2026-11-30). Without the wait the stop ended the tool at once, 7 s into
+  the last of three images. A run cut short (power lost) leaves the images not yet rebuilt without the firmware,
+  and the unit does not run again: `sudo dracut --regenerate-all --force` repairs that.
+- The kernel unpacks the ADSP's image (22 MB from 8 MB of xz) before it boots it, so the ADSP starts about 0.74 s
+  after the CDSP, whose image is small; with the plain files both started within 16 ms (2026-11-23 and 30). In the
+  live start of 2026-11-30 the CDSP, up by then, did not answer the two notifications of the ADSP's start
+  (`timeout waiting for subsystem event response`, 5 s each), and the ADSP came up 10.9 s after its image. No
+  installed start has shown the line; not traced.
 - Windows names the DSPs' device-tree images `adsp_dtbs.elf` and `cdsp_dtbs.elf`, which the Denali tree, mainline's
   included, does not request: the support RPM links `adsp_dtb.mbn.xz` and `cdsp_dtb.mbn.xz` to them, and
   `90-sp11.conf` puts the directory into the initramfs. Without the tool's package dracut reports the two links as
@@ -364,7 +373,9 @@ Windows. Sleep and its wake sources: `docs/sleep.md`. The 5G modem: `docs/modem.
   measurement (`systemd-pcrlogin@`) and both stop measurements failed, and every poweroff became a restart.
 - Drop-ins of support 3.21 (`shutdown`) and 3.22 (`final`) ignore the failure of these two stop measurements;
   nothing here reads PCR 11. What made the TPM fail is open: after the other sleeps, the last a 31 s one two minutes
-  into a start, it answered as before them (2026-11-24).
+  into a start, it answered as before them (2026-11-24). On 2026-11-30 the login's measurement failed the same way
+  (`Failed to create TPM2 context: State not recoverable`) 54 s into a start without a sleep, after the TPM had
+  opened the root in it; the next start was clean.
 - The kernel's object interface to TrustZone (`qcomtee`) is up under Linux and reports its QTEE version at every
   start.
 
@@ -376,6 +387,9 @@ Windows. Sleep and its wake sources: `docs/sleep.md`. The 5G modem: `docs/modem.
   otherwise (USB-C data, above). On 2026-11-23 the ADSP was up 5.8 s into the live start, the stick enumerated at
   5000 Mb/s at 6.9 s and the live root was mounted at 10.9 s; sound and the battery level worked live. An ADSP
   restart resets USB-C, which the live system runs from.
+- With support 4.0 (2026-11-30) the live start took the firmware package's compressed images: the ADSP was up at
+  17.4 s, after the two timeouts in Firmware, the stick enumerated at 13.1 s and the live root was mounted at
+  13.9 s. Both DSPs ran, and the speaker protection and the battery reading worked live.
 - Media before support 3.18 booted with `modprobe.blacklist=qcom_q6v5_pas rd.driver.blacklist=qcom_q6v5_pas`;
   Anaconda makes `/etc/modprobe.d/anaconda-denylist.conf` from the first argument, and the kernel-install plugin and
   `sp11-first-boot.service` still remove that file and the arguments (`module_blacklist=` would avoid the file but
