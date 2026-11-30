@@ -13,7 +13,10 @@ the fork steps ran before the build, and the device steps 1 to 3 below become: t
 then once support 3.24 or later and `sudo dnf copr enable <owner>/sp11-kernel-beta`, a `dnf list` of
 `kernel-core` and `sp11-kernel-secureboot` (the beta project's rows, no Fedora kernel), and the new revision's
 five packages and `sp11-kernel-secureboot` installed by name from the project, whose key dnf asks to import
-once (7.3.6 revision 1, `build/handoff/sp11-kernel-7.3.6-rev1-copr-2026-11-29/`).
+once (7.3.6 revision 1, `build/handoff/sp11-kernel-7.3.6-rev1-copr-2026-11-29/`). The list and the install take
+`--refresh`: dnf5 keeps the project's metadata 48 hours, and revision 2's round, the day after revision 1's, found
+no revision 2 without it. With three kernels installed, the oldest goes first by name with its image, so that
+dnf's limit of three removes nothing else (`build/handoff/sp11-kernel-7.3.6-rev2-copr-2026-11-30/`).
 
 The folder, `README.txt` and the steps files follow the hand-off standard
 ([sp11-handoff](../sp11-handoff/SKILL.md)): a `#` title with topic, version and date; an intro (what changed, what

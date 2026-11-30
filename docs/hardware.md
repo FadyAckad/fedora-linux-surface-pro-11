@@ -38,6 +38,10 @@ Windows. Sleep and its wake sources: `docs/sleep.md`. The 5G modem: `docs/modem.
   supported" (host run, 2026-11-30). Since 7.3.6 revision 2 the 5G tree keeps the OLED tree's model (patch 0118).
 - Its package holds the two DSP device-tree images under Windows' names (`adsp_dtbs.elf.xz`, `cdsp_dtbs.elf.xz`),
   which the Denali tree, mainline's included, does not request; the support RPM's uncompressed copies win.
+- On the device with revision 2 (2026-11-30) it ran through. It mounted Windows read-only, installed its package of
+  12 files under `/usr/lib/firmware/updates/qcom/x1e80100/microsoft/Denali/` and rebuilt every kernel's
+  initramfs; the next boot came up as before. Its dependencies took 58 packages and 44 MiB (rpm-build, dislocker,
+  Ruby).
 
 ## Audio
 
