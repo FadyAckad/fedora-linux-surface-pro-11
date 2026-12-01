@@ -113,3 +113,7 @@ in [`docs/verified.md`](../verified.md).
   as that topology has no speaker protection, and the topology file for a `qcom-firmware` older than 20261124. The
   speakers are quieter. Their correction filter, which the earlier topology ran in the DSP, runs in PipeWire
   ([`docs/hardware.md`](../hardware.md), Audio).
+- 4.4: the Bluetooth address helper is the package's own: a Python script in place of ooaklee's C helper, which
+  had no licence and was compiled at build time. It waits for the kernel's notice that the controller's setup has
+  ended and sends the address once, where the earlier one repeated the command about once a second until the
+  kernel took it ([`docs/hardware.md`](../hardware.md), Bluetooth address).

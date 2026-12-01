@@ -209,8 +209,8 @@ modules `devicetree-firmware` and `qcom-adsp`; its `os-release` says `VERSION_ID
 
 - fmt 11.2.0 to 12.1.0 and spdlog 1.15.3 to 1.17.0 change the sonames `sp11-iptsd` links against, so a host-built
   RPM cannot install into an F45 root: `IPTSD_BUILD_MODE=auto` builds iptsd in `mock` for the target whenever
-  `FEDORA_RELEASE` differs from `rpm -E %{fedora}`, as the kernel and the sensors chain always are;
-  `sp11-bt-set-addr` is libc-only.
+  `FEDORA_RELEASE` differs from `rpm -E %{fedora}`, as the kernel and the sensors chain always are. The support
+  RPM holds no compiled file since 4.4 (up to 4.3 `sp11-bt-set-addr`, libc-only).
 - `mock_rebuild` in `lib.sh` passes `--no-bootstrap-image` (no podman) and retries once with `--isolation=simple`
   for WSL; `rpm/sp11-iptsd.spec.in` needs `BuildRequires: cmake`, as meson finds Microsoft.GSL only through its
   CMake config.

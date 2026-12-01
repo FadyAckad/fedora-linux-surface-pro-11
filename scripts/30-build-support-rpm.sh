@@ -5,13 +5,13 @@
 # stock-kernel repository override, the first-boot finalizer and, for the 5G SKU's modem, the ModemManager rule and
 # the GNSS feed for GeoClue.
 . "$(dirname "$0")/lib.sh"
-require_cmd gcc python3 xz rpm2cpio cpio rpmbuild grub2-mkfont
+require_cmd python3 xz rpm2cpio cpio rpmbuild grub2-mkfont
 load_hardware
 
 # Bump with every change to the payload: the files this script installs from payload/, the spec template and the
 # sp11.conf values rendered into sp11.env. `dnf upgrade` acts on the version alone, so the guard below refuses to
 # rebuild the same version from other inputs.
-VERSION="4.3"
+VERSION="4.4"
 
 # What the payload is built from, apart from this unit's identity (device-bound by design): every
 # file directly under payload/ except the ISO templates and the kernel config fragment, the spec, the font's cell
@@ -23,8 +23,7 @@ support_inputs() {
     "SP11_ARGS_LIVE_ONLY=$SP11_ARGS_LIVE_ONLY" "GRUB_GFXMODE_VALUE=$GRUB_GFXMODE_VALUE" \
     "GRUB_TIMEOUT_VALUE=$GRUB_TIMEOUT_VALUE" "GRUB_FONT_FILE=$GRUB_FONT_FILE" "GRUB_FONT_SIZE=$GRUB_FONT_SIZE" \
     "GRUB_FONT_NAME=$GRUB_FONT_NAME" "UCM_SP11_REGEX=$UCM_SP11_REGEX" "WIFI_BOARD_ENTRY=$WIFI_BOARD_ENTRY" \
-    "AUDIO_TOPOLOGY_SHA256=$AUDIO_TOPOLOGY_SHA256" "BT_HELPER_SHA256=$BT_HELPER_SHA256" \
-    "SECUREBOOT_ESP_DIR=$SECUREBOOT_ESP_DIR" \
+    "AUDIO_TOPOLOGY_SHA256=$AUDIO_TOPOLOGY_SHA256" "SECUREBOOT_ESP_DIR=$SECUREBOOT_ESP_DIR" \
     | inputs_sha256 "$SPEC_DIR/sp11-surface-support.spec.in" "$FONT_CELL" \
         $(find "$PAYLOAD_DIR" -maxdepth 1 -type f ! -name '*.in' ! -name "$KERNEL_CONFIG_FRAGMENT" | sort)
 }
@@ -100,17 +99,12 @@ log "Wi-Fi board.bin: $WIFI_BOARD_ENTRY ($(stat -c %s "$STAGE/usr/lib/firmware/a
 install -D -m 0755 "$PAYLOAD_DIR/sp11-wifi-apply" "$STAGE/usr/libexec/sp11/sp11-wifi-apply"
 install -D -m 0644 "$PAYLOAD_DIR/99-sp11-wifi-address.rules" "$STAGE/usr/lib/udev/rules.d/99-sp11-wifi-address.rules"
 
-## 4. Bluetooth public address (raw HCI management helper + udev-triggered service)
-verify_sha256 "$CACHE_DIR/sp11-bt-set-addr.c" "$BT_HELPER_SHA256"
-# Upstream copies the printed octets into the MGMT payload in string order, but bdaddr_t is little-endian
-# (byte 0 = last printed octet), so the unpatched helper sets the address byte-reversed.
-# The bonds transferred from Windows are tied to the real address, so store the octets reversed.
-BT_SRC="$SDIR/sp11-bt-set-addr.c"; cp "$CACHE_DIR/sp11-bt-set-addr.c" "$BT_SRC"
-sed -i 's/^\t\tout\[i\] = (uint8_t)val;$/\t\tout[5 - i] = (uint8_t)val; \/* bdaddr_t is little-endian *\//' "$BT_SRC"
-grep -q 'out\[5 - i\] = (uint8_t)val;' "$BT_SRC" || die "bdaddr byte-order patch did not apply to sp11-bt-set-addr.c"
+## 4. Bluetooth public address: the helper that sends the kernel's management command once the controller's setup
+##    has ended, and the udev-triggered service that calls it with the address (docs/hardware.md, Bluetooth address)
 install -d "$STAGE/usr/libexec/sp11"
-gcc -O2 -Wall -Wextra -o "$STAGE/usr/libexec/sp11/sp11-bt-set-addr" "$BT_SRC" || die "sp11-bt-set-addr failed to compile"
-install -m 0755 "$PAYLOAD_DIR/sp11-bt-apply" "$STAGE/usr/libexec/sp11/sp11-bt-apply"
+install -m 0755 "$PAYLOAD_DIR/sp11-bt-set-addr" "$PAYLOAD_DIR/sp11-bt-apply" "$STAGE/usr/libexec/sp11/"
+python3 -I -c 'import ast, sys; ast.parse(open(sys.argv[1]).read())' "$STAGE/usr/libexec/sp11/sp11-bt-set-addr" \
+  || die "Python syntax error in sp11-bt-set-addr"
 install -D -m 0644 "$PAYLOAD_DIR/sp11-bluetooth-address@.service" "$STAGE/usr/lib/systemd/system/sp11-bluetooth-address@.service"
 install -D -m 0644 "$PAYLOAD_DIR/99-sp11-bluetooth-address.rules" "$STAGE/usr/lib/udev/rules.d/99-sp11-bluetooth-address.rules"
 install -d -m 0755 "$STAGE/etc/sp11"

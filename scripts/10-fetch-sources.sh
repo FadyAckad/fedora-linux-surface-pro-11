@@ -72,9 +72,7 @@ verify_sha256 "$CACHE_DIR/$AUDIO_TOPOLOGY_FILE" "$AUDIO_TOPOLOGY_SHA256"
 git_pin "$IPTSD_REPO" "$IPTSD_COMMIT" "$CACHE_DIR/iptsd"
 git_pin "$OE_REPO" "$OE_COMMIT" "$CACHE_DIR/oe"
 
-## Bluetooth helper source, Wi-Fi board-data encoder
-fetch "$BT_HELPER_URL" "$CACHE_DIR/sp11-bt-set-addr.c"
-verify_sha256 "$CACHE_DIR/sp11-bt-set-addr.c" "$BT_HELPER_SHA256"
+## Wi-Fi board-data encoder
 fetch "$BDENCODER_URL" "$CACHE_DIR/ath12k-bdencoder"
 python3 -m py_compile "$CACHE_DIR/ath12k-bdencoder" || die "ath12k-bdencoder is not valid Python"
 

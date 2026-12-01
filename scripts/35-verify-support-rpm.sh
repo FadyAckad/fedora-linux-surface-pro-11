@@ -157,6 +157,8 @@ assert_payload() {
   check as_root grep -qxF 'ACTION=="add", SUBSYSTEM=="net", KERNEL=="wlan*", ATTRS{vendor}=="0x17cb", ATTRS{device}=="0x1107", RUN+="/usr/libexec/sp11/sp11-wifi-apply $name"' \
     "$M/usr/lib/udev/rules.d/99-sp11-wifi-address.rules"
   check as_root chroot "$M" /usr/bin/udevadm verify /usr/lib/udev/rules.d/99-sp11-wifi-address.rules
+  # 4.4: the Bluetooth address helper is the package's own script and runs under this root's Python.
+  check as_root chroot "$M" /usr/bin/sh -c '/usr/libexec/sp11/sp11-bt-set-addr 0 AA:BB:CC 2>&1 | grep -q "^usage: sp11-bt-set-addr INDEX ADDRESS"'
   # 3.12: the signed boot images' tool, its kernel-install plugin, its unit and the GRUB generator
   # (docs/secure-boot.md). In a root without a signed boot image the tool does nothing and says so, and leaves
   # neither an entries file nor a directory on the ESP.
