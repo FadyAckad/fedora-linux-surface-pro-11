@@ -17,10 +17,15 @@ version 3 or later (`LICENSE`). Everything third-party is downloaded and package
   fixes from lkarlslund/linux-x1e-t14s, deep-sleep changes from mainline 7.3 and GPU and Type-C fixes from their
   postings. ooaklee's releases are published through
   [ooaklee/linux-surface-pro-11-oe](https://github.com/ooaklee/linux-surface-pro-11-oe), which also provides the
-  FullIO audio topology and UCM files, the iptsd integration templates (MIT,
-  `userspace/iptsd-sp11/LICENSE.integration`) and `sp11-bt-set-addr.c`. It has no top-level license; the audio
-  files and the helper carry no license statement, and the release notes say the topology contains vendor-derived
-  bytes that must stay outside kernel packages.
+  iptsd integration templates (MIT, `userspace/iptsd-sp11/LICENSE.integration`) and `sp11-bt-set-addr.c`. It has
+  no top-level license, and the helper carries no license statement. Up to support 4.2 its FullIO audio topology
+  and UCM files were used as well.
+- Audio: the topology is linux-firmware's, from
+  [linux-msm/audioreach-topology](https://github.com/linux-msm/audioreach-topology) (Dale Whinham;
+  redistributable, `LICENCE.linaro`), and the UCM profile is
+  [alsa-project/alsa-ucm-conf](https://github.com/alsa-project/alsa-ucm-conf)'s for the Surface Pro 11 (Dale
+  Whinham, Srinivas Kandagatla; BSD-3-Clause). The speakers' correction filter repeats, as equaliser bands, the
+  tuning filter of ooaklee's FullIO topology.
 - Pen daemon: [linux-surface/iptsd](https://github.com/linux-surface/iptsd) (GPL-2.0-or-later and MIT),
   unmodified.
 - Wi-Fi board data: `board-2.bin` from Fedora's `atheros-firmware`, extracted with `ath12k-bdencoder` from
@@ -68,7 +73,7 @@ version 3 or later (`LICENSE`). Everything third-party is downloaded and package
 Upstream files modified during the build, with changes that are not upstream:
 
 - the octet order in `sp11-bt-set-addr.c` (the Bluetooth address in [`docs/guide/design.md`](design.md));
-- the ALSA UCM device matcher in `x1e80100.conf`, which gains the `( with 5G)?` alternative;
-- the Mic device in `SP11-HiFi.conf`, which gains the microphone gain;
+- the Surface Pro 11 UCM profile, carried in `payload/sp11-ucm-*.conf`: the amplifier gain is written as 6, and
+  the Speaker device names no hardware volume control ([`docs/hardware.md`](../hardware.md), Audio);
 - in the kernel, everything the SP11 patch set changes; [`docs/kernel-patches.md`](../kernel-patches.md) lists
   where each patch comes from.

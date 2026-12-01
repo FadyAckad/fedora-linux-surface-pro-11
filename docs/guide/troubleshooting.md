@@ -16,6 +16,8 @@ tablet mode ([`docs/guide/sensors.md`](sensors.md)). Both list SELinux denials.
 
 ## Known limitations
 
+- The speakers are quieter than under Windows (support 4.3): Fedora's audio topology has no speaker protection, so
+  the amplifier gain stays at mainline's limit ([`docs/hardware.md`](../hardware.md), Audio).
 - Once in a boot, a few minutes after it, the compute DSP's firmware can report a `sleep_stats` fatal error.
   remoteproc restarts that DSP by itself, and nothing on Linux uses it.
 - From kernel 7.3.5 revision 2 the start takes about 3 s longer: the TPM's first self test keeps the firmware busy,

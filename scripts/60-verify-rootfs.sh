@@ -23,13 +23,16 @@ check test -n "$dt_fw"
 for f in $dt_fw; do check r test -s "$ROOTFS/usr/lib/firmware/updates/$f.xz"; done
 check r test ! -e "$ROOTFS/usr/lib/firmware/qcom/x1e80100/microsoft/Denali"
 check r rpm --root "$ROOTFS" -q qcom-x1e-firmware-extracted-x1e80100-microsoft-denali
-check r test -s "$ROOTFS/usr/lib/firmware/qcom/x1e80100/X1E80100-Microsoft-Surface-Pro-11-tplg.bin"
+# Fedora's audio topology, xz-compressed (qcom-firmware's, or the support RPM's copy of it), and no plain file,
+# which the kernel would take first.
+check r test -s "$ROOTFS/usr/lib/firmware/qcom/x1e80100/X1E80100-Microsoft-Surface-Pro-11-tplg.bin.xz"
+check r test ! -e "$ROOTFS/usr/lib/firmware/qcom/x1e80100/X1E80100-Microsoft-Surface-Pro-11-tplg.bin"
 check r test -s "$ROOTFS/usr/lib/firmware/ath12k/WCN7850/hw2.0/board.bin"
 check r test -f "$ROOTFS/usr/share/alsa/ucm2/conf.d/x1e80100/x1e80100.conf"
 check r grep -qF "Regex \"$UCM_SP11_REGEX\"" "$ROOTFS/usr/share/alsa/ucm2/conf.d/x1e80100/x1e80100.conf"
-# The microphone gain step 30 inserts into ooaklee's Mic device (UCM_MIC_GAIN).
-hifi="$ROOTFS/usr/share/alsa/ucm2/Qualcomm/x1e80100/SP11-HiFi.conf"
-for d in 0 1; do check r grep -qE "^[[:space:]]*cset \"name='TX_DEC$d Volume' $UCM_MIC_GAIN\"\$" "$hifi"; done
+# The profile the matcher selects, with the amplifier gain at mainline's limit in its speaker sequence.
+check r grep -qF 'File "/Qualcomm/x1e80100/SP11.conf"' "$ROOTFS/usr/share/alsa/ucm2/conf.d/x1e80100/x1e80100.conf"
+check r grep -qF "name='SpkrLeft PA Volume' 6" "$ROOTFS/usr/share/alsa/ucm2/Qualcomm/x1e80100/SP11-SpeakerSeq.conf"
 check r test -x "$ROOTFS/usr/libexec/sp11-iptsd"
 check r test -x "$ROOTFS/usr/libexec/sp11/sp11-bt-set-addr"
 check r test -x "$ROOTFS/usr/lib/kernel/install.d/15-sp11-surface.install"

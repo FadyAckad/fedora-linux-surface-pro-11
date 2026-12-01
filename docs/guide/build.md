@@ -74,7 +74,7 @@ release.
    `sp11-kernel-secureboot`, versioned like the kernel, for an installed system; signing asks for the key's
    passphrase. The ISO does not carry it.
 6. `scripts/30-build-support-rpm.sh` builds `sp11-surface-support`: the unit that has Fedora's
-   `qcom-firmware-extract` copy the DSP firmware from Windows on the device, the audio topology and UCM, the Wi-Fi
+   `qcom-firmware-extract` copy the DSP firmware from Windows on the device, the audio profile, the Wi-Fi
    board data, the Bluetooth address service, the boot policy (kernel-install plugin, dracut and module settings,
    the dnf override that keeps stock kernels off the system), the Windows GRUB entry, the first-boot service,
    `sp11-bt-import-pairings`, `sp11-diag`, `sp11-secureboot` and the tool that draws the menu shown while Secure

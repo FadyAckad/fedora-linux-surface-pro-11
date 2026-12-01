@@ -64,11 +64,9 @@ fetch "$FEDORA_ISO_BASEURL/$FEDORA_ISO_NAME" "$CACHE_DIR/$FEDORA_ISO_NAME"
   || die "Fedora ISO failed checksum verification"
 log "verified $FEDORA_ISO_NAME"
 
-## Audio release (ooaklee FullIO v19c)
-AUDIO_DIR="$CACHE_DIR/$AUDIO_RELEASE_TAG"; mkdir -p "$AUDIO_DIR"
-for f in $AUDIO_FILES; do fetch "$AUDIO_RELEASE_BASEURL/$f" "$AUDIO_DIR/$f"; done
-( cd "$AUDIO_DIR" && sha256sum -c --quiet SHA256SUMS ) || die "audio release failed checksum verification"
-log "verified $AUDIO_RELEASE_TAG"
+## Audio topology (linux-firmware's, for a system whose qcom-firmware predates it)
+fetch "$AUDIO_TOPOLOGY_URL" "$CACHE_DIR/$AUDIO_TOPOLOGY_FILE"
+verify_sha256 "$CACHE_DIR/$AUDIO_TOPOLOGY_FILE" "$AUDIO_TOPOLOGY_SHA256"
 
 ## Pen: upstream iptsd + ooaklee OE integration templates
 git_pin "$IPTSD_REPO" "$IPTSD_COMMIT" "$CACHE_DIR/iptsd"

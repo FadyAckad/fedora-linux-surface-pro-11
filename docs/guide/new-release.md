@@ -30,8 +30,8 @@ release can touch, each of which stops the build rather than guessing:
   - the package names in `LIVE_EXTRA_PKGS` and `SENSORS_DEPS_PKGS`;
   - the dracut module names in `LIVE_DRACUT_OMIT` (`scripts/50-build-iso.sh`, Fedora 45's);
   - the version floors in `rpm/sp11-sensors.spec.in`;
-  - the UCM matcher patch in `scripts/30-build-support-rpm.sh`, which expects ooaklee's v19c `x1e80100.conf`
-    matcher line.
+  - the audio topology the support RPM carries (`AUDIO_TOPOLOGY_*`): a release whose live image has
+    `qcom-firmware` 20261124 or later ships the file itself.
 
 `KERNEL_SP11_REV` (default 2, for 7.3.6) is everything the project changes in Fedora's kernel: the patch set's
 pinned commit and `payload/kernel-local`. It becomes the buildid `.sp11.<revision>`, as in
