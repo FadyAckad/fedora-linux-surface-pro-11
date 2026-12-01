@@ -9,7 +9,8 @@ What each file and directory of the repository is. The build tree's caches and o
   the sensors stack, `45`/`46` build and verify its RPMs inside `build-all.sh`, and `75` exports this unit's
   registry from Windows, once, outside the pipeline. `47`/`48` build and verify the `libdisplay-info` RPM that
   HDR needs. `25`/`26` build and verify the signed boot image for Secure Boot, on a host with a signing key.
-  `grub-font-cell.py` is step 30's helper for GRUB's font. `kernel-channel.sh` builds the kernel on Copr, run by
+  `grub-font-cell.py` and `wifi-board-entry.py` are the support RPM's build helpers, for GRUB's font and the
+  Wi-Fi board file. `kernel-channel.sh` builds the kernel on Copr, run by
   the workflow in `.github/workflows/kernel.yml`, whose verify job takes its stand-ins for a unit's data from
   `.github/kernel-verify-standins.sh` ([`docs/pipeline.md`](../pipeline.md), Kernel channels).
 - `rpm/`: spec templates for `sp11-surface-support` (with `sp11-surface-modem`), `sp11-iptsd`, the sensors stack

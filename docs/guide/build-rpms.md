@@ -47,7 +47,8 @@ scripts/30-build-support-rpm.sh
 ```
 
 The step builds when `build/rpms/` holds no support RPM of that version for the target Fedora release, stops when
-the payload changed without a new version, and then runs step 35. To check the upgrade the installed system will
+the payload changed without a new version, and then runs step 35. It builds a source RPM and rebuilds it in mock,
+a quarter of a minute once the buildroot exists. To check the upgrade the installed system will
 make, pass the support RPM that system runs: a copy kept from its build (a new build removes the older RPM from
 `build/rpms/`) or the one on its ISO under `/sp11/rpms`:
 

@@ -72,24 +72,13 @@ verify_sha256 "$CACHE_DIR/$AUDIO_TOPOLOGY_FILE" "$AUDIO_TOPOLOGY_SHA256"
 git_pin "$IPTSD_REPO" "$IPTSD_COMMIT" "$CACHE_DIR/iptsd"
 git_pin "$OE_REPO" "$OE_COMMIT" "$CACHE_DIR/oe"
 
-## Wi-Fi board-data encoder
-fetch "$BDENCODER_URL" "$CACHE_DIR/ath12k-bdencoder"
-python3 -m py_compile "$CACHE_DIR/ath12k-bdencoder" || die "ath12k-bdencoder is not valid Python"
-
 ## DSP and GPU firmware (scripts/32): Fedora's qcom-firmware-extract, pinned in sp11.conf
 fetch "$QCOM_FIRMWARE_EXTRACT_RPM_URL" "$CACHE_DIR/$QCOM_FIRMWARE_EXTRACT_RPM"
 verify_sha256 "$CACHE_DIR/$QCOM_FIRMWARE_EXTRACT_RPM" "$QCOM_FIRMWARE_EXTRACT_SHA256"
 
-## linux-firmware board-2.bin (WCN7850) from Fedora's atheros-firmware package. Unlike the pinned downloads
-## above, the dnf caches float with the repos and carry no checksum: key them by release and honour FORCE=1.
-WIFI_DIR="$CACHE_DIR/wifi/f$FEDORA_RELEASE"; mkdir -p "$WIFI_DIR"
-if [ "${FORCE:-0}" = 1 ] || ! ls "$WIFI_DIR"/atheros-firmware-*.rpm >/dev/null 2>&1; then
-  log "downloading atheros-firmware (Fedora $FEDORA_RELEASE)"
-  rm -f "$WIFI_DIR"/atheros-firmware-*.rpm
-  ( cd "$WIFI_DIR" && dnf -q download --releasever="$FEDORA_RELEASE" atheros-firmware ) || die "dnf download atheros-firmware failed"
-fi
 ## Runtime dependency RPMs for the live root, from the target release's repositories (their sonames have to match
-## the live root's libraries, not the host's)
+## the live root's libraries, not the host's). Unlike the pinned downloads above, the dnf caches float with the
+## repos and carry no checksum: they are keyed by release and honour FORCE=1.
 DEPS_DIR="$CACHE_DIR/rpm-deps/f$FEDORA_RELEASE"; mkdir -p "$DEPS_DIR"
 for pkg in $LIVE_EXTRA_PKGS; do
   if [ "${FORCE:-0}" = 1 ] || ! ls "$DEPS_DIR/$pkg"-[0-9]*.rpm >/dev/null 2>&1; then
