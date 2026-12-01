@@ -17,9 +17,9 @@ version 3 or later (`LICENSE`). Everything third-party is downloaded and package
   fixes from lkarlslund/linux-x1e-t14s, deep-sleep changes from mainline 7.3 and GPU and Type-C fixes from their
   postings. ooaklee's releases are published through
   [ooaklee/linux-surface-pro-11-oe](https://github.com/ooaklee/linux-surface-pro-11-oe), which also provides the
-  iptsd integration templates (MIT, `userspace/iptsd-sp11/LICENSE.integration`) and `sp11-bt-set-addr.c`. It has
-  no top-level license, and the helper carries no license statement. Up to support 4.2 its FullIO audio topology
-  and UCM files were used as well.
+  iptsd integration templates (MIT, `userspace/iptsd-sp11/LICENSE.integration`). It has no top-level license. Up
+  to support 4.2 its FullIO audio topology and UCM files were used as well, and up to 4.3 its Bluetooth address
+  helper `sp11-bt-set-addr.c`, which carries no license statement.
 - Audio: the topology is linux-firmware's, from
   [linux-msm/audioreach-topology](https://github.com/linux-msm/audioreach-topology) (Dale Whinham;
   redistributable, `LICENCE.linaro`), and the UCM profile is
@@ -33,7 +33,8 @@ version 3 or later (`LICENSE`). Everything third-party is downloaded and package
 - Bluetooth and Wi-Fi addresses: the layout, one and two below the UEFI variable `MacAddressEmulationAddress`,
   follows [linux-surface issue 2428](https://github.com/linux-surface/linux-surface/issues/2428) and the
   `surface-snapdragon-addresses` package of [omacom/omarchy-pkgs](https://github.com/omacom/omarchy-pkgs); no
-  code of either is copied.
+  code of either is copied. The helper that sets the Bluetooth address, `sp11-bt-set-addr`, is this repository's
+  and speaks the kernel's Bluetooth management interface as the kernel's `mgmt.h` lays it out.
 - Sensors:
   - [linux-msm/hexagonrpc](https://github.com/linux-msm/hexagonrpc) (GPL-3.0-or-later), built from
     [this project's fork](https://github.com/FadyAckad/hexagonrpc), branch `sp11-sensors`: upstream plus five
@@ -72,7 +73,6 @@ version 3 or later (`LICENSE`). Everything third-party is downloaded and package
 
 Upstream files modified during the build, with changes that are not upstream:
 
-- the octet order in `sp11-bt-set-addr.c` (the Bluetooth address in [`docs/guide/design.md`](design.md));
 - the Surface Pro 11 UCM profile, carried in `payload/sp11-ucm-*.conf`: the amplifier gain is written as 6, and
   the Speaker device names no hardware volume control ([`docs/hardware.md`](../hardware.md), Audio);
 - in the kernel, everything the SP11 patch set changes; [`docs/kernel-patches.md`](../kernel-patches.md) lists

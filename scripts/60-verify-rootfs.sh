@@ -78,9 +78,10 @@ for rpmf in "$(rpm_of kernel-core)" "$(rpm_of qcom-x1e-firmware-extracted-x1e801
             "$(rpm_of sp11-surface-support)" "$(rpm_of sp11-iptsd)"; do
   check r rpm --root "$ROOTFS" "${RPM_VERIFY[@]}" -U --test --replacepkgs "$rpmf"
 done
-for bin in /usr/libexec/sp11-iptsd /usr/libexec/sp11-iptsd-check-device /usr/libexec/sp11/sp11-bt-set-addr; do
+for bin in /usr/libexec/sp11-iptsd /usr/libexec/sp11-iptsd-check-device; do
   check r chroot "$ROOTFS" /usr/bin/sh -c "! ldd $bin | grep -q 'not found'"
 done
+check r chroot "$ROOTFS" /usr/bin/sh -c '/usr/libexec/sp11/sp11-bt-set-addr 0 AA:BB:CC 2>&1 | grep -q "^usage: sp11-bt-set-addr INDEX ADDRESS"'
 check r chroot "$ROOTFS" /usr/libexec/sp11-iptsd-check-device --help
 check r test -x "$ROOTFS/usr/bin/liveinst"
 # Step 50 replaces the stock kernel packages with the SP11 build of the same packages and removes every module tree

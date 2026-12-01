@@ -64,10 +64,11 @@ bullet is in the working note it names.
   Fedora. Fedora builds `scmi-cpufreq` as a module that does not load on its own on these laptops; the support RPM
   loads it (`/usr/lib/modules-load.d/sp11-scmi-cpufreq.conf`, Fedora's documented fix).
   [`docs/kernel.md`](../kernel.md).
-- Bluetooth address: ooaklee's helper sets the controller address byte-reversed. The RPM build fixes the octet
-  order, so Linux uses the address Windows reports for the built-in radio, which the shared pairings depend on.
-  `sp11-bt-apply` derives that address on the device from a firmware variable, so the package carries no per-unit
-  value. [`docs/hardware.md`](../hardware.md).
+- Bluetooth address: the controller enumerates without one. The support RPM's helper gives it the address Windows
+  reports for the built-in radio, which the shared pairings depend on: it waits for the kernel's notice that the
+  controller's setup has ended and sends the kernel's management command once. `sp11-bt-apply` derives that
+  address on the device from a firmware variable, so the package carries no per-unit value.
+  [`docs/hardware.md`](../hardware.md).
 - Wi-Fi address: the chip reports a placeholder that changes at every start. A udev rule gives the interface the
   address Windows uses, derived on the device from the same firmware variable, and leaves Fedora's per-network
   addresses for the connections in place. [`docs/hardware.md`](../hardware.md), Wi-Fi address.

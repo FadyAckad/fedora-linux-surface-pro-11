@@ -203,9 +203,15 @@ Windows. Sleep and its wake sources: `docs/sleep.md`. The 5G modem: `docs/modem.
 
 ## Bluetooth address
 
-- The controller enumerates without an address; `sp11-bt-set-addr.c` (OE commit 69f40d5) sets it over raw HCI
-  management before `bluetooth.service` (udev-triggered). Upstream's `parse_mac` fills the little-endian `bdaddr_t`
-  in printed order, so step 30 patches `out[i]` to `out[5 - i]`.
+- The controller enumerates without an address, and the kernel holds it back as one that awaits its configuration
+  until the management command Set Public Address (`0x0039`) names one; the driver's `set_bdaddr` (`hci_qca.c`)
+  then writes it. udev starts `sp11-bluetooth-address@hciN.service` when the controller is registered, before
+  `bluetooth.service`.
+- The controller is still in its setup then, and the kernel refuses every management command for it with
+  `Invalid Index` (`hci_mgmt_cmd()`). When the setup ends, `hci_power_on()` sends the event Unconfigured Index
+  Added to every socket on the management control channel. `sp11-bt-set-addr`, the package's own Python script
+  since support 4.4, opens the channel, asks which controllers already wait (Read Unconfigured Index List), waits
+  for the event otherwise, at most 30 s, and sends the command once.
 - The address is the one Windows uses: one below the six bytes of the UEFI variable
   `MacAddressEmulationAddress-b7f95555-4ea5-4786-b088-78ba350a1b56`, whose attributes (0x7) make it readable at
   runtime through efivarfs. On the tested unit the variable is one above the Bluetooth address under Fedora and
@@ -215,11 +221,16 @@ Windows. Sleep and its wake sources: `docs/sleep.md`. The 5G modem: `docs/modem.
   `/etc/sp11/bluetooth-address` (`SP11_BT_MAC="AA:BB:CC:DD:EE:FF"`), created by hand, takes precedence. Up to 4.0
   the package carried that file, with the address step 05 read from Windows. The upgrade to 4.1 erases it; a copy
   edited by hand stays as `bluetooth-address.rpmsave`, which nothing reads.
-- `sp11-bluetooth-address@hci0.service` logs at a start: `short write 0/12` twice, `hci0 ready at T+1s`,
-  `set-public-address  status 0x00 (success)`, `Success: public address set`, with the file's address (2026-11-10)
-  as with the derived one (4.1, 2026-11-30). With 4.1 `bluetoothctl show` names the controller with the address it
-  had with the file, the keyboard's and the pen's bonds stay valid, and a wake from deep sleep does not run the
-  service again (2026-11-30).
+- Up to support 4.3 the helper was ooaklee's `sp11-bt-set-addr.c` (OE commit 69f40d5, no licence), compiled at
+  step 30 with its octet order corrected. It repeated the command about once a second until the kernel took it:
+  at a start the service logged `short write 0/12` twice, then `set-public-address  status 0x00 (success)`
+  (2026-11-10; 2026-11-30, 2 s after its start). With 4.1 `bluetoothctl show` names the controller with the
+  address it had with the file, the keyboard's and the pen's bonds stay valid, and a wake from deep sleep does not
+  run the service again (2026-11-30).
+- On the build host (2026-12-01, kernel 6.18, a virtual `hci_vhci` controller created as one that awaits its
+  configuration): the event woke the helper, which sent the list request and then the command once, the same 12
+  bytes as ooaklee's helper. The virtual controller cannot take an address, so the kernel refused with
+  `Not Supported`.
 
 ## Wi-Fi address
 

@@ -214,10 +214,12 @@ The ISO keeps Fedora's libcamera; step 20 checks the kernel side: sensors, priva
   `Inputs:` in the RPM description and die when the cached RPM of the same version was built from other
   inputs, `FORCE=1` or not. The hash covers repo-relative
   paths, so a payload rename invalidates it too.
-- The input hash does not cover the host's toolchain: step 30 compiles `sp11-bt-set-addr` with the host's gcc and
-  links glibc's startup code in, which differs between a Fedora 44 and a Fedora 45 host (support 3.9 and 3.10: 72512
-  and 72608 bytes, the helper's own object code the same). A rebuilt earlier version is therefore not the installed
-  package: compare a new RPM with the device's `rpm -q --dump`.
+- The input hash does not cover the host's tools. Up to support 4.3 step 30 compiled `sp11-bt-set-addr` with the
+  host's gcc and linked glibc's startup code in, which differs between a Fedora 44 and a Fedora 45 host (support
+  3.9 and 3.10: 72512 and 72608 bytes, the helper's own object code the same). Since 4.4 the package holds no
+  compiled file; its font, board data and compressed topology still come from the host's `grub2-mkfont`, DejaVu
+  font, cached `atheros-firmware` and `xz`. A rebuilt earlier version is therefore not the installed package:
+  compare a new RPM with the device's `rpm -q --dump`.
 - Kernel revision pins: `KERNEL_SP11_REV_SHA256` in `sp11.conf` pins each revision's content (`kernel_rev_sha256`
   over the revision number, the effective `kernel-local` lines, the base commit and the gitlink); step 20 dies when
   either differs from the pin and prints the value to set after a bump.
