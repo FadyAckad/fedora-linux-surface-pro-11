@@ -257,6 +257,22 @@ assert_modem() {
   check as_root chroot "$M" /usr/bin/systemd-analyze verify /usr/lib/systemd/system/ModemManager.service
 }
 
+# 4.7: the Wi-Fi board file is written on the system by sp11-wifi-board, from the firmware package the root has:
+# the file is the package's (a created one, so rpm -V has nothing to say), is a verbatim piece of that root's
+# board-2.bin and replaced the marker planted before the install; the trigger that runs the helper is the package's.
+assert_wifi_board() {
+  local what=$1 d="$M/usr/lib/firmware/ath12k/WCN7850/hw2.0"
+  log "$what: Wi-Fi board file"
+  check as_root test -s "$d/board.bin"
+  check as_root sh -c "[ \"\$(stat -c %a:%U:%G '$d/board.bin')\" = 644:root:root ]"
+  check as_root sh -c "! grep -qx stale '$d/board.bin'"
+  check as_root chroot "$M" /usr/bin/python3 -I -c 'import lzma; d = "/usr/lib/firmware/ath12k/WCN7850/hw2.0/"; assert open(d + "board.bin", "rb").read() in lzma.decompress(open(d + "board-2.bin.xz", "rb").read())'
+  check as_root sh -c "[ \"\$(chroot '$M' /usr/bin/rpm -qf --qf '%{NAME}' /usr/lib/firmware/ath12k/WCN7850/hw2.0/board.bin)\" = sp11-surface-support ]"
+  check as_root sh -c "chroot '$M' /usr/bin/rpm -q --triggers sp11-surface-support | grep -q -- '-- atheros-firmware'"
+  check as_root sh -c "[ -z \"\$(chroot '$M' /usr/bin/rpm -V sp11-surface-support | grep board.bin)\" ]"
+  check as_root test ! -e "$d/board.bin.new"
+}
+
 # dnf5 with the override in place: a stock kernel offered by a configured repository is hidden, the same package as a
 # local RPM is not (that is how SP11 kernels are installed); a run with the excludes disabled proves the probe works.
 assert_dnf_override() {
@@ -301,6 +317,8 @@ as_root sed -i -e 's|^GRUB_GFXMODE=.*|GRUB_GFXMODE=640x480|' -e 's|^GRUB_FONT=.*
                -e 's|^GRUB_TIMEOUT=.*|GRUB_TIMEOUT=99|' "$M/etc/default/grub"
 # An earlier build's font in /boot, as on a system that upgrades: the helper has to replace it with the package's.
 echo stale | as_root tee "$M/boot/grub2/fonts/$GRUB_FONT_FILE" >/dev/null
+# And a marker in the Wi-Fi board file's place: the package's trigger has to write the real one over it.
+echo stale | as_root tee "$M/usr/lib/firmware/ath12k/WCN7850/hw2.0/board.bin" >/dev/null
 as_root chroot "$M" /usr/sbin/grub2-mkconfig -o /boot/grub2/grub.cfg >/dev/null 2>&1 \
   || die "grub2-mkconfig failed while staging the pre-upgrade state"
 as_root grep -qx 'GRUB_GFXMODE=640x480' "$M/etc/default/grub" || die "pre-upgrade state not staged"
@@ -318,6 +336,7 @@ fi
 assert_policy update
 assert_ucm update
 assert_payload update
+assert_wifi_board update
 assert_modem "$UNIT_MODEM"
 # The other set and the way back, as on an installed system that gains or loses sp11-surface-modem.
 modem_change() {
@@ -342,6 +361,8 @@ setup
 as_root chroot "$M" /usr/bin/rpm -U --noscripts --replacefiles --replacepkgs --define '_pkgverify_level none' \
   "${SET[@]}" || die "rpm -U --noscripts of ${SET[*]##*/} failed in the chroot"
 as_root chroot "$M" /usr/libexec/sp11/sp11-ucm-apply || die "sp11-ucm-apply failed in the live root"
+echo stale | as_root tee "$M/usr/lib/firmware/ath12k/WCN7850/hw2.0/board.bin" >/dev/null
+as_root chroot "$M" /usr/libexec/sp11/sp11-wifi-board || die "sp11-wifi-board failed in the live root"
 as_root chroot "$M" /usr/libexec/sp11/sp11-grub-defaults || die "sp11-grub-defaults failed in the live root"
 as_root chroot "$M" /usr/libexec/sp11/sp11-grub-modules || die "sp11-grub-modules failed in the live root"
 if [ -e "$M/usr/share/selinux/packages/sp11-gnss.cil" ]; then
@@ -351,6 +372,7 @@ fi
 assert_policy live
 assert_ucm live
 assert_payload live
+assert_wifi_board live
 assert_modem "$UNIT_MODEM"
 assert_dnf_override
 log "live path: shipped helpers"

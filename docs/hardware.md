@@ -172,9 +172,15 @@ Windows. Sleep and its wake sources: `docs/sleep.md`. The 5G modem: `docs/modem.
 ## Wi-Fi
 
 - WCN7850, PCI 17cb:1107, `qmi-board-id=255`; `disable-rfkill` is in the Denali DTS. Fedora's `board-2.bin` has
-  no exact entry, and the driver then loads `board.bin`: the support RPM's build copies the 17cb:3378 entry out of
-  the buildroot's `atheros-firmware` as that file (`scripts/wifi-board-entry.py`, from 4.6; `ath12k-bdencoder`
-  before, with the same result). `atheros-firmware` 20261019 and 20261124 hold the same `board-2.bin`.
+  no exact entry, and the driver then loads `board.bin`, the data of one board.
+- From support 4.7 the device writes that file: `sp11-wifi-board` copies the 17cb:3378 entry, which `sp11.env`
+  names, out of the installed `atheros-firmware`'s `board-2.bin.xz` to `board.bin` beside it. The package's rpm
+  trigger on `atheros-firmware` runs it when either package is installed or updated, and step 50 runs it in the
+  live root. The package lists the file as one it creates (`%ghost`): an upgrade keeps it, an erase removes it.
+  Without the entry the helper fails with a message and leaves an existing file as it is.
+- Up to 4.6 the package shipped the file, copied at its build (`ath12k-bdencoder` up to 4.5). The firmware's
+  licence allows redistribution "in binary form, without modification", so the package that Copr would publish
+  holds no piece of it. The entry is the same in `atheros-firmware` 20260916, 20261019 and 20261124.
 - After a boot or a wake (every deep sleep restarts the firmware) the firmware starts in world roaming. Without a
   known country NetworkManager's first scan takes 16 s, because the firmware's own country scan (802.11d) sets `DE`
   about 7 s into it; with the country known a full scan of the 102 channels (none limited to passive scanning) takes

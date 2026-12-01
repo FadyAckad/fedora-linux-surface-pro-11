@@ -184,7 +184,9 @@ Installation order, from `modules/boss/installation.py`:
   firmware into the live initramfs as well, which starts the ADSP. Up to support 3.25 the files were the support
   RPM's own; from 4.0 they are the package Fedora's `qcom-firmware-extract` builds, which step 32 builds on the
   host with the same tool and step 50 installs into the live root, so an installation from the ISO has it.
-- `rpm --noscripts` also skips triggers, so step 50 runs `sp11-ucm-apply` in the chroot itself; on a normal install
+- `rpm --noscripts` also skips triggers, so step 50 runs `sp11-ucm-apply` and, from support 4.7,
+  `sp11-wifi-board` (the Wi-Fi board file from the live root's `atheros-firmware`) in the chroot itself; on a
+  normal install
   the support RPM's `%triggerin -- alsa-ucm` and `%triggerin -- grub2-efi-aa64-modules` fire for its own
   installation too, and systemd's file triggers reload systemd and udev, so the spec needs no `%post`.
 - Fedora 45's rpm requires a valid signature by default (`%_pkgverify_level all`, rpm 6.0.1-5, the Change
@@ -211,7 +213,7 @@ modules `devicetree-firmware` and `qcom-adsp`; its `os-release` says `VERSION_ID
   RPM cannot install into an F45 root: `IPTSD_BUILD_MODE=auto` builds iptsd in `mock` for the target whenever
   `FEDORA_RELEASE` differs from `rpm -E %{fedora}`, as the kernel and the sensors chain always are. The support
   RPM holds no compiled file since 4.4 (up to 4.3 `sp11-bt-set-addr`, libc-only); from 4.6 step 30 rebuilds its
-  source RPM in `mock` for the target as well, which gives it the target's font, tools and `atheros-firmware`.
+  source RPM in `mock` for the target as well, which gives it the target's font and tools.
 - `mock_rebuild` in `lib.sh` passes `--no-bootstrap-image` (no podman) and retries once with `--isolation=simple`
   for WSL; `rpm/sp11-iptsd.spec.in` needs `BuildRequires: cmake`, as meson finds Microsoft.GSL only through its
   CMake config.

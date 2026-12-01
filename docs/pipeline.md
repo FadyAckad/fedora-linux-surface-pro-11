@@ -52,6 +52,9 @@ never touches the host.
 - The set under test is the one the unit of `build/hardware.env` takes: `sp11-surface-support` and, for the SKU
   with 5G, `sp11-surface-modem`. On the update path the modem package then goes and comes back (comes and goes on
   the other SKUs), so every run checks both sets and both changes between them (2026-12-01: 231 checks from 4.4).
+- From 4.7 both paths plant a marker in the Wi-Fi board file's place before the install and want it replaced by
+  a verbatim piece of the root's own `board-2.bin`: by the package's trigger on the update path, by the helper's
+  run on the live path, as step 50 does (2026-12-01: 247 checks from 4.6).
 - The update path first stages a wrong GRUB policy (`GRUB_GFXMODE=640x480`, an empty `GRUB_FONT`,
   `GRUB_TIMEOUT=99`, a stale font in `/boot`), so a package that installs without applying the `sp11.conf` policy
   to `/etc/default/grub` and the menu fails; both paths compare the font in `/boot` with the package's.
@@ -216,7 +219,7 @@ The ISO keeps Fedora's libcamera; step 20 checks the kernel side: sensors, priva
   works; its `%posttrans` must run `sp11-grub-defaults` before regenerating `grub.cfg`, or a changed policy never
   reaches the machine (as up to 2.3); step 35 guards it.
 - Input hashes: steps 30, 45 and 47 record `inputs_sha256` (`lib.sh`; the payload, the spec template, the rendered
-  `sp11.conf` values, for step 30 also `grub-font-cell.py` and `wifi-board-entry.py`, for step 45 also the
+  `sp11.conf` values, for step 30 also `grub-font-cell.py`, for step 45 also the
   registry export and the DriverStore package, for step 47 the patches and the source RPM's checksum) as
   `Inputs:` in the RPM description and die when the cached RPM of the same version was built from other
   inputs, `FORCE=1` or not. The hash covers repo-relative
@@ -224,13 +227,15 @@ The ISO keeps Fedora's libcamera; step 20 checks the kernel side: sensors, priva
 - The input hash does not cover the host's tools. Up to support 4.3 step 30 compiled `sp11-bt-set-addr` with the
   host's gcc and linked glibc's startup code in, which differs between a Fedora 44 and a Fedora 45 host (support
   3.9 and 3.10: 72512 and 72608 bytes, the helper's own object code the same). Since 4.4 the package holds no
-  compiled file; its font, board data and compressed topology come from `grub2-mkfont`, the DejaVu font,
-  `atheros-firmware` and `xz` of the build day: the host's up to 4.5, the buildroot's from 4.6. A rebuilt earlier
-  version is therefore not the installed package: compare a new RPM with the device's `rpm -q --dump`.
+  compiled file; its font and compressed topology come from `grub2-mkfont`, the DejaVu font and `xz` of the build
+  day: the host's up to 4.5, the buildroot's from 4.6 (up to 4.6 also the Wi-Fi board file, from the build day's
+  `atheros-firmware`; from 4.7 the device writes it). A rebuilt earlier version is therefore not the installed
+  package: compare a new RPM with the device's `rpm -q --dump`.
 - From 4.6 the support spec builds from its sources. Step 30 packs `sp11-surface-support-<version>.tar.gz` (the
   payload's files, the two helpers, and `sp11.env` and `sp11-modem.env` written from `sp11.conf`), renders the
   spec, builds the source RPM and rebuilds it in the target release's mock buildroot, as Copr builds it; the spec
-  generates the font, the board file and the compressed topology in `%build`, installs every file and runs the
+  generates the font and the compressed topology in `%build` (in 4.6 the board file too), installs every file
+  and runs the
   syntax checks in `%check`. Without mock on the host (the workflow's verify job, a Fedora 45 container) step 30
   builds with `rpmbuild`, which wants the spec's build requirements. It reads no `build/hardware.env`.
 - 2026-12-01, 4.6: the mock build's two packages equal 4.5's, built from the staged tree, in every file (size,
@@ -271,8 +276,8 @@ rebuilds; `build_rpm`, `mock_rebuild` and `mock_rebuild_family` delete older RPM
 
 ## Caches and build details
 
-- The support spec disables `__os_install_post`: `board.bin` and the Qualcomm images are ELF files rpmbuild's brp
-  scripts would rewrite.
+- The support spec disables `__os_install_post`: `board.bin` (shipped up to 4.6) and the Qualcomm images
+  (before 4.0) are ELF files rpmbuild's brp scripts would rewrite.
 - Step 10 honours `FORCE=1` only for the dnf-downloaded cache `build/cache/rpm-deps/f<release>`; checksum-pinned
   downloads are never re-fetched.
 - Step 32 runs Fedora's `qcom-firmware-extract` (pinned in `sp11.conf` by URL and checksum) unmodified in

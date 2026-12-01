@@ -162,6 +162,9 @@ as_root rpm --root "$ROOTFS" -q $KERNEL_PKGS qcom-x1e-firmware-extracted-x1e8010
   || die "RPMs not registered in the live root database"
 [ ${#SRPMS[@]} -eq 1 ] || as_root rpm --root "$ROOTFS" -q sp11-surface-modem >/dev/null || die "sp11-surface-modem not registered in the live root database"
 as_root chroot "$ROOTFS" /usr/libexec/sp11/sp11-ucm-apply || die "UCM matcher install failed"
+# The support RPM's trigger on atheros-firmware, skipped by --noscripts: the Wi-Fi board file from the live root's
+# board-2.bin (support 4.7 and later).
+as_root chroot "$ROOTFS" /usr/libexec/sp11/sp11-wifi-board || die "sp11-wifi-board failed in the live root"
 for bin in /usr/libexec/sp11-iptsd /usr/libexec/sp11-iptsd-check-device; do
   as_root chroot "$ROOTFS" "$bin" --help >/dev/null 2>&1 || die "$bin cannot run in the live root (missing shared library?)"
 done
