@@ -1,8 +1,9 @@
 #!/usr/bin/bash
 # Step 4: build the sp11-surface-support RPM: the unit that runs Fedora's qcom-firmware-extract and the links that
 # give its DSP firmware the names the Denali tree requests, ooaklee FullIO v19c audio files, Wi-Fi board data,
-# Bluetooth address service, kernel-install boot policy plugin, dracut policy, the stock-kernel repository override,
-# the first-boot finalizer and, for the 5G SKU's modem, the ModemManager rule and the GNSS feed for GeoClue.
+# Wi-Fi address rule, Bluetooth address service, kernel-install boot policy plugin, dracut policy, the stock-kernel
+# repository override, the first-boot finalizer and, for the 5G SKU's modem, the ModemManager rule and the GNSS feed
+# for GeoClue.
 . "$(dirname "$0")/lib.sh"
 require_cmd gcc python3 xz rpm2cpio cpio rpmbuild grub2-mkfont
 load_hardware
@@ -10,7 +11,7 @@ load_hardware
 # Bump with every change to the payload: the files this script installs from payload/, the spec template and the
 # sp11.conf values rendered into sp11.env. `dnf upgrade` acts on the version alone, so the guard below refuses to
 # rebuild the same version from other inputs.
-VERSION="4.1"
+VERSION="4.2"
 
 # What the payload is built from, apart from this unit's identity (device-bound by design): every
 # file directly under payload/ except the ISO templates and the kernel config fragment, the spec, the font's cell
@@ -110,6 +111,10 @@ rpm2cpio "$RPM_AF" | cpio -i --quiet --to-stdout ./usr/lib/firmware/ath12k/WCN78
 [ -s "$WIFI_TMP/x/$WIFI_BOARD_ENTRY.bin" ] || die "board entry '$WIFI_BOARD_ENTRY' not found in board-2.bin"
 install -D -m 0644 "$WIFI_TMP/x/$WIFI_BOARD_ENTRY.bin" "$STAGE/usr/lib/firmware/ath12k/WCN7850/hw2.0/board.bin"
 log "Wi-Fi board.bin: $WIFI_BOARD_ENTRY ($(stat -c %s "$STAGE/usr/lib/firmware/ath12k/WCN7850/hw2.0/board.bin") bytes)"
+# The interface's address: the chip reports a placeholder that changes at every start, and udev gives the interface
+# the address Windows uses (docs/hardware.md, Wi-Fi address).
+install -D -m 0755 "$PAYLOAD_DIR/sp11-wifi-apply" "$STAGE/usr/libexec/sp11/sp11-wifi-apply"
+install -D -m 0644 "$PAYLOAD_DIR/99-sp11-wifi-address.rules" "$STAGE/usr/lib/udev/rules.d/99-sp11-wifi-address.rules"
 
 ## 4. Bluetooth public address (raw HCI management helper + udev-triggered service)
 verify_sha256 "$CACHE_DIR/sp11-bt-set-addr.c" "$BT_HELPER_SHA256"
@@ -196,7 +201,7 @@ SP11_SB_ESP_DIR="$SECUREBOOT_ESP_DIR"
 ENV
 # `bash -n A B C` parses only A (B and C become positional parameters): check every script on its own.
 for f in "$STAGE"/usr/lib/kernel/install.d/{15-sp11-surface,96-sp11-secureboot}.install \
-         "$STAGE"/usr/libexec/sp11/sp11-{first-boot,grub-modules,grub-defaults,bt-import-pairings,diag,bt-apply,ucm-apply,secureboot}; do
+         "$STAGE"/usr/libexec/sp11/sp11-{first-boot,grub-modules,grub-defaults,bt-import-pairings,diag,bt-apply,wifi-apply,ucm-apply,secureboot}; do
   bash -n "$f" || die "shell syntax error in ${f#"$STAGE"}"
 done
 for f in 29_sp11_windows 09_sp11_secureboot; do

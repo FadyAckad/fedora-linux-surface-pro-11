@@ -1,0 +1,9 @@
+#!/usr/bin/bash
+# 99-sp11-wifi-address.rules: give Wi-Fi interface $1 the address Windows gives Wi-Fi, two below the firmware variable
+# MacAddressEmulationAddress (docs/hardware.md, Wi-Fi address), in place of the chip's placeholder.
+set -euo pipefail
+# efivarfs puts the variable's four attribute bytes before its six address bytes.
+v=$(od -An -tx1 -j4 -N6 /sys/firmware/efi/efivars/MacAddressEmulationAddress-b7f95555-4ea5-4786-b088-78ba350a1b56 \
+  | tr -d ' \n')
+a=$(printf '%012X' $((16#$v - 2)))
+exec ip link set dev "$1" address "${a:0:2}:${a:2:2}:${a:4:2}:${a:6:2}:${a:8:2}:${a:10:2}"

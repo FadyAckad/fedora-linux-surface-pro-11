@@ -137,6 +137,10 @@ assert_payload() {
   check as_root grep -qx 'ACTION=="add", SUBSYSTEM=="platform", KERNEL=="6e80000.pinctrl", ATTR{power/control}="on"' \
     "$M/usr/lib/udev/rules.d/78-sp11-speakers.rules"
   check as_root grep -qF '6e80000.pinctrl power/control' "$M/usr/libexec/sp11/sp11-diag"
+  # 4.2: the rule that gives the Wi-Fi interface the address Windows uses, as this root's udev reads it.
+  check as_root grep -qxF 'ACTION=="add", SUBSYSTEM=="net", KERNEL=="wlan*", ATTRS{vendor}=="0x17cb", ATTRS{device}=="0x1107", RUN+="/usr/libexec/sp11/sp11-wifi-apply $name"' \
+    "$M/usr/lib/udev/rules.d/99-sp11-wifi-address.rules"
+  check as_root chroot "$M" /usr/bin/udevadm verify /usr/lib/udev/rules.d/99-sp11-wifi-address.rules
   # 3.12: the signed boot images' tool, its kernel-install plugin, its unit and the GRUB generator
   # (docs/secure-boot.md). In a root without a signed boot image the tool does nothing and says so, and leaves
   # neither an entries file nor a directory on the ESP.
@@ -289,7 +293,7 @@ assert_ucm live
 assert_payload live
 assert_dnf_override
 log "live path: shipped helpers"
-for h in sp11-first-boot sp11-grub-defaults sp11-grub-modules sp11-bt-apply sp11-ucm-apply \
+for h in sp11-first-boot sp11-grub-defaults sp11-grub-modules sp11-bt-apply sp11-wifi-apply sp11-ucm-apply \
          sp11-bt-import-pairings sp11-diag sp11-secureboot; do
   check as_root chroot "$M" /usr/bin/bash -n "/usr/libexec/sp11/$h"
 done

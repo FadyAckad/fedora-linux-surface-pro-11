@@ -6,9 +6,9 @@ Windows. Sleep and its wake sources: `docs/sleep.md`. The 5G modem: `docs/modem.
 ## Tested unit
 
 - Product `Microsoft Surface Pro with 5G, 11th Edition`, SKU `Surface_Pro_with_5G_11th_Edition_2077`, X1E80100,
-  Samsung (SDC) OLED 2880x1920. The Bluetooth and Wi-Fi addresses are per unit: the support RPM derives the
-  Bluetooth address on the device (Bluetooth address), and step 05 writes it to `build/hardware.env` for step 70's
-  pairing export.
+  Samsung (SDC) OLED 2880x1920. The Bluetooth and Wi-Fi addresses are per unit: the support RPM derives both on the
+  device (Bluetooth address, Wi-Fi address), and step 05 writes the Bluetooth address to `build/hardware.env` for
+  step 70's pairing export.
 - Device tree: `qcom/x1e80100-microsoft-denali-oled.dtb`; the 5G SKU boots
   `qcom/x1e80100-microsoft-denali-oled-5g.dtb`, the same tree plus its modem. `dtb_for_sku` in `scripts/lib.sh`
   picks the tree by SKU (`SP11_SKU_5G_REGEX`); the SKUs without a modem keep the OLED tree. The X1P LCD variant
@@ -179,6 +179,25 @@ Windows. Sleep and its wake sources: `docs/sleep.md`. The 5G modem: `docs/modem.
   as with the derived one (4.1, 2026-11-30). With 4.1 `bluetoothctl show` names the controller with the address it
   had with the file, the keyboard's and the pen's bonds stay valid, and a wake from deep sleep does not run the
   service again (2026-11-30).
+
+## Wi-Fi address
+
+- The chip has no address of its own: ath12k reports a placeholder with Qualcomm's prefix `00:03:7F` as the
+  permanent address, a different one at every start (four values on four days, 2026-11-12 to 16). Windows gives
+  Wi-Fi the address two below `MacAddressEmulationAddress`, one below Bluetooth's (Bluetooth address).
+- Networks do not see it. Fedora's NetworkManager package carries `22-wifi-mac-addr.conf` (since Fedora 40), which
+  sets `wifi.cloned-mac-address=stable-ssid` for every Wi-Fi device: each connection uses an address generated from
+  `/var/lib/NetworkManager/secret_key`, the interface name and the SSID, and scans use random addresses. On the
+  device a network kept its address and DHCP lease across starts (2026-11-12 to 16).
+- Since support 4.2 `99-sp11-wifi-address.rules` runs `sp11-wifi-apply` as the driver adds the interface (`wlan0`,
+  PCI 17cb:1107); it sets the address two below the variable with `ip link set address` before NetworkManager
+  takes the device. NetworkManager keeps that address as the device's initial one (`nm-device.c`): the interface
+  shows it while no connection is active, a shutdown puts it back, and a connection set to `preserve` uses it.
+  `permanent` still gives the placeholder, because the kernel's permanent address comes from the firmware.
+- The rule passes `$name`, not `%k`: systemd 262 fills in RUN's arguments as it reads the rules and renames the
+  interface after them (`udev-rules.c`, `udev-event.c`; udev(7) says otherwise). On the build host's systemd 262 a
+  dummy interface renamed by a `.link` file gave the RUN program `name=sp11renamed kernel=sp11t0`, and `ip` set
+  its address from the empty environment udev passes (2026-12-01).
 
 ## Pen
 
