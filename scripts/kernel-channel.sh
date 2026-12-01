@@ -11,77 +11,18 @@
 #   upload   Copr builds step 25's image in the beta project from its source RPM; Copr's package must carry the files
 #            of step 25's
 #   promote  the stable project receives copies of beta's builds of the kernel this checkout pins and of its image
-#            (copr fork), once they are beta's newest
+#            (copr fork), once they are beta's newest and beta's newest support build is the version this checkout
+#            holds: the fork copies every package's newest build, the support RPM's included
 #   fetch    beta's packages of the pinned kernel and its image, when there is one, into build/rpms and beta's stub
 #            into build/secureboot, for steps 25, 26 and 36 on this host
 #   status   kernel=<state> and image=<state> of the pinned kernel's builds in the beta project (missing: none)
 . "$(dirname "$0")/lib.sh"
-require_cmd copr-cli curl python3 rpm rpm2cpio cpio
+require_cmd rpm2cpio cpio
+. "$(dirname "$0")/copr-lib.sh"     # the Copr functions shared with scripts/support-channel.sh
 
-API="https://copr.fedorainfracloud.org/api_3"
-OWNER=$(copr-cli whoami) || die "copr-cli found no valid API token in ~/.config/copr"
-BETA="$OWNER/$COPR_BETA"; STABLE="$OWNER/$COPR_STABLE"
 KVR="$KERNEL_FEDORA_VERSION-$KERNEL_FEDORA_RELEASE$KERNEL_BUILDID"     # the kernel's version-release at Copr (no dist)
 IVR="$KERNEL_FEDORA_VERSION-$SECUREBOOT_IMAGE_RPM_RELEASE"            # the image's
 IMAGE_RPM="sp11-kernel-secureboot-$SECUREBOOT_IMAGE_EVR.$FEDORA_ARCH.rpm"
-ACTIVE='succeeded|forked|importing|pending|starting|running|waiting'  # a build that is done or on its way
-DONE='succeeded|forked'
-
-# find_build PROJECT PACKAGE [VERSION [STATES]] — BUILD=(<id> <state> <version>) of the newest build of PACKAGE in
-# PROJECT (owner/name), of VERSION ('' for any) in one of STATES (a regular expression, default any); BUILD=() when
-# there is none. Copr names a build's version without the dist tag. A failed query stops the script.
-find_build() {
-  local r
-  r=$(curl -fsS "$API/build/list/?ownername=${1%%/*}&projectname=${1#*/}&packagename=$2&order=id&order_type=DESC&limit=100" \
-      | python3 -I -c '
-import json, re, sys
-version, states = sys.argv[1], sys.argv[2] or ".*"
-for b in json.load(sys.stdin)["items"]:
-    v = re.sub(r"\.fc\d+$", "", b["source_package"]["version"] or "")
-    if (not version or v == version) and re.fullmatch(states, b["state"]):
-        print(b["id"], b["state"], v)
-        break
-' "${3:-}" "${4:-}")
-  read -r -a BUILD <<<"$r"
-}
-
-# wait_for ID — until Copr build ID has ended; dies unless it succeeded.
-wait_for() {
-  local state last=""
-  while :; do
-    state=$(curl -fsS "$API/build/$1" | python3 -I -c 'import json, sys; print(json.load(sys.stdin)["state"])' || echo unknown)
-    [ "$state" = "$last" ] || log "Copr build $1: $state"
-    last=$state
-    case "$state" in
-      succeeded|forked) return 0 ;;
-      failed|canceled|skipped) die "Copr build $1 $state: https://copr.fedorainfracloud.org/coprs/build/$1/" ;;
-    esac
-    sleep 60
-  done
-}
-
-# submit SRPM — Copr builds SRPM in the beta project for COPR_CHROOT; prints the build's id.
-submit() {
-  local out id
-  out=$(copr-cli build "$BETA" "$1" --nowait -r "$COPR_CHROOT" --timeout "$COPR_TIMEOUT") \
-    || die "copr-cli build failed for $(basename "$1"): $out"
-  id=$(sed -n 's/^Created builds: \([0-9]*\)$/\1/p' <<<"$out")
-  [ -n "$id" ] || die "copr-cli build printed no build id for $(basename "$1"): $out"
-  log "Copr build $id: $(basename "$1") in $BETA"
-  printf '%s\n' "$id"
-}
-
-# fetch_files ID DIR FILE... — FILEs from the results of Copr build ID for COPR_CHROOT into DIR.
-fetch_files() {
-  local id=$1 dir=$2 url f; shift 2
-  url=$(curl -fsS "$API/build-chroot/?build_id=$id&chrootname=$COPR_CHROOT" \
-        | python3 -I -c 'import json, sys; print(json.load(sys.stdin)["result_url"] or "")')
-  [ -n "$url" ] || die "Copr build $id has no results for $COPR_CHROOT"
-  mkdir -p "$dir"
-  for f in "$@"; do
-    curl -fsSL --retry 3 -o "$dir/$f" "${url%/}/$f" || die "cannot download $f of Copr build $id"
-  done
-}
 
 KERNEL_FILES=()
 for p in $KERNEL_PKGS; do KERNEL_FILES+=("$p-$KERNEL_ABI.rpm"); done
@@ -103,20 +44,6 @@ take_stub() {
   mkdir -p "$BUILD_DIR/secureboot"
   rm -f "$BUILD_DIR"/secureboot/sp11-secureboot-stub-*.rpm
   install -m 0644 "$d/$f" "$BUILD_DIR/secureboot/"
-}
-
-# downloadable ID FILE — FILE of Copr build ID can be downloaded (a fork's copies come after their build records).
-downloadable() {
-  local url
-  url=$(curl -fsS "$API/build-chroot/?build_id=$1&chrootname=$COPR_CHROOT" \
-        | python3 -I -c 'import json, sys; print(json.load(sys.stdin)["result_url"] or "")') || return 1
-  [ -n "$url" ] && curl -fsSL -o /dev/null -r 0-0 "${url%/}/$2"
-}
-
-# same_files RPM RPM — the two packages carry the same files: paths, sizes, digests and modes.
-same_files() {
-  [ "$(rpm -qp --nosignature --dump "$1" | awk '{print $1, $2, $4, $5}' | sort)" = \
-    "$(rpm -qp --nosignature --dump "$2" | awk '{print $1, $2, $4, $5}' | sort)" ]
 }
 
 # The stub's pins need Fedora's systemd source RPM (step 10 fetches it with the kernel's inputs).
@@ -208,6 +135,11 @@ promote_action() {
     find_build "$BETA" sp11-kernel-secureboot '' succeeded
     [ "${BUILD[2]:-}" = "$IVR" ] || die "the beta project's newest image is ${BUILD[2]:-none}, not $IVR ($0 sign)"
     iid=${BUILD[0]}
+    # The fork copies the support RPM's newest build too (scripts/support-channel.sh builds it in the same projects):
+    # a version still in its device round must not reach the stable project this way.
+    find_build "$BETA" sp11-surface-support '' succeeded
+    [ ${#BUILD[@]} -eq 0 ] || [ "${BUILD[2]}" = "$(support_vr)" ] \
+      || die "the beta project's newest support build is ${BUILD[2]}, this checkout holds $(support_vr): merge that support version first"
     copr-cli fork "$BETA" "$STABLE" --confirm >/dev/null || die "copr fork $BETA $STABLE failed"
     log "copr fork $BETA $STABLE: waiting for the copies"
   fi
