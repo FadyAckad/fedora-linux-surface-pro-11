@@ -80,7 +80,9 @@ release.
    `sp11-bt-import-pairings`, `sp11-diag`, `sp11-secureboot` and the tool that draws the menu shown while Secure
    Boot is on. From the same spec it builds `sp11-surface-modem`, the package for the model with 5G: the file that
    selects the device tree with the modem, the modem's udev rule, ModemManager's drop-in and the GNSS feed. It
-   requires `sp11-surface-support`, and both come out of every build. The
+   requires `sp11-surface-support`, and both come out of every build. The step packs the payload into a source
+   RPM and rebuilds that in a mock buildroot of the target release, where the GRUB font, the Wi-Fi board file and
+   the compressed audio topology are generated; it reads none of the unit's data. The
    step rebuilds when its `VERSION=` or the target Fedora release changes, refuses to rebuild the same version from
    a changed payload, and then runs step 35 (see Checks) when a live root is there.
 7. `scripts/32-build-firmware-rpm.sh` builds the DSP and GPU firmware package from this host's Windows: Fedora's

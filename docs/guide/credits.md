@@ -28,8 +28,8 @@ version 3 or later (`LICENSE`). Everything third-party is downloaded and package
   tuning filter of ooaklee's FullIO topology.
 - Pen daemon: [linux-surface/iptsd](https://github.com/linux-surface/iptsd) (GPL-2.0-or-later and MIT),
   unmodified.
-- Wi-Fi board data: `board-2.bin` from Fedora's `atheros-firmware`, extracted with `ath12k-bdencoder` from
-  [qca/qca-swiss-army-knife](https://github.com/qca/qca-swiss-army-knife).
+- Wi-Fi board data: one entry of `board-2.bin` from Fedora's `atheros-firmware`, copied out when the support RPM
+  is built.
 - Bluetooth and Wi-Fi addresses: the layout, one and two below the UEFI variable `MacAddressEmulationAddress`,
   follows [linux-surface issue 2428](https://github.com/linux-surface/linux-surface/issues/2428) and the
   `surface-snapdragon-addresses` package of [omacom/omarchy-pkgs](https://github.com/omacom/omarchy-pkgs); no

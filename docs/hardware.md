@@ -172,7 +172,9 @@ Windows. Sleep and its wake sources: `docs/sleep.md`. The 5G modem: `docs/modem.
 ## Wi-Fi
 
 - WCN7850, PCI 17cb:1107, `qmi-board-id=255`; `disable-rfkill` is in the Denali DTS. Fedora's `board-2.bin` has
-  no exact entry, so the 17cb:3378 entry is extracted with `ath12k-bdencoder` as `board.bin`.
+  no exact entry, and the driver then loads `board.bin`: the support RPM's build copies the 17cb:3378 entry out of
+  the buildroot's `atheros-firmware` as that file (`scripts/wifi-board-entry.py`, from 4.6; `ath12k-bdencoder`
+  before, with the same result). `atheros-firmware` 20261019 and 20261124 hold the same `board-2.bin`.
 - After a boot or a wake (every deep sleep restarts the firmware) the firmware starts in world roaming. Without a
   known country NetworkManager's first scan takes 16 s, because the firmware's own country scan (802.11d) sets `DE`
   about 7 s into it; with the country known a full scan of the 102 channels (none limited to passive scanning) takes

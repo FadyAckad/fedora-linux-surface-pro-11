@@ -123,3 +123,8 @@ in [`docs/verified.md`](../verified.md).
   with the package the installed kernels' entries take the tree with the modem, without it the tree without. Up
   to 4.4 the build made one of two packages under the one name, by the unit's SKU
   ([`docs/modem.md`](../modem.md), The package).
+- 4.6: nothing changes on the device: every installed file is 4.5's. The packages now build from a source RPM in a
+  clean buildroot of the target Fedora release, where the GRUB font, the Wi-Fi board file and the compressed audio
+  topology are generated; until 4.5 the build host assembled the files and the spec only wrapped them. The same
+  source RPM builds in mock, with `rpmbuild` and on Copr ([`docs/pipeline.md`](../pipeline.md), Versions and
+  content pins).

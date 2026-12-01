@@ -49,9 +49,9 @@ live root repack, chroot and RPM pitfalls, and the Fedora 45 differences.
 - `gfxterm`'s cell is as high as the font's tallest glyph (PF2 `MAXH`) with the baseline `ASCE` rows below its top,
   and rows a glyph draws outside its cell are lost. grub2-mkfont takes `ASCE` and `DESC` from the highest and lowest
   glyph of the whole face: at size 40 they were 42 and 15 against a cell of 48, so the menu showed no underscore and
-  cut every descender (support 3.9 on the device, 2026-11-10). Step 30 builds the font twice, the second time with
-  the `--asce` and `--desc` that `scripts/grub-font-cell.py` reads from the first, and refuses a font whose menu
-  glyphs leave the cell.
+  cut every descender (support 3.9 on the device, 2026-11-10). The support spec builds the font twice (step 30
+  itself up to 4.5), the second time with the `--asce` and `--desc` that `scripts/grub-font-cell.py` reads from
+  the first, and refuses a font whose menu glyphs leave the cell.
 - GRUB's drawing can be checked on the host: the ISO's `grubaa64.efi` as `EFI/BOOT/BOOTAA64.EFI` beside a
   `grub.cfg` and the font on a `fat:` drive, under `qemu-system-aarch64 -M virt` with EDK2's `QEMU_EFI.fd` and
   `-device ramfb` (its GOP offers at most 1024x768; the host has no `virtio-gpu-pci`), a `usb-kbd` for `send-key`
@@ -210,7 +210,8 @@ modules `devicetree-firmware` and `qcom-adsp`; its `os-release` says `VERSION_ID
 - fmt 11.2.0 to 12.1.0 and spdlog 1.15.3 to 1.17.0 change the sonames `sp11-iptsd` links against, so a host-built
   RPM cannot install into an F45 root: `IPTSD_BUILD_MODE=auto` builds iptsd in `mock` for the target whenever
   `FEDORA_RELEASE` differs from `rpm -E %{fedora}`, as the kernel and the sensors chain always are. The support
-  RPM holds no compiled file since 4.4 (up to 4.3 `sp11-bt-set-addr`, libc-only).
+  RPM holds no compiled file since 4.4 (up to 4.3 `sp11-bt-set-addr`, libc-only); from 4.6 step 30 rebuilds its
+  source RPM in `mock` for the target as well, which gives it the target's font, tools and `atheros-firmware`.
 - `mock_rebuild` in `lib.sh` passes `--no-bootstrap-image` (no podman) and retries once with `--isolation=simple`
   for WSL; `rpm/sp11-iptsd.spec.in` needs `BuildRequires: cmake`, as meson finds Microsoft.GSL only through its
   CMake config.

@@ -216,7 +216,7 @@ The ISO keeps Fedora's libcamera; step 20 checks the kernel side: sensors, priva
   works; its `%posttrans` must run `sp11-grub-defaults` before regenerating `grub.cfg`, or a changed policy never
   reaches the machine (as up to 2.3); step 35 guards it.
 - Input hashes: steps 30, 45 and 47 record `inputs_sha256` (`lib.sh`; the payload, the spec template, the rendered
-  `sp11.conf` values, for step 30 also `grub-font-cell.py`, for step 45 also the
+  `sp11.conf` values, for step 30 also `grub-font-cell.py` and `wifi-board-entry.py`, for step 45 also the
   registry export and the DriverStore package, for step 47 the patches and the source RPM's checksum) as
   `Inputs:` in the RPM description and die when the cached RPM of the same version was built from other
   inputs, `FORCE=1` or not. The hash covers repo-relative
@@ -224,9 +224,19 @@ The ISO keeps Fedora's libcamera; step 20 checks the kernel side: sensors, priva
 - The input hash does not cover the host's tools. Up to support 4.3 step 30 compiled `sp11-bt-set-addr` with the
   host's gcc and linked glibc's startup code in, which differs between a Fedora 44 and a Fedora 45 host (support
   3.9 and 3.10: 72512 and 72608 bytes, the helper's own object code the same). Since 4.4 the package holds no
-  compiled file; its font, board data and compressed topology still come from the host's `grub2-mkfont`, DejaVu
-  font, cached `atheros-firmware` and `xz`. A rebuilt earlier version is therefore not the installed package:
-  compare a new RPM with the device's `rpm -q --dump`.
+  compiled file; its font, board data and compressed topology come from `grub2-mkfont`, the DejaVu font,
+  `atheros-firmware` and `xz` of the build day: the host's up to 4.5, the buildroot's from 4.6. A rebuilt earlier
+  version is therefore not the installed package: compare a new RPM with the device's `rpm -q --dump`.
+- From 4.6 the support spec builds from its sources. Step 30 packs `sp11-surface-support-<version>.tar.gz` (the
+  payload's files, the two helpers, and `sp11.env` and `sp11-modem.env` written from `sp11.conf`), renders the
+  spec, builds the source RPM and rebuilds it in the target release's mock buildroot, as Copr builds it; the spec
+  generates the font, the board file and the compressed topology in `%build`, installs every file and runs the
+  syntax checks in `%check`. Without mock on the host (the workflow's verify job, a Fedora 45 container) step 30
+  builds with `rpmbuild`, which wants the spec's build requirements. It reads no `build/hardware.env`.
+- 2026-12-01, 4.6: the mock build's two packages equal 4.5's, built from the staged tree, in every file (size,
+  digest, mode, owner, link target), scriptlet, trigger and dependency; a build with `rpmbuild` in a Fedora 45
+  container with the verify job's tools gave the same files and the same inputs hash. Step 30 takes 13 s with the
+  buildroot cached. The source RPM is `build/work/rpmbuild-sp11-surface-support/SRPMS/`'s.
 - Kernel revision pins: `KERNEL_SP11_REV_SHA256` in `sp11.conf` pins each revision's content (`kernel_rev_sha256`
   over the revision number, the effective `kernel-local` lines, the base commit and the gitlink); step 20 dies when
   either differs from the pin and prints the value to set after a bump.
@@ -262,8 +272,8 @@ rebuilds; `build_rpm`, `mock_rebuild` and `mock_rebuild_family` delete older RPM
 
 - The support spec disables `__os_install_post`: `board.bin` and the Qualcomm images are ELF files rpmbuild's brp
   scripts would rewrite.
-- Step 10 honours `FORCE=1` only for the two dnf-downloaded caches, `build/cache/wifi/f<release>` and
-  `build/cache/rpm-deps/f<release>`; checksum-pinned downloads are never re-fetched.
+- Step 10 honours `FORCE=1` only for the dnf-downloaded cache `build/cache/rpm-deps/f<release>`; checksum-pinned
+  downloads are never re-fetched.
 - Step 32 runs Fedora's `qcom-firmware-extract` (pinned in `sp11.conf` by URL and checksum) unmodified in
   bubblewrap. It stands in for what only the device has: the model from the SP11 kernel's device tree, `lsblk`
   with an NTFS partition, and `mount`, `umount`, `dislocker` and `dracut` as no-ops. The tool's `rpm` copies the
