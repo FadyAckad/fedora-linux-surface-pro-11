@@ -192,8 +192,12 @@ Windows. Sleep and its wake sources: `docs/sleep.md`. The 5G modem: `docs/modem.
 - Since support 4.2 `99-sp11-wifi-address.rules` runs `sp11-wifi-apply` as the driver adds the interface (`wlan0`,
   PCI 17cb:1107); it sets the address two below the variable with `ip link set address` before NetworkManager
   takes the device. NetworkManager keeps that address as the device's initial one (`nm-device.c`): the interface
-  shows it while no connection is active, a shutdown puts it back, and a connection set to `preserve` uses it.
+  shows it while no connection is active, a sleep puts it back, and a connection set to `preserve` uses it.
   `permanent` still gives the placeholder, because the kernel's permanent address comes from the firmware.
+- Measured with 4.2 (2026-12-01): udev reported no failure of the helper at the start, and at a deep sleep
+  NetworkManager's `reset MAC address ... (unmanage)` put back Windows' address, where it had put back the
+  placeholder before (2026-11-13). The permanent address stayed the placeholder, and the connection kept the
+  address it had with 4.1, after the start and after the wake.
 - The rule passes `$name`, not `%k`: systemd 262 fills in RUN's arguments as it reads the rules and renames the
   interface after them (`udev-rules.c`, `udev-event.c`; udev(7) says otherwise). On the build host's systemd 262 a
   dummy interface renamed by a `.link` file gave the RUN program `name=sp11renamed kernel=sp11t0`, and `ip` set

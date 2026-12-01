@@ -351,3 +351,11 @@ One entry per round; the facts each established live in the topic notes.
   keyboard's and the pen's bonds still listed, the keyboard connected. After a deep sleep the same address and the
   keyboard connected again, with no second run of the service. SELinux `Enforcing`, no denial in the boot
   (`docs/hardware.md`, Bluetooth address).
+
+## Support 4.2: the Wi-Fi address from the firmware (2026-12-01)
+
+- Installed: 4.2 over 4.1 with dnf under kernel 7.3.6 revision 2, Secure Boot on.
+- Confirmed: udev reported no failure of the Wi-Fi address rule's helper at the start; at a deep sleep
+  NetworkManager put back Windows' Wi-Fi address as the interface's own, and the permanent address stayed the chip's
+  placeholder. The connection kept the per-network address it had with 4.1, after the start and after the wake.
+  SELinux `Enforcing`, no denial in the boot (`docs/hardware.md`, Wi-Fi address).
