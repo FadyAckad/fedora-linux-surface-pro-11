@@ -1,9 +1,9 @@
 #!/usr/bin/bash
 # Step 4: build the sp11-surface-support RPM: the unit that runs Fedora's qcom-firmware-extract and the links that
-# give its DSP firmware the names the Denali tree requests, ooaklee FullIO v19c audio files, Wi-Fi board data,
-# Wi-Fi address rule, Bluetooth address service, kernel-install boot policy plugin, dracut policy, the stock-kernel
-# repository override, the first-boot finalizer and, for the 5G SKU's modem, the ModemManager rule and the GNSS feed
-# for GeoClue.
+# give its DSP firmware the names the Denali tree requests, the UCM profile for Fedora's audio topology, Wi-Fi board
+# data, Wi-Fi address rule, Bluetooth address service, kernel-install boot policy plugin, dracut policy, the
+# stock-kernel repository override, the first-boot finalizer and, for the 5G SKU's modem, the ModemManager rule and
+# the GNSS feed for GeoClue.
 . "$(dirname "$0")/lib.sh"
 require_cmd gcc python3 xz rpm2cpio cpio rpmbuild grub2-mkfont
 load_hardware
@@ -11,11 +11,11 @@ load_hardware
 # Bump with every change to the payload: the files this script installs from payload/, the spec template and the
 # sp11.conf values rendered into sp11.env. `dnf upgrade` acts on the version alone, so the guard below refuses to
 # rebuild the same version from other inputs.
-VERSION="4.2"
+VERSION="4.3"
 
 # What the payload is built from, apart from this unit's identity (device-bound by design): every
 # file directly under payload/ except the ISO templates and the kernel config fragment, the spec, the font's cell
-# helper, and the sp11.conf values that reach sp11.env, the UCM matcher and microphone gain, the board data and the
+# helper, and the sp11.conf values that reach sp11.env, the UCM matcher, the audio topology, the board data and the
 # font. Recorded in the RPM's description.
 FONT_CELL="$(dirname "$0")/grub-font-cell.py"
 support_inputs() {
@@ -23,7 +23,7 @@ support_inputs() {
     "SP11_ARGS_LIVE_ONLY=$SP11_ARGS_LIVE_ONLY" "GRUB_GFXMODE_VALUE=$GRUB_GFXMODE_VALUE" \
     "GRUB_TIMEOUT_VALUE=$GRUB_TIMEOUT_VALUE" "GRUB_FONT_FILE=$GRUB_FONT_FILE" "GRUB_FONT_SIZE=$GRUB_FONT_SIZE" \
     "GRUB_FONT_NAME=$GRUB_FONT_NAME" "UCM_SP11_REGEX=$UCM_SP11_REGEX" "WIFI_BOARD_ENTRY=$WIFI_BOARD_ENTRY" \
-    "AUDIO_RELEASE_TAG=$AUDIO_RELEASE_TAG" "UCM_MIC_GAIN=$UCM_MIC_GAIN" "BT_HELPER_SHA256=$BT_HELPER_SHA256" \
+    "AUDIO_TOPOLOGY_SHA256=$AUDIO_TOPOLOGY_SHA256" "BT_HELPER_SHA256=$BT_HELPER_SHA256" \
     "SECUREBOOT_ESP_DIR=$SECUREBOOT_ESP_DIR" \
     | inputs_sha256 "$SPEC_DIR/sp11-surface-support.spec.in" "$FONT_CELL" \
         $(find "$PAYLOAD_DIR" -maxdepth 1 -type f ! -name '*.in' ! -name "$KERNEL_CONFIG_FRAGMENT" | sort)
@@ -60,43 +60,27 @@ install -D -m 0644 "$PAYLOAD_DIR/sp11-firmware-extract.service" "$STAGE/usr/lib/
 install -d "$STAGE/usr/lib/systemd/system/multi-user.target.wants"
 ln -sf ../sp11-firmware-extract.service "$STAGE/usr/lib/systemd/system/multi-user.target.wants/sp11-firmware-extract.service"
 
-## 2. Audio: FullIO v19c topology + UCM (regex corrected for the 5G SKU and validated against this machine; the
-##    internal microphone gain, which v19c leaves at the 0 dB reset value, set from UCM_MIC_GAIN)
-AUDIO_DIR="$CACHE_DIR/$AUDIO_RELEASE_TAG"
-( cd "$AUDIO_DIR" && sha256sum -c --quiet SHA256SUMS ) || die "audio release checksum failure"
-install -D -m 0644 "$AUDIO_DIR/X1E80100-Microsoft-Surface-Pro-11-tplg.bin" "$STAGE/usr/lib/firmware/qcom/x1e80100/X1E80100-Microsoft-Surface-Pro-11-tplg.bin"
-install -D -m 0644 "$AUDIO_DIR/MICROSOFT-Surface-Pro-11in.conf" "$STAGE/usr/share/alsa/ucm2/Qualcomm/x1e80100/MICROSOFT-Surface-Pro-11in.conf"
-install -D -m 0644 "$AUDIO_DIR/SP11-HiFi.conf" "$STAGE/usr/share/alsa/ucm2/Qualcomm/x1e80100/SP11-HiFi.conf"
-UCM_OUT="$STAGE/usr/share/sp11/ucm/x1e80100.conf"; install -d "$(dirname "$UCM_OUT")"
-grep -q 'Regex "Microsoft Corporation.\*Surface.\*Microsoft Surface Pro, 11th Edition"' "$AUDIO_DIR/x1e80100.conf" \
-  || die "unexpected SP11 matcher in $AUDIO_DIR/x1e80100.conf; review UCM_SP11_REGEX handling"
-sed "s|Regex \"Microsoft Corporation\.\*Surface\.\*Microsoft Surface Pro, 11th Edition\"|Regex \"$UCM_SP11_REGEX\"|" \
-  "$AUDIO_DIR/x1e80100.conf" > "$UCM_OUT"
-grep -qF "Regex \"$UCM_SP11_REGEX\"" "$UCM_OUT" || die "UCM regex substitution failed"
+## 2. Audio: upstream's Surface Pro 11 UCM profile for Fedora's topology, with the amplifier gain held at mainline's
+##    limit (Fedora's topology has no speaker protection, the SP11 kernel no limit), the matcher that selects it,
+##    validated against this machine, and the topology itself for a system whose qcom-firmware predates it
+##    (sp11-ucm-apply; docs/hardware.md, Audio).
+for f in SP11 SP11-HiFi SP11-SpeakerSeq SP11-DefaultEnableSeq; do
+  install -D -m 0644 "$PAYLOAD_DIR/sp11-ucm-$f.conf" "$STAGE/usr/share/alsa/ucm2/Qualcomm/x1e80100/$f.conf"
+done
+UCM_OUT="$STAGE/usr/share/sp11/ucm/x1e80100.conf"
+install -D -m 0644 "$PAYLOAD_DIR/sp11-ucm-matcher.conf" "$UCM_OUT"
+grep -qF "Regex \"$UCM_SP11_REGEX\"" "$UCM_OUT" || die "payload/sp11-ucm-matcher.conf does not carry UCM_SP11_REGEX"
 printf '%s\n' "$SP11_UCM_DMI_INFO" | grep -Eq "$UCM_SP11_REGEX" || die "UCM regex does not match this device: $SP11_UCM_DMI_INFO"
 log "UCM matcher validated against '$SP11_UCM_DMI_INFO'"
-# v19c's Mic device enables the TX decimators without setting 'TX_DEC0/1 Volume', so the array captured at the
-# 0 dB reset value (speech around -60 dBFS). Insert UCM_MIC_GAIN into the staged copy right after the route: the
-# kernel applies the cached value when the decimator powers up, the pattern of upstream's DMIC sequences. The
-# guards refuse a release whose Mic device changed shape or sets the gain itself.
-HIFI_OUT="$STAGE/usr/share/alsa/ucm2/Qualcomm/x1e80100/SP11-HiFi.conf"
-[[ $UCM_MIC_GAIN =~ ^[0-9]+$ ]] && [ "$UCM_MIC_GAIN" -ge 84 ] && [ "$UCM_MIC_GAIN" -le 124 ] \
-  || die "UCM_MIC_GAIN must be an integer 84..124 (1 dB steps, 84 = 0 dB): '$UCM_MIC_GAIN'"
-MIC_ANCHOR="cset \"name='TX_AIF1_CAP Mixer DEC1' 1\""
-[ "$(grep -cF "$MIC_ANCHOR" "$HIFI_OUT")" = 1 ] \
-  || die "unexpected Mic route in $AUDIO_DIR/SP11-HiFi.conf; review UCM_MIC_GAIN handling"
-! grep -q "TX_DEC[0-9] Volume" "$HIFI_OUT" \
-  || die "$AUDIO_DIR/SP11-HiFi.conf sets a TX decimator gain itself; review UCM_MIC_GAIN handling"
-MIC_INDENT=$(grep -F "$MIC_ANCHOR" "$HIFI_OUT" | sed 's/[^[:space:]].*//')
-printf '%s\n' "${MIC_INDENT}# SP11 build: decimator gain from UCM_MIC_GAIN in sp11.conf (v19c left the 0 dB reset value)" \
-  "${MIC_INDENT}cset \"name='TX_DEC0 Volume' $UCM_MIC_GAIN\"" \
-  "${MIC_INDENT}cset \"name='TX_DEC1 Volume' $UCM_MIC_GAIN\"" > "$SDIR/mic-gain.ucm"
-sed -i "/$MIC_ANCHOR/r $SDIR/mic-gain.ucm" "$HIFI_OUT"
-for d in 0 1; do
-  grep -qE "^[[:space:]]*cset \"name='TX_DEC$d Volume' $UCM_MIC_GAIN\"\$" "$HIFI_OUT" \
-    || die "UCM mic gain insertion failed for TX_DEC$d"
-done
-log "UCM mic gain: TX_DEC0/1 Volume $UCM_MIC_GAIN ($((UCM_MIC_GAIN - 84)) dB)"
+# xz as Fedora's linux-firmware packs it (the kernel's decompressor takes CRC32 only), which gives the package's
+# file byte for byte.
+verify_sha256 "$CACHE_DIR/$AUDIO_TOPOLOGY_FILE" "$AUDIO_TOPOLOGY_SHA256"
+install -d "$STAGE/usr/share/sp11/audio"
+xz --check=crc32 -c "$CACHE_DIR/$AUDIO_TOPOLOGY_FILE" > "$STAGE/usr/share/sp11/audio/$AUDIO_TOPOLOGY_FILE.xz" \
+  || die "cannot compress $AUDIO_TOPOLOGY_FILE"
+# The speakers' correction filter, which Fedora's topology lacks: PipeWire runs it inside the speakers' sink.
+install -D -m 0644 "$PAYLOAD_DIR/sp11-wireplumber-speakers.conf" \
+  "$STAGE/usr/share/wireplumber/wireplumber.conf.d/51-sp11-speakers.conf"
 # The LPASS core clock votes the speakers' SoundWire bus needs across its clock stops (docs/hardware.md, Audio).
 install -D -m 0644 "$PAYLOAD_DIR/78-sp11-speakers.rules" "$STAGE/usr/lib/udev/rules.d/78-sp11-speakers.rules"
 
@@ -235,7 +219,7 @@ fi
 ## 8. RPM
 log "building sp11-surface-support RPM"
 RPM=$(build_rpm "$SPEC_DIR/sp11-surface-support.spec.in" sp11-surface-support "$SDIR" \
-  STAGE="$STAGE" VERSION="$VERSION" SKU="$SP11_SKU" AUDIO_TAG="$AUDIO_RELEASE_TAG" INPUTS="$INPUTS" MODEM="$MODEM")
+  STAGE="$STAGE" VERSION="$VERSION" SKU="$SP11_SKU" INPUTS="$INPUTS" MODEM="$MODEM")
 for l in adsp_dtb.mbn.xz:adsp_dtbs.elf.xz cdsp_dtb.mbn.xz:cdsp_dtbs.elf.xz; do
   rpm -qp --qf '[%{FILENAMES} -> %{FILELINKTOS}\n]' "$RPM" \
     | grep -x "/usr/lib/firmware/updates/qcom/x1e80100/microsoft/Denali/${l%%:*} -> ${l#*:}" >/dev/null \

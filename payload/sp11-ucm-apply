@@ -10,3 +10,7 @@ if [ -L "$dst" ] || ! cmp -s "$src" "$dst"; then
   rm -f "$dst"
   install -m 0644 "$src" "$dst"
 fi
+# The audio topology is Fedora's, in qcom-firmware from 20261124 on. A system whose package is older (the live
+# image of Fedora 45) gets this copy of the same file under the package's name, so the package's update replaces it.
+tplg=/usr/lib/firmware/qcom/x1e80100/X1E80100-Microsoft-Surface-Pro-11-tplg.bin.xz
+[ -e "$tplg" ] || install -D -m 0644 /usr/share/sp11/audio/X1E80100-Microsoft-Surface-Pro-11-tplg.bin.xz "$tplg"

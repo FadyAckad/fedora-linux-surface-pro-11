@@ -99,14 +99,30 @@ assert_policy() {
   fi
 }
 
-# The microphone gain step 30 inserts into ooaklee's SP11-HiFi.conf (UCM_MIC_GAIN) has to be in the installed
-# file on both paths.
+# 4.3: the UCM profile for Fedora's topology on both paths: the matcher selects it, its sequences hold the amplifier
+# gain at mainline's limit and name no hardware volume, ooaklee's topology and profile are gone, and Fedora's
+# topology is there (the live root's qcom-firmware predates it, so sp11-ucm-apply placed the package's copy).
 assert_ucm() {
-  local what=$1 hifi="$M/usr/share/alsa/ucm2/Qualcomm/x1e80100/SP11-HiFi.conf" d
-  log "$what: microphone gain in the installed UCM"
-  for d in 0 1; do
-    check as_root grep -qE "^[[:space:]]*cset \"name='TX_DEC$d Volume' $UCM_MIC_GAIN\"\$" "$hifi"
+  local what=$1 u="$M/usr/share/alsa/ucm2/Qualcomm/x1e80100" t=X1E80100-Microsoft-Surface-Pro-11-tplg.bin f
+  log "$what: UCM profile and audio topology"
+  check as_root grep -qxF $'\tTrue.Include.sp11.File "/Qualcomm/x1e80100/SP11.conf"' \
+    "$M/usr/share/alsa/ucm2/conf.d/x1e80100/x1e80100.conf"
+  check as_root grep -qxF $'\tFile "/Qualcomm/x1e80100/SP11-HiFi.conf"' "$u/SP11.conf"
+  for f in SP11-SpeakerSeq SP11-DefaultEnableSeq; do
+    check as_root grep -qF "File \"/Qualcomm/x1e80100/$f.conf\"" "$u/SP11-HiFi.conf"
+    check as_root sh -c "[ \"\$(grep -c \"PA Volume' 6\\\"\" '$u/$f.conf')\" = 2 ]"
   done
+  check as_root sh -c "! grep -hE \"PA Volume' ([7-9]|[1-9][0-9])\" '$u'/SP11*.conf"
+  check as_root sh -c "! grep -q PlaybackMixer '$u/SP11-HiFi.conf'"
+  check as_root test ! -e "$u/MICROSOFT-Surface-Pro-11in.conf"
+  check as_root test ! -e "$M/usr/lib/firmware/qcom/x1e80100/$t"
+  check as_root cmp "$M/usr/share/sp11/audio/$t.xz" "$M/usr/lib/firmware/qcom/x1e80100/$t.xz"
+  check as_root sh -c "[ \"\$(xz -dc '$M/usr/lib/firmware/qcom/x1e80100/$t.xz' | sha256sum | cut -d' ' -f1)\" = $AUDIO_TOPOLOGY_SHA256 ]"
+  # The speakers' correction filter: a rule for the sink the profile creates, in a file this root's PipeWire parses.
+  f=$M/usr/share/wireplumber/wireplumber.conf.d/51-sp11-speakers.conf
+  check as_root grep -qF 'matches = [ { node.name = "alsa_output.platform-sound.HiFi__Speaker__sink" } ]' "$f"
+  check as_root grep -qF 'audioconvert.filter-graph.0 = {' "$f"
+  check as_root sh -c "chroot '$M' /usr/bin/spa-json-dump /usr/share/wireplumber/wireplumber.conf.d/51-sp11-speakers.conf >/dev/null"
 }
 
 # The 3.x payload on either path: the stock-kernel repository override and the scmi-cpufreq load are there, and the

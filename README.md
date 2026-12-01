@@ -107,8 +107,8 @@ the results by date are in [`docs/verified.md`](docs/verified.md).
 - Windows must stay on the device: the build reads the hardware identity, the built-in radio's Bluetooth address,
   the ADSP/CDSP/GPU/video firmware and the sensor configuration and registry from it. Without the firmware an
   installed system has no audio, battery reporting, GPU acceleration or hardware video decoding.
-- The support RPM and the ISO contain proprietary Qualcomm firmware copied from your own Windows installation. Do
-  not redistribute them; point other people to this repository instead.
+- The ISO and the firmware and sensors RPMs contain proprietary Qualcomm and Microsoft files copied from your own
+  Windows installation. Do not redistribute them; point other people to this repository instead.
 
 ## Quick start
 

@@ -50,13 +50,13 @@ for d in $(bluetoothctl devices 2>/dev/null | awk '$1 == "Device" { print $2 }')
 run journalctl -b --no-pager -u bluetooth -n 60
 
 sec "audio: card, microphone route and gain, speaker operating points, PipeWire source"; run cat /proc/asound/cards
-# The SP11 card by its DT model name. ooaklee's UCM sets the mic route and the speaker points, the support RPM's
-# build inserts the decimator gain (UCM_MIC_GAIN); all of them are applied when WirePlumber enables the devices.
+# The SP11 card by its DT model name. The UCM profile sets the microphone route and gain (the VA macro's) and the
+# speaker points (the amplifier gain at mainline's limit); they are applied when WirePlumber enables the devices.
 # The card's raw controls, as the UCM sets them: `amixer -c N` opens sysdefault:N, which the UCM's ctl-remap turns
 # into a remapped control set without these names ("Cannot find the given element").
 card=$(awk '/X1E80100/ { print $1; exit }' /proc/asound/cards 2>/dev/null)
 if [ -n "$card" ]; then
-  for c in 'TX DMIC MUX0' 'TX DMIC MUX1' 'TX DEC0 MUX' 'TX DEC1 MUX' 'TX_DEC0 Volume' 'TX_DEC1 Volume' \
+  for c in 'VA DMIC MUX0' 'VA DMIC MUX1' 'VA DEC0 MUX' 'VA DEC1 MUX' 'VA_DEC0 Volume' 'VA_DEC1 Volume' \
            'WSA WSA_RX0 Digital Volume' 'WSA WSA_RX1 Digital Volume' 'SpkrLeft PA Volume' 'SpkrRight PA Volume'; do
     run amixer -D "hw:$card" cget "name='$c'"
   done

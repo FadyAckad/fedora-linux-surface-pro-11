@@ -61,13 +61,46 @@ Windows. Sleep and its wake sources: `docs/sleep.md`. The 5G modem: `docs/modem.
 
 ## Audio
 
-- ooaklee's `sp11-audio-v19c` topology and UCM, with the `x1e80100.conf` matcher patched for the 5G variant
-  (`UCM_SP11_REGEX`) and the microphone gain v19c leaves at 0 dB inserted into the UCM Mic device (`UCM_MIC_GAIN`,
-  +16 dB). The support RPM replaces `alsa-ucm`'s `conf.d/x1e80100/x1e80100.conf` symlink and re-applies on an
-  `alsa-ucm` trigger.
-- The UCM sets `WSA_RX0/RX1 Digital Volume` 81 (-3 dB, also the machine driver's cap) while the path is idle;
-  `lpass-wsa-macro.c` writes the interpolator's digital volume again once its clock runs (upstream `b2047b8cadad`,
-  in 7.2.11), so the value applies at playback start (both read 81 on the device).
+- The topology is Fedora's: `qcom/x1e80100/X1E80100-Microsoft-Surface-Pro-11-tplg.bin.xz` of linux-firmware
+  20261124 (audioreach-topology v1.0.5), in `qcom-firmware` from that version on. It gives the speakers
+  (MultiMedia1), the microphones (MultiMedia2, through the VA macro) and two DisplayPort outputs, and has no
+  speaker protection. The kernel takes a plain file name before a compressed one, so no plain file may lie there.
+- The support RPM carries the same file (step 30's `xz --check=crc32` gives the package's file byte for byte), and
+  `sp11-ucm-apply` installs it under the package's name where `qcom-firmware` is older, as in Fedora 45's live
+  image (20260916); the package's update then replaces it.
+- The UCM profile is alsa-ucm-conf's for the Surface Pro 11 (`cdf579d87046`, `4e33ff1489b0`; in no release, so not
+  in alsa-ucm 1.2.16.1), carried as `SP11*.conf` with two changes. Mainline's machine driver limits `SpkrLeft` and
+  `SpkrRight PA Volume` to 6 (0 dB) while there is no speaker protection; patch 0047 removes the limit (the
+  device reports `max=31`). Upstream's profile makes that control PipeWire's hardware volume and writes 12 into
+  it; the package's writes 6 and names no hardware volume, so PipeWire's volume stays in software below that gain.
+- `sp11-ucm-apply` replaces alsa-ucm's `conf.d/x1e80100/x1e80100.conf` (a link; no entry for the Surface Pro 11
+  in 1.2.16.1) with a matcher of one entry for both SKUs (`UCM_SP11_REGEX`, as in alsa-ucm-conf's own entry), and
+  runs again on an `alsa-ucm` trigger.
+- Measured with these files on 2026-12-01 (kernel 7.3.6 revision 2, a probe before support 4.3): three playbacks
+  with no kernel line beyond the amplifiers' stream setup, both amplifiers attached; PipeWire's profile
+  `HiFi (Mic, Speaker)`, the DisplayPort devices dropped (the tree has no such links); speech at -21.5 dBFS rms
+  through the VA path as through the TX path before, the quiet stretches about 10 dB lower. The amplifier gain is
+  27 dB below the earlier profile's; at 100 % the speakers were loud enough (owner).
+- Up to support 4.2 the package carried ooaklee's `sp11-audio-v19c` topology, a protected graph with VI and CPS
+  feedback that patches 0044 to 0047, 0049's links and 0050 serve, and its profile: the amplifier gain at 24, the
+  microphones through the TX macro. Fedora's graph does not take that path, which the kernel chooses by the
+  graph's pull-mode module and protected calibration (`q6apm.c`).
+- That graph also ran a tuning filter, a limiter and three volume stages; Fedora's has a decoder, converters and
+  one volume stage at unity. The filter (MSIIR instance `0x48a1` of the topology, decoded 2026-12-01) is per
+  channel a peaking cut at 500 Hz (Q 3.3, -1 dB), a peaking cut at 3.8 kHz (-10 dB; Q 1.8 left, 1.52 right) and a
+  high shelf (5.85 kHz, Q 0.707, +1 dB), with -2 dB on the left and -1 dB on the right; those bands match its
+  coefficients within 0.06 dB. A second MSIIR (`0x489e`) is at unity.
+- Support 4.3 runs those bands in PipeWire: `51-sp11-speakers.conf` in WirePlumber's `wireplumber.conf.d` gives
+  the sink `alsa_output.platform-sound.HiFi__Speaker__sink` an `audioconvert.filter-graph.0` of PipeWire's built-in
+  biquads. No other output passes it and no device is added (a filter-chain sink with `filter.smart` works as
+  well, but shows as a second output). Setting the property to an empty string on the running sink removes the
+  filter; a sink's monitor ports carry the signal before it.
+- Measured on the build host (PipeWire 1.6.9, WirePlumber 0.5.18, eleven tones from 100 Hz to 16 kHz): the graph
+  gives the bands' response within 0.01 dB in a stream's and in a sink-direction node's audioconvert, and
+  WirePlumber's rule code hands it to a node of that name only. The speakers' acoustic response is not measured.
+- The machine driver limits `WSA_RX0/RX1 Digital Volume` to 81 (-3 dB), as mainline's does; both read 81 with
+  either profile. `lpass-wsa-macro.c` writes the interpolator's digital volume again once its clock runs (upstream
+  `b2047b8cadad`, in 7.2.11), so the value applies at playback start.
 - After the last sound (the sources of 7.3.3 revision 4, not timed on the device): WirePlumber closes the
   playback device after 5 s, its default, and 3 s later the two WSA8845 amplifiers and their SoundWire controller
   `6b10000.soundwire` suspend at run time, which stops the bus clock. The next device open starts it again. The

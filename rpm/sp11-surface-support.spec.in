@@ -11,7 +11,7 @@ Name:           sp11-surface-support
 Version:        @VERSION@
 Release:        1%{?dist}
 Summary:        Surface Pro 11 device support: firmware, audio, Bluetooth, boot policy
-License:        GPL-3.0-or-later AND LicenseRef-Proprietary-Firmware AND Bitstream-Vera
+License:        GPL-3.0-or-later AND BSD-3-Clause AND LicenseRef-Fedora-Firmware AND Bitstream-Vera
 ExclusiveArch:  aarch64
 AutoReqProv:    no
 
@@ -43,7 +43,10 @@ Requires:       policycoreutils
 Device-bound support for Microsoft Surface Pro 11 (X1E80100, OLED, SKU @SKU@):
 a unit that runs Fedora's qcom-firmware-extract, which copies the DSP firmware from
 Windows, and links that give that firmware the names the Denali device tree requests,
-ooaklee FullIO @AUDIO_TAG@ AudioReach topology and ALSA UCM, a udev rule that
+an ALSA UCM profile (alsa-ucm-conf's, with the amplifier gain held at mainline's
+limit) for Fedora's AudioReach topology and that topology for a system whose
+qcom-firmware predates it, a correction filter for the speakers that PipeWire
+runs in their sink, a udev rule that
 holds the LPASS clock votes of the speakers' bus, WCN7850 Wi-Fi board
 data, Wi-Fi address rule, Bluetooth public-address service, kernel-install boot policy plugin
 (Denali DTB, GRUB resolution, kernel arguments), dracut policy, scmi-cpufreq loading,
@@ -55,7 +58,6 @@ system and lets the SP11 kernel's Copr projects offer theirs, the first-boot fin
 the modem's QMI port from ModemManager, a GNSS feed that passes the modem's
 positions to GeoClue, and a drop-in that makes ModemManager keep the modem across
 a system sleep.
-The firmware is proprietary and must not be redistributed.
 Inputs: @INPUTS@
 
 %prep
@@ -126,10 +128,12 @@ fi
 %defattr(-,root,root,-)
 /usr/lib/firmware/updates/qcom/x1e80100/microsoft/Denali/adsp_dtb.mbn.xz
 /usr/lib/firmware/updates/qcom/x1e80100/microsoft/Denali/cdsp_dtb.mbn.xz
-/usr/lib/firmware/qcom/x1e80100/X1E80100-Microsoft-Surface-Pro-11-tplg.bin
 /usr/lib/firmware/ath12k/WCN7850/hw2.0/board.bin
-/usr/share/alsa/ucm2/Qualcomm/x1e80100/MICROSOFT-Surface-Pro-11in.conf
+/usr/share/alsa/ucm2/Qualcomm/x1e80100/SP11.conf
 /usr/share/alsa/ucm2/Qualcomm/x1e80100/SP11-HiFi.conf
+/usr/share/alsa/ucm2/Qualcomm/x1e80100/SP11-SpeakerSeq.conf
+/usr/share/alsa/ucm2/Qualcomm/x1e80100/SP11-DefaultEnableSeq.conf
+/usr/share/wireplumber/wireplumber.conf.d/51-sp11-speakers.conf
 /usr/share/sp11/
 /usr/libexec/sp11/
 /usr/lib/systemd/system/sp11-bluetooth-address@.service

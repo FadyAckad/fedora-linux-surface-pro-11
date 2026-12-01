@@ -71,9 +71,12 @@ bullet is in the working note it names.
 - Wi-Fi address: the chip reports a placeholder that changes at every start. A udev rule gives the interface the
   address Windows uses, derived on the device from the same firmware variable, and leaves Fedora's per-network
   addresses for the connections in place. [`docs/hardware.md`](../hardware.md), Wi-Fi address.
-- Audio: ooaklee's FullIO v19c topology and UCM, with the UCM device matcher extended to the 5G SKU and the
-  internal microphone's gain (`UCM_MIC_GAIN`, +16 dB) inserted into the UCM Mic device, which v19c leaves at the
-  0 dB reset value. [`docs/hardware.md`](../hardware.md).
+- Audio: Fedora's own topology (in `qcom-firmware`) with alsa-ucm-conf's Surface Pro 11 profile, which Fedora's
+  `alsa-ucm` does not ship yet. The support RPM carries that profile with the amplifier gain held at mainline's
+  limit: the topology has no speaker protection, and the SP11 kernel does not limit the gain itself. The speakers
+  are quieter than with the protected setup of support 4.2 and earlier. That setup's correction filter for the
+  speakers, which Fedora's topology lacks, runs in PipeWire, inside the speakers' sink.
+  [`docs/hardware.md`](../hardware.md), Audio.
 - Pen: `sp11-iptsd` links against Fedora's `spdlog`, `fmt` and `inih`; the ISO build installs whichever of them the
   live image lacks (`LIVE_EXTRA_PKGS`; Workstation lacks `spdlog`) and refuses RPMs with unmet dependencies.
   [`docs/fedora-media.md`](../fedora-media.md).

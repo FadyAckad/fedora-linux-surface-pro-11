@@ -108,3 +108,8 @@ in [`docs/verified.md`](../verified.md).
 - 4.2: the Wi-Fi interface takes the address Windows gives Wi-Fi, two below `MacAddressEmulationAddress`, in place
   of the chip's placeholder that changed at every start; connections keep Fedora's per-network addresses
   ([`docs/hardware.md`](../hardware.md), Wi-Fi address).
+- 4.3: audio runs on Fedora's own topology (`qcom-firmware`) with alsa-ucm-conf's Surface Pro 11 profile, in place
+  of ooaklee's topology and profile. The package carries the profile with the amplifier gain at mainline's limit,
+  as that topology has no speaker protection, and the topology file for a `qcom-firmware` older than 20261124. The
+  speakers are quieter. Their correction filter, which the earlier topology ran in the DSP, runs in PipeWire
+  ([`docs/hardware.md`](../hardware.md), Audio).
