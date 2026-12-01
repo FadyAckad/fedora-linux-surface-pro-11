@@ -3,10 +3,12 @@
 # Denali DTB for every BLS entry, gfxterm at the panel's native mode with the large SP11 console font,
 # visible menu with the configured timeout, os-prober off.
 # Single source of truth for the kernel-install plugin (also inside Anaconda), sp11-first-boot, the support
-# RPM's %posttrans (so `dnf upgrade` applies a changed policy) and the ISO build.
+# RPM's %posttrans (so `dnf upgrade` applies a changed policy), sp11-surface-modem's scriptlets and the ISO build.
 set -eu
 [ -f /etc/sp11/sp11.env ] || exit 0
 . /etc/sp11/sp11.env
+# sp11-surface-modem, the package for the model with 5G, names the device tree that carries the modem.
+if [ -f /etc/sp11/sp11-modem.env ]; then . /etc/sp11/sp11-modem.env; fi
 file=/etc/default/grub
 
 grub_set() {
@@ -40,3 +42,12 @@ grub_set GRUB_TIMEOUT_STYLE "menu"
 # 29_sp11_windows writes the Windows entry. os-prober finds Windows on aarch64 from 1.81-13 and would add a second
 # entry of the same name, without --unrestricted, which asks for the GRUB password once one is set.
 grub_set GRUB_DISABLE_OS_PROBER "true"
+
+# A boot entry keeps the device tree it was written with: Fedora's 20-grub.install writes the line when the kernel
+# is installed. When sp11-surface-modem comes or goes, the entries of the kernels that carry the tree follow.
+for entry in /boot/loader/entries/*.conf; do
+  [ -f "$entry" ] || continue
+  dir=$(sed -n 's|^devicetree /\(dtb-[^/]*\)/.*|\1|p' "$entry")
+  [ -n "$dir" ] && [ -s "/boot/$dir/$SP11_DTB" ] || continue
+  grep -qxF "devicetree /$dir/$SP11_DTB" "$entry" || sed -i "s|^devicetree /.*|devicetree /$dir/$SP11_DTB|" "$entry"
+done

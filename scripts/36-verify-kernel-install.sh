@@ -6,9 +6,12 @@
 #   entry with the Denali DTB and the SP11 arguments and make it the saved default; dracut builds the initramfs;
 #   the support RPM's %posttrans (installed next, as one dnf transaction would; skipped when the live root already
 #   carries that version, as dnf leaves an installed package out; SUPPORT_PREVIOUS_RPM=<rpm> installs that version
-#   first) regenerates the menu. The DSP firmware package goes in before it, the one Fedora's qcom-firmware-extract
-#   builds on a device: from support 4.0 on the initramfs takes the firmware from there. By default step 32's build
-#   of it; FIRMWARE_RPM=<rpm> names another (the verify job's stand-in).
+#   first) regenerates the menu. The support RPM is the set this unit takes: sp11-surface-support and, for the SKU
+#   with 5G, sp11-surface-modem, each installed unless the root carries it; the new kernel's entry then follows
+#   that package as it goes and comes back (comes and goes on the other SKUs). The DSP firmware package goes in
+#   before it, the one Fedora's qcom-firmware-extract builds on a device: from support 4.0 on the initramfs takes
+#   the firmware from there. By default step 32's build of it; FIRMWARE_RPM=<rpm> names another (the verify job's
+#   stand-in).
 # Then the way back: `rpm -e` of the new kernel removes its entry and leaves the previous kernel in place.
 # Runs in an overlay of the extracted live root with a real ext4 /boot (grub2-editenv cannot work on an overlay
 # root) and the grub2 stubs of 35-verify-support-rpm.sh. The live root must carry a *different* kernel than the one
@@ -27,8 +30,9 @@ for n in $KERNEL_PKGS; do
     || die "no $n RPM for $KERNEL_ABI in $RPM_DIR (run scripts/20-build-kernel.sh)"
   KRPMS+=("$r")
 done
-SRPM=$(rpm_of sp11-surface-support)
-[ -n "$SRPM" ] || die "no sp11-surface-support RPM in $RPM_DIR (run scripts/30-build-support-rpm.sh)"
+SRPMS_LIST=$(support_rpms); mapfile -t SRPMS <<<"$SRPMS_LIST"; SRPM=${SRPMS[0]}
+MRPM=$(rpm_of sp11-surface-modem)
+[ -n "$MRPM" ] || die "no sp11-surface-modem RPM in $RPM_DIR (run scripts/30-build-support-rpm.sh)"
 BASE="$WORK_DIR/iso/rootfs"
 as_root test -d "$BASE/usr/lib/modules" \
   || die "no extracted live root at $BASE (run scripts/50-build-iso.sh first, then rerun this step)"
@@ -88,7 +92,7 @@ out=$(/usr/bin/grub2-mkrelpath.real "$@" 2>/dev/null) && { printf '%s\n' "$out";
 p=${1:-/}; printf '%s\n' "${p#/boot}"
 STUB
 as_root chmod 0755 "$M/usr/bin/grub2-probe" "$M/usr/bin/grub2-mkrelpath"
-as_root cp "${KRPMS[@]}" "$SRPM" "$M/tmp/"
+as_root cp "${KRPMS[@]}" "$SRPM" "$MRPM" "$M/tmp/"
 
 # The state of an installed system before the update: a machine id, Anaconda's /etc/kernel/cmdline (the SP11
 # arguments are what the plugin has to add), and a boot entry for the kernel already installed. That entry is
@@ -130,15 +134,18 @@ fi
 log "--- rpm -i ${NEW_NVRS[*]} with scriptlets, one transaction (what dnf install does for install-only packages)"
 in_root /usr/bin/rpm -i --define '_pkgverify_level none' "${KRPMS[@]/#*\///tmp/}" >"$T/rpm-kernel.log" 2>&1 \
   || { cat "$T/rpm-kernel.log" >&2; die "rpm -i of the kernel packages failed in the chroot"; }
-SUPPORT_NVR=$(basename "$SRPM" .rpm)
-if [ "$(in_root /usr/bin/rpm -q sp11-surface-support)" = "$SUPPORT_NVR" ]; then
-  # rpm refuses a plain -U of an installed NVR, and dnf leaves an installed package out of the transaction.
-  log "--- $SUPPORT_NVR is already installed in the live root: skipped, as dnf install ./kernel.rpm ./support.rpm does"
+# rpm refuses a plain -U of an installed NVR, and dnf leaves an installed package out of the transaction.
+TODO=()
+for r in "${SRPMS[@]}"; do
+  [ "$(in_root /usr/bin/rpm -q "$(rpm -qp --qf '%{NAME}' "$r")" || true)" = "$(basename "$r" .rpm)" ] || TODO+=("/tmp/${r##*/}")
+done
+if [ ${#TODO[@]} -eq 0 ]; then
+  log "--- $(basename "$SRPM" .rpm) is already installed in the live root: skipped, as dnf install ./kernel.rpm ./support.rpm does"
   : >"$T/rpm-support.log"
 else
-  log "--- rpm -U $SUPPORT_NVR with scriptlets (the support RPM of the same transaction)"
-  in_root /usr/bin/rpm -U --define '_pkgverify_level none' "/tmp/${SRPM##*/}" >"$T/rpm-support.log" 2>&1 \
-    || { cat "$T/rpm-support.log" >&2; die "rpm -U of ${SRPM##*/} failed in the chroot"; }
+  log "--- rpm -U ${TODO[*]##*/} with scriptlets (the support RPM of the same transaction)"
+  in_root /usr/bin/rpm -U --define '_pkgverify_level none' "${TODO[@]}" >"$T/rpm-support.log" 2>&1 \
+    || { cat "$T/rpm-support.log" >&2; die "rpm -U of ${TODO[*]##*/} failed in the chroot"; }
 fi
 sed 's/^/    /' "$T/rpm-kernel.log" "$T/rpm-support.log" >&2
 
@@ -200,6 +207,24 @@ if ! as_root grep -qx "  set gfxmode=$GRUB_GFXMODE_VALUE" "$M/boot/grub2/grub.cf
     as_root cat -A "$M/tmp/grub.cfg.check.new" | nl -ba | sed 's/^/    refused: /' >&2
   fi
 fi
+# A boot entry keeps the device tree it was written with: sp11-grub-defaults moves it when the package comes or goes.
+modem_change() {  # present|absent
+  local dtb=$SP11_DTB_5G
+  if [ "$1" = present ]; then
+    in_root /usr/bin/rpm -U --define '_pkgverify_level none' "/tmp/${MRPM##*/}" >"$T/rpm-modem.log" 2>&1 \
+      || { cat "$T/rpm-modem.log" >&2; die "rpm -U of ${MRPM##*/} failed in the chroot"; }
+  else
+    dtb=$SP11_DTB_OLED
+    in_root /usr/bin/rpm -e sp11-surface-modem >"$T/rpm-modem.log" 2>&1 \
+      || { cat "$T/rpm-modem.log" >&2; die "rpm -e sp11-surface-modem failed in the chroot"; }
+  fi
+  log "sp11-surface-modem $1: the entry and /etc/default/grub"
+  check as_root grep -qx "devicetree /dtb-$KERNEL_ABI/$dtb" "$ENTRY"
+  check as_root sh -c "[ \"\$(grep -c '^devicetree ' '$ENTRY')\" = 1 ]"
+  check as_root grep -qx "GRUB_DEVICETREE=\"$dtb\"" "$M/etc/default/grub"
+}
+if [ "$SP11_DTB" = "$SP11_DTB_5G" ]; then modem_change absent; modem_change present
+else modem_change present; modem_change absent; fi
 log "the SELinux configuration Fedora's kernel boots with"
 check as_root grep -qx 'SELINUX=enforcing' "$M/etc/selinux/config"
 check as_root sh -c "! grep -qw selinux=0 '$ENTRY'"

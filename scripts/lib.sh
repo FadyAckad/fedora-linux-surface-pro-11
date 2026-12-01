@@ -339,6 +339,16 @@ mock_chain() {
 # Newest RPM of a package in $RPM_DIR, or empty. Never fails: callers test the result themselves.
 rpm_of() { ls -t "$RPM_DIR/$1"-[0-9]*.rpm 2>/dev/null | head -1 || true; }
 
+# support_rpms — the support packages this unit takes, one path per line: sp11-surface-support and, for the SKU with
+# 5G, sp11-surface-modem (step 30 builds both from every build). Needs load_hardware; dies when one is missing.
+support_rpms() {
+  local n r
+  for n in sp11-surface-support $([ "$SP11_DTB" != "$SP11_DTB_5G" ] || echo sp11-surface-modem); do
+    r=$(rpm_of "$n"); [ -n "$r" ] || die "no $n RPM in $RPM_DIR (run scripts/30-build-support-rpm.sh)"
+    printf '%s\n' "$r"
+  done
+}
+
 # config_fragment_holds FRAGMENT CONFIG — every line of a Kconfig fragment holds in CONFIG: a "CONFIG_X=v" line
 # must appear verbatim, a "# CONFIG_X is not set" line must have no CONFIG_X= at all. Warns per violation and
 # returns 1 without exiting, so the caller decides (step 20 dies, step 60 counts a failed check).

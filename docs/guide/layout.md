@@ -12,11 +12,13 @@ What each file and directory of the repository is. The build tree's caches and o
   `grub-font-cell.py` is step 30's helper for GRUB's font. `kernel-channel.sh` builds the kernel on Copr, run by
   the workflow in `.github/workflows/kernel.yml`, whose verify job takes its stand-ins for a unit's data from
   `.github/kernel-verify-standins.sh` ([`docs/pipeline.md`](../pipeline.md), Kernel channels).
-- `rpm/`: spec templates for `sp11-surface-support`, `sp11-iptsd`, the sensors stack (`hexagonrpc`, `libssc`,
+- `rpm/`: spec templates for `sp11-surface-support` (with `sp11-surface-modem`), `sp11-iptsd`, the sensors stack
+  (`hexagonrpc`, `libssc`,
   `iio-sensor-proxy`, `sp11-sensors`), `libdisplay-info`, and the Secure Boot stub and signed image
   (`sp11-secureboot-stub`, `sp11-kernel-secureboot`). The kernel uses Fedora's own `kernel.spec`.
-- `payload/`: the payload of the support RPM (on the 5G SKU also the modem's udev rule `77-sp11-modem.rules` and
-  the GNSS feed `sp11-gnss*`), the kernel's configuration additions (`payload/kernel-local`) and the README inside
+- `payload/`: the payload of the support RPM and of `sp11-surface-modem`, the package for the model with 5G (the
+  modem's udev rule `77-sp11-modem.rules` and the GNSS feed `sp11-gnss*`), the kernel's configuration additions
+  (`payload/kernel-local`) and the README inside
   the ISO. `payload/sensors/` holds the files and helper scripts of `sp11-sensors`, hexagonrpc's sysusers entry and
   udev rule, the patches of `libssc` and `iio-sensor-proxy`, and `sp11-sam-posture`, an unpackaged probe of the
   Surface Aggregator's cover and posture state. `payload/camera/` holds `sp11-camera-probe`, an unpackaged

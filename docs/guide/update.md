@@ -13,6 +13,16 @@ New support-RPM versions install over the old one. Copy the RPM to Fedora and ru
 sudo dnf upgrade ./sp11-surface-support-<version>-1.fc<release>.aarch64.rpm
 ```
 
+The model with 5G takes `sp11-surface-modem` as well, from 4.5 on: it holds the modem's files and selects the
+device tree with the modem, and it requires the support RPM of its version. Install both in one command:
+
+```bash
+sudo dnf install ./sp11-surface-support-<version>-1.fc<release>.aarch64.rpm ./sp11-surface-modem-<version>-1.fc<release>.aarch64.rpm
+```
+
+Without it that model starts with the device tree without the modem; the support RPM names the missing package
+when it is installed there.
+
 The package regenerates the GRUB menu itself. Upgrading `sp11-iptsd` the same way restarts the pen daemon. Rebuild
 the ISO afterwards so new installations get the same version. What each version changed:
 [`docs/guide/support-rpm-history.md`](support-rpm-history.md).
@@ -36,9 +46,8 @@ sudo dnf install ./kernel{,-core,-modules-core,-modules,-modules-extra}-<version
 ```
 
 The new kernel gets its own boot entry with the Denali DTB and the kernel arguments, and becomes the default; the
-previous kernel stays in the GRUB menu. On the 5G SKU install support RPM 3.5 or later before a kernel of 7.2.11
-revision 3 or later: its GRUB setting gives the new entry the 5G device tree with the modem, while existing entries
-keep theirs.
+previous kernel stays in the GRUB menu. On the model with 5G, `sp11-surface-modem` gives the new entry the device
+tree with the modem.
 
 dnf keeps at most three kernels per package name (`installonly_limit`) and removes the oldest one, never the
 running one, in the transaction that installs a fourth. Check `df -h /boot` before installing another kernel; each

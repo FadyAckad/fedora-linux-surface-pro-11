@@ -10,6 +10,9 @@
 #            upgrade from the last handed-over build.
 #   live   — `rpm -U --noscripts` plus the explicit helper runs, what 50-build-iso.sh does (plus sp11-grub-modules,
 #            which step 50 leaves to the installed system's Windows generator).
+# The unit of hardware.env decides the set under test: sp11-surface-support alone or, for the SKU with 5G, with
+# sp11-surface-modem. On the update path the modem package then goes and comes back (comes and goes on the other
+# SKUs), so both sets and both changes between them are checked in every run.
 # Both run in an overlay of the extracted live root, so the cached root is never modified. grub2 tooling
 # needs a real filesystem at /boot (an ext4 loop; mkfs.ext4 comes from the root, the host has no e2fsprogs)
 # and a grub2-probe/grub2-mkrelpath stub for the overlay root, which the real ones cannot canonicalise.
@@ -19,6 +22,11 @@ load_hardware
 
 SRPM=$(rpm_of sp11-surface-support)
 [ -n "$SRPM" ] || die "no sp11-surface-support RPM in $RPM_DIR (run scripts/30-build-support-rpm.sh)"
+MRPM=$(rpm_of sp11-surface-modem)
+[ -n "$MRPM" ] || die "no sp11-surface-modem RPM in $RPM_DIR (run scripts/30-build-support-rpm.sh)"
+if [ "$SP11_DTB" = "$SP11_DTB_5G" ]; then UNIT_MODEM=present; else UNIT_MODEM=absent; fi
+# The set under test as the chroot sees it.
+SET=("/tmp/${SRPM##*/}"); [ "$UNIT_MODEM" = absent ] || SET+=("/tmp/${MRPM##*/}")
 BASE="$WORK_DIR/iso/rootfs"
 as_root test -d "$BASE/usr/lib/modules" \
   || die "no extracted live root at $BASE (run scripts/50-build-iso.sh first, then rerun this step)"
@@ -71,16 +79,15 @@ out=$(/usr/bin/grub2-mkrelpath.real "$@" 2>/dev/null) && { printf '%s\n' "$out";
 p=${1:-/}; printf '%s\n' "${p#/boot}"
 STUB
   as_root chmod 0755 "$M/usr/bin/grub2-probe" "$M/usr/bin/grub2-mkrelpath"
-  as_root cp "$SRPM" "$M/tmp/"
+  as_root cp "$SRPM" "$MRPM" "$M/tmp/"
 }
 
-# The GRUB policy values (device tree, mode, terminal, timeout, font, os-prober) have to arrive in /etc/default/grub
-# and, on the update path, through grub2-mkconfig in the generated menu (the live root has no menu; the installer
-# writes it). Asserting both ends is what catches a policy change that installs but never applies.
+# The GRUB policy values (mode, terminal, timeout, font, os-prober; the device tree is assert_modem's) have to arrive
+# in /etc/default/grub and, on the update path, through grub2-mkconfig in the generated menu (the live root has no
+# menu; the installer writes it). Asserting both ends is what catches a policy change that installs but never applies.
 assert_policy() {
   local what=$1 cfg="$M/etc/default/grub" menu="$M/boot/grub2/grub.cfg"
   log "$what: /etc/default/grub and the generated menu"
-  check as_root grep -qx "GRUB_DEVICETREE=\"$SP11_DTB\"" "$cfg"
   check as_root grep -qx "GRUB_GFXMODE=$GRUB_GFXMODE_VALUE" "$cfg"
   check as_root grep -qx 'GRUB_TERMINAL_OUTPUT="gfxterm"' "$cfg"
   check as_root grep -qx "GRUB_TIMEOUT=$GRUB_TIMEOUT_VALUE" "$cfg"
@@ -186,16 +193,36 @@ assert_payload() {
   # 3.7: sp11-diag searches the whole journal for SELinux denials (audit's lines are no kernel messages).
   check as_root grep -qF "journalctl -b --no-pager -g 'avc: +denied'" "$M/usr/libexec/sp11/sp11-diag"
   check as_root sh -c "! grep -q 'journalctl -k -b --no-pager -g .avc' '$M/usr/libexec/sp11/sp11-diag'"
-  # 3.5: on the 5G SKU the modem's rule and GNSS feed, the policy module loaded (%post on the update path, by hand on
-  # the live path, as step 50 does) with the file context of the feed's socket directory; on the others none of it.
-  if [ "$SP11_DTB" != "$SP11_DTB_5G" ]; then
+}
+
+# The modem of the model with 5G, by sp11-surface-modem being installed (present) or not (absent). Absent: the device
+# tree without the modem and none of the modem's files, the policy module not loaded. Present: the package and its
+# requirement, the device tree with the modem, and 3.5's rule and GNSS feed with the policy module loaded (the
+# package's %post on the update path, by hand on the live path, as step 50 does).
+assert_modem() {
+  local state=$1
+  log "sp11-surface-modem $state"
+  if [ "$state" = absent ]; then
+    check as_root sh -c "! chroot '$M' /usr/bin/rpm -q sp11-surface-modem"
+    check as_root grep -qx "SP11_DTB=\"$SP11_DTB_OLED\"" "$M/etc/sp11/sp11.env"
+    check as_root grep -qx "GRUB_DEVICETREE=\"$SP11_DTB_OLED\"" "$M/etc/default/grub"
+    check as_root test ! -e "$M/etc/sp11/sp11-modem.env"
     check as_root test ! -e "$M/usr/lib/udev/rules.d/77-sp11-modem.rules"
     check as_root test ! -e "$M/usr/libexec/sp11/sp11-gnss"
+    check as_root test ! -e "$M/usr/lib/systemd/system/sp11-gnss.socket"
+    check as_root test ! -e "$M/usr/lib/systemd/system-sleep/sp11-gnss"
     check as_root test ! -e "$M/etc/geoclue/conf.d/90-sp11-gnss.conf"
+    check as_root test ! -e "$M/usr/share/selinux/packages/sp11-gnss.cil"
     check as_root sh -c "! chroot '$M' /usr/sbin/semodule -l | grep -qx sp11-gnss"
     check as_root test ! -e "$M/usr/lib/systemd/system/ModemManager.service.d/sp11-quick-suspend-resume.conf"
     return 0
   fi
+  check as_root sh -c "[ \"\$(chroot '$M' /usr/bin/rpm -q --qf '%{VERSION}-%{RELEASE}' sp11-surface-modem)\" = \"\$(chroot '$M' /usr/bin/rpm -q --qf '%{VERSION}-%{RELEASE}' sp11-surface-support)\" ]"
+  check as_root sh -c "chroot '$M' /usr/bin/rpm -q --requires sp11-surface-modem | grep -qx \"sp11-surface-support = \$(chroot '$M' /usr/bin/rpm -q --qf '%{VERSION}-%{RELEASE}' sp11-surface-support)\""
+  check as_root sh -c "[ \"\$(chroot '$M' /usr/bin/rpm -qf --qf '%{NAME}' /usr/libexec/sp11/sp11-gnss)\" = sp11-surface-modem ]"
+  check as_root grep -qx "SP11_DTB=\"$SP11_DTB_OLED\"" "$M/etc/sp11/sp11.env"
+  check as_root grep -qx "SP11_DTB=\"$SP11_DTB_5G\"" "$M/etc/sp11/sp11-modem.env"
+  check as_root grep -qx "GRUB_DEVICETREE=\"$SP11_DTB_5G\"" "$M/etc/default/grub"
   check as_root grep -q 'ENV{ID_MM_PORT_IGNORE}="1"' "$M/usr/lib/udev/rules.d/77-sp11-modem.rules"
   check as_root grep -q 'ENV{SYSTEMD_WANTS}+="sp11-gnss.socket"' "$M/usr/lib/udev/rules.d/77-sp11-modem.rules"
   check as_root test -x "$M/usr/libexec/sp11/sp11-gnss"
@@ -217,7 +244,7 @@ assert_payload() {
   check as_root sh -c "! grep -q unconfined '$M/usr/share/selinux/packages/sp11-gnss.cil'"
   check as_root grep -qxF '(allow sp11_gnss_t kernel_t (unix_dgram_socket (sendto)))' \
     "$M/usr/share/selinux/packages/sp11-gnss.cil"
-  check as_root sh -c "chroot '$M' /usr/bin/rpm -q --qf '%{POSTUN}' sp11-surface-support \
+  check as_root sh -c "chroot '$M' /usr/bin/rpm -q --qf '%{POSTUN}' sp11-surface-modem \
     | grep -q 'restorecon /usr/libexec/sp11/sp11-gnss'"
   check as_root sh -c "chroot '$M' /usr/libexec/sp11/sp11-gnss 2>&1 | grep -qx 'start through sp11-gnss.socket'"
   # 3.6: across system sleep the hook pauses the feed, which keeps GeoClue's connection, instead of stopping it.
@@ -280,17 +307,32 @@ as_root grep -qx 'GRUB_GFXMODE=640x480' "$M/etc/default/grub" || die "pre-upgrad
 if [ "$FROM_NVR" = "$NVR" ]; then
   # The live root carries the RPM under test (step 50 installed it): rpm refuses a plain -U of an installed NVR.
   log "$NVR is already installed: reinstalling with --replacepkgs (same %posttrans and triggers)"
-  as_root chroot "$M" /usr/bin/rpm -U --replacepkgs --define '_pkgverify_level none' "/tmp/${SRPM##*/}" \
-    || die "rpm -U --replacepkgs of ${SRPM##*/} failed in the chroot"
+  as_root chroot "$M" /usr/bin/rpm -U --replacepkgs --define '_pkgverify_level none' "${SET[@]}" \
+    || die "rpm -U --replacepkgs of ${SET[*]##*/} failed in the chroot"
 else
-  as_root chroot "$M" /usr/bin/rpm -U --define '_pkgverify_level none' "/tmp/${SRPM##*/}" \
-    || die "rpm -U of ${SRPM##*/} failed in the chroot"
+  as_root chroot "$M" /usr/bin/rpm -U --define '_pkgverify_level none' "${SET[@]}" \
+    || die "rpm -U of ${SET[*]##*/} failed in the chroot"
 fi
 [ "$(as_root chroot "$M" /usr/bin/rpm -q sp11-surface-support)" = "$NVR" ] \
   || die "the chroot ended up with a different package than $NVR"
 assert_policy update
 assert_ucm update
 assert_payload update
+assert_modem "$UNIT_MODEM"
+# The other set and the way back, as on an installed system that gains or loses sp11-surface-modem.
+modem_change() {
+  if [ "$1" = present ]; then
+    log "--- update path: rpm -U ${MRPM##*/}"
+    as_root chroot "$M" /usr/bin/rpm -U --define '_pkgverify_level none' "/tmp/${MRPM##*/}" \
+      || die "rpm -U of ${MRPM##*/} failed in the chroot"
+  else
+    log "--- update path: rpm -e sp11-surface-modem"
+    as_root chroot "$M" /usr/bin/rpm -e sp11-surface-modem || die "rpm -e sp11-surface-modem failed in the chroot"
+  fi
+  assert_modem "$1"
+}
+if [ "$UNIT_MODEM" = present ]; then modem_change absent; modem_change present
+else modem_change present; modem_change absent; fi
 
 ## 2. Live path: what 50-build-iso.sh does to the live root — install without scriptlets, then run the
 ##    helpers explicitly (sp11-grub-modules as well, which step 50 leaves to the installed system). Catches a
@@ -298,7 +340,7 @@ assert_payload update
 log "--- live path: rpm -U --noscripts plus the explicit helper runs"
 setup
 as_root chroot "$M" /usr/bin/rpm -U --noscripts --replacefiles --replacepkgs --define '_pkgverify_level none' \
-  "/tmp/${SRPM##*/}" || die "rpm -U --noscripts of ${SRPM##*/} failed in the chroot"
+  "${SET[@]}" || die "rpm -U --noscripts of ${SET[*]##*/} failed in the chroot"
 as_root chroot "$M" /usr/libexec/sp11/sp11-ucm-apply || die "sp11-ucm-apply failed in the live root"
 as_root chroot "$M" /usr/libexec/sp11/sp11-grub-defaults || die "sp11-grub-defaults failed in the live root"
 as_root chroot "$M" /usr/libexec/sp11/sp11-grub-modules || die "sp11-grub-modules failed in the live root"
@@ -309,6 +351,7 @@ fi
 assert_policy live
 assert_ucm live
 assert_payload live
+assert_modem "$UNIT_MODEM"
 assert_dnf_override
 log "live path: shipped helpers"
 for h in sp11-first-boot sp11-grub-defaults sp11-grub-modules sp11-bt-apply sp11-wifi-apply sp11-ucm-apply \
@@ -328,4 +371,4 @@ check as_root test -f "$M/boot/grub2/arm64-efi/chain.mod"
 
 teardown; trap - EXIT
 [ "$fail" -eq 0 ] || die "support RPM verification failed (see the FAIL lines above)"
-log "support RPM verified on both paths: ${SRPM##*/}"
+log "support RPM verified on both paths: ${SET[*]##*/}"

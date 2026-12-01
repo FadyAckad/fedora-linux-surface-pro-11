@@ -19,7 +19,8 @@ What each file is, for a user: `docs/guide/layout.md`. What matters to the pipel
   (`docs/fedora-media.md`). `kernel-channel.sh` and `.github/workflows/kernel.yml` build the kernel on Copr (Kernel
   channels); `.github/kernel-verify-standins.sh` gives the workflow's verify job its stand-ins.
 - `payload/`: the support RPM's payload, installed under `/usr/libexec/sp11`, `/etc/grub.d` and `/usr/lib/...`
-  (the modem rule and GNSS feed in 5G builds only); `kernel-local`, a build input of step 20 and part of
+  (the modem rule and GNSS feed go into `sp11-surface-modem`, the second package of its spec, `docs/modem.md`);
+  `kernel-local`, a build input of step 20 and part of
   `KERNEL_SP11_REV` (the patch set itself is the kernel fork's, the submodule `linux-sp11` below); `sensors/`
   (`sp11-sensors`' payload, hexagonrpc's sysusers entry and udev rule, the libssc and iio-sensor-proxy patches, the
   unpackaged posture probe); `camera/` (the unpackaged raw-capture probe); `display/` (the libdisplay-info
@@ -48,14 +49,18 @@ never touches the host.
 - Installs the support RPM on both paths it reaches a machine: `dnf upgrade` (`rpm -U` with scriptlets) and the
   ISO build (`rpm -U --noscripts` plus the helper runs). After step 50 the live root carries that RPM, so the
   upgrade is a reinstall with `--replacepkgs`; `SUPPORT_PREVIOUS_RPM=<rpm>` installs that build first.
+- The set under test is the one the unit of `build/hardware.env` takes: `sp11-surface-support` and, for the SKU
+  with 5G, `sp11-surface-modem`. On the update path the modem package then goes and comes back (comes and goes on
+  the other SKUs), so every run checks both sets and both changes between them (2026-12-01: 231 checks from 4.4).
 - The update path first stages a wrong GRUB policy (`GRUB_GFXMODE=640x480`, an empty `GRUB_FONT`,
   `GRUB_TIMEOUT=99`, a stale font in `/boot`), so a package that installs without applying the `sp11.conf` policy
   to `/etc/default/grub` and the menu fails; both paths compare the font in `/boot` with the package's.
 - Its `/boot` image is 200 MB, which the source media's `/boot` (532 MB with the stock kernel and its rescue
   initramfs) overflows: the root must be past step 50's kernel swap.
-- Both paths check the 3.x payload (dnf override, `scmi-cpufreq`, no FIPS omission, no 2.x or 3.1 leftover); the
-  modem's files and the GNSS feed's policy module on a 5G unit (loaded by hand on the live path, as step 50 does)
-  and their absence on the others; the sleep hook's pause instead of a stop; `sp11-diag`'s denial search of the
+- Both paths check the 3.x payload (dnf override, `scmi-cpufreq`, no FIPS omission, no 2.x or 3.1 leftover); with
+  `sp11-surface-modem` its requirement, the 5G tree in `/etc/default/grub`, the modem's files and the GNSS feed's
+  policy module (loaded by hand on the live path, as step 50 does), without it the OLED tree and their absence;
+  the sleep hook's pause instead of a stop; `sp11-diag`'s denial search of the
   whole journal; the feed's own domain (the script's file context, GeoClue's connect rule naming it and no
   unconfined one, its notify rule, the relabel after a downgrade, a start from the standard library alone).
 - From 3.24 both paths ask the root's own dnf about a repository named as `dnf copr enable` names the Copr
@@ -74,8 +79,10 @@ never touches the host.
 - After an ISO build, pass the support RPM the live root carries as `SUPPORT_PREVIOUS_RPM`: its reinstall's
   `%posttrans` writes the menu an installed system has; `20-grub.install` regenerates it only when
   `/etc/kernel/cmdline` is older than `/etc/default/grub`, and the SP11 plugin rewrites that file first.
-- The entry's device tree is the one the unit's SKU takes (`load_hardware`), so the support RPM must be one built
-  for the unit (the 5G SKU's tree differs).
+- The entry's device tree is the one the unit's SKU takes (`load_hardware`): the step installs that SKU's support
+  packages, each unless the root carries it, and then removes and installs `sp11-surface-modem` (the reverse on
+  the other SKUs) to see the entry follow it (2026-12-01: 47 checks, the entry of 7.3.6 revision 2 on the OLED
+  tree without the package and back on the 5G tree with it).
 - `kernel-install` exits non-zero in the chroot (`95-set-boot-entry.install` wants an initramfs the previous
   kernel's entry lacks), so the script judges by the entry, as the RPM's `%posttrans` does with `|| :`; that
   plugin turns `tmp_saved_entry` into `saved_entry`, so a kernel without an initramfs never becomes the default.

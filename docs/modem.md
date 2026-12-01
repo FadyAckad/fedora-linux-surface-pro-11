@@ -1,6 +1,7 @@
 # 5G modem
-The 5G SKU's Snapdragon X65 modem: its wiring, the device tree that brings it up, its PCIe link at boot, what
-Linux makes of it, the QMI port that blocked suspend, mobile data, and the modem across a sleep. Its GNSS receiver
+The 5G SKU's Snapdragon X65 modem: its wiring, the device tree that brings it up, the package that selects that
+tree and carries the modem's files, its PCIe link at boot, what Linux makes of it, the QMI port that blocked
+suspend, mobile data, and the modem across a sleep. Its GNSS receiver
 and the GeoClue feed: `docs/gnss.md`. Established on the tested unit from 2026-10-23 on, without a SIM (the eSIM
 holds no profile); mobile data on 2026-10-29 with a nano-SIM.
 
@@ -37,11 +38,39 @@ holds no profile); mobile data on 2026-10-29 with a nano-SIM.
   driver switches a controller's supplies off when a sleep takes the link down (host deinit), so as the slot supply
   it took the modem's power in every deep sleep (7.2.11 revisions 4 to 8). Now the modem keeps its power through a
   sleep (Across a sleep).
-- The build gives the tree to the 5G SKU only (`docs/hardware.md`): `SP11_DTB` follows the SKU in `load_hardware`,
-  and step 20 checks that PCIe 5 is enabled in the 5G tree and disabled in the OLED tree. `load_hardware` takes the
-  SKU's tree over another one recorded in `build/hardware.env` (one written before this choice records the OLED
-  tree) and says so.
+- An installed system boots the tree while `sp11-surface-modem` is installed (The package). In the pipeline
+  `SP11_DTB` follows the SKU in `load_hardware` (`docs/hardware.md`), and step 20 checks that PCIe 5 is enabled in
+  the 5G tree and disabled in the OLED tree. `load_hardware` takes the SKU's tree over another one recorded in
+  `build/hardware.env` (one written before this choice records the OLED tree) and says so.
 - With the modem up, no RPMh power-domain or interconnect provider waits for `sync_state`.
+
+## The package
+
+- From support 4.5 the modem's files are `sp11-surface-modem`, a second package of the support RPM's spec that
+  every build produces; `sp11-surface-support` is the same for every SKU and names the OLED tree. Up to 4.4 step
+  30 built one of two packages under the one name, by the SKU in `build/hardware.env`.
+- It holds `/etc/sp11/sp11-modem.env`, which names the 5G tree, `77-sp11-modem.rules`, ModemManager's drop-in and
+  the GNSS feed with its socket, service, sleep hook, GeoClue drop-in and policy module (`docs/gnss.md`). It
+  requires `sp11-surface-support` of its own version and release: dnf asked for it alone installs both, and an
+  upgrade moves both.
+- `sp11-grub-defaults` reads `sp11-modem.env` after `sp11.env`, writes the tree as `GRUB_DEVICETREE` and sets the
+  `devicetree` line of every boot entry whose kernel has that tree under `/boot/dtb-<version>/`: Fedora's
+  `20-grub.install` writes the line only when a kernel is installed. The package's `%posttrans` runs the helper,
+  and its `%postun` on erase, so the entries follow the package.
+- Without the package a 5G unit boots the OLED tree and has no modem: the tree and the files come and go
+  together. The 5G tree without the files is the state before support 3.5 (The QMI port).
+- With Secure Boot on the unit starts from a signed boot image, which carries the device tree step 25 packed
+  into it (`docs/secure-boot.md`); the boot entries' tree does not apply then.
+- The support package's `%posttrans` names the package when the firmware reports a 5G SKU
+  (`/sys/class/dmi/id/product_sku`) and `sp11-modem.env` is missing, and removes the policy module that a 4.4
+  built for the 5G SKU left loaded.
+- Nothing installs the package by itself. Fedora's dnf has no dependency on hardware (libdnf5 5.4.7 does not
+  connect libsolv's `modalias` namespace), `Recommends:` would install it on every unit, and a scriptlet cannot
+  install a package: rpm refuses a second transaction while the first holds its lock. Step 50 installs it for the
+  SKU with 5G.
+- Where dnf installed `sp11-surface-support` as the package's dependency and nothing else requires it,
+  `dnf remove sp11-surface-modem` takes it along as an unused dependency; with `sp11-sensors` installed, which
+  requires it, it stays.
 
 ## The link at boot
 
@@ -130,7 +159,7 @@ holds no profile); mobile data on 2026-10-29 with a nano-SIM.
   returns `-EBUSY` (`failed to suspend device: -16`), every suspend fails, deep and the s2idle fallback, and the
   tablet is back within seconds. Shown on purpose: one request held on the port made sleep fail, the same boot
   slept with the port idle or closed.
-- `77-sp11-modem.rules` (support RPM, 5G builds) sets `ID_MM_PORT_IGNORE` on the port: ModemManager makes the modem
+- `77-sp11-modem.rules` (`sp11-surface-modem`) sets `ID_MM_PORT_IGNORE` on the port: ModemManager makes the modem
   at 30.8 s, stops in 19 ms, and the tablet sleeps with the modem powered. Anything else that writes to the port
   still blocks sleep until it closes it.
 
@@ -210,3 +239,4 @@ holds no profile); mobile data on 2026-10-29 with a nano-SIM.
 - 2026-11-19: revision 5's second probe brought the modem up in a boot whose first probe had failed; 7.3.5 restores
   the PHY reset at the first probe.
 - 2026-11-30: the 5G tree keeps the OLED tree's model for Fedora's `qcom-firmware-extract` (7.3.6 revision 2).
+- 2026-12-01: support 4.5: the modem's files and the 5G tree's selection in `sp11-surface-modem`.

@@ -18,7 +18,7 @@ for the Workstation or the KDE Plasma Desktop edition. How the pieces fit, and t
 |---|---|
 | Fedora | 45 (compose 1.4), Workstation or KDE Plasma Desktop |
 | Kernel | Fedora's `kernel-7.3.6-300.fc45`, SP11 revision 2 (`7.3.6-300.sp11.2.fc45.aarch64`) |
-| Support RPM (`sp11-surface-support`) | 4.4 |
+| Support RPM (`sp11-surface-support`; the model with 5G takes `sp11-surface-modem` as well) | 4.5 |
 | Signed boot image for Secure Boot (`sp11-kernel-secureboot`, optional, built with your own key) | 7.3.6-300.sp11.2.2, with the boot stub `262.1-sp11.1` |
 | Pen daemon (`sp11-iptsd`) | 3.1.0-5.sp11 |
 | Sensors stack | hexagonrpc 0.5.0-8, libssc 0.4.4-3, iio-sensor-proxy 3.9-3.sp11.2, sp11-sensors 1.15 |

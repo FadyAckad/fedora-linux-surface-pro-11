@@ -24,7 +24,8 @@ for n in $KERNEL_PKGS; do
     || die "$n RPM for $KERNEL_ABI missing (run scripts/20-build-kernel.sh)"
   KERNEL_RPMS+=("$r")
 done
-SRPM=$(rpm_of sp11-surface-support); [ -n "$SRPM" ] || die "sp11-surface-support RPM missing (run scripts/30-build-support-rpm.sh)"
+# sp11-surface-support and, for the SKU with 5G, sp11-surface-modem.
+SRPMS_LIST=$(support_rpms); mapfile -t SRPMS <<<"$SRPMS_LIST"
 IRPM=$(rpm_of sp11-iptsd);           [ -n "$IRPM" ] || die "sp11-iptsd RPM missing (run scripts/40-build-iptsd-rpm.sh)"
 # From support 4.0 the DSP firmware is the package Fedora's qcom-firmware-extract builds; the live initramfs needs it
 # to start the ADSP, and the installed system keeps it.
@@ -152,13 +153,14 @@ if [ "${LIVE_ROOT_ONLY:-0}" = 1 ]; then
   exit 0
 fi
 log "installing the SP11 kernel and RPMs into the live root"
-as_root rpm --root "$ROOTFS" "${RPM_VERIFY[@]}" -U --test --replacepkgs "${KERNEL_RPMS[@]}" "$FRPM" "$SRPM" "$IRPM" "${SENSOR_RPMS[@]}" >"$W/rpm-test.log" 2>&1 \
+as_root rpm --root "$ROOTFS" "${RPM_VERIFY[@]}" -U --test --replacepkgs "${KERNEL_RPMS[@]}" "$FRPM" "${SRPMS[@]}" "$IRPM" "${SENSOR_RPMS[@]}" >"$W/rpm-test.log" 2>&1 \
   || { cat "$W/rpm-test.log" >&2; die "SP11 RPMs have unmet dependencies in the live root (add the package to LIVE_EXTRA_PKGS or SENSORS_DEPS_PKGS)"; }
-as_root rpm --root "$ROOTFS" "${RPM_VERIFY[@]}" -Uvh --noscripts --replacefiles --replacepkgs "${KERNEL_RPMS[@]}" "$FRPM" "$SRPM" "$IRPM" "${SENSOR_RPMS[@]}" >"$W/rpm-install.log" 2>&1 \
+as_root rpm --root "$ROOTFS" "${RPM_VERIFY[@]}" -Uvh --noscripts --replacefiles --replacepkgs "${KERNEL_RPMS[@]}" "$FRPM" "${SRPMS[@]}" "$IRPM" "${SENSOR_RPMS[@]}" >"$W/rpm-install.log" 2>&1 \
   || { cat "$W/rpm-install.log" >&2; die "rpm install into live root failed"; }
 # shellcheck disable=SC2086
 as_root rpm --root "$ROOTFS" -q $KERNEL_PKGS qcom-x1e-firmware-extracted-x1e80100-microsoft-denali sp11-surface-support sp11-iptsd hexagonrpc libssc iio-sensor-proxy sp11-sensors >/dev/null \
   || die "RPMs not registered in the live root database"
+[ ${#SRPMS[@]} -eq 1 ] || as_root rpm --root "$ROOTFS" -q sp11-surface-modem >/dev/null || die "sp11-surface-modem not registered in the live root database"
 as_root chroot "$ROOTFS" /usr/libexec/sp11/sp11-ucm-apply || die "UCM matcher install failed"
 for bin in /usr/libexec/sp11-iptsd /usr/libexec/sp11-iptsd-check-device; do
   as_root chroot "$ROOTFS" "$bin" --help >/dev/null 2>&1 || die "$bin cannot run in the live root (missing shared library?)"
@@ -251,8 +253,8 @@ as_root chroot "$ROOTFS" /usr/bin/systemd-tmpfiles --create /usr/lib/tmpfiles.d/
 [ "$(as_root chroot "$ROOTFS" /usr/bin/stat -c %U /var/lib/sp11/hexagonrpc/sensors/persist/registry/sns_reg_config 2>/dev/null)" = fastrpc ] \
   || die "the registry copy under /var/lib/sp11/hexagonrpc is missing or not owned by fastrpc"
 [ -e "$ROOTFS/usr/lib/dracut/modules.d/95sp11-sensors" ] && die "a sensors dracut module is in the live root (sp11-sensors older than 1.3?)"
-# The support RPM's %post, skipped by --noscripts: the policy module that lets GeoClue connect to the 5G modem's GNSS
-# feed (support 3.5 and later, built for the 5G SKU only).
+# The %post of sp11-surface-modem, skipped by --noscripts: the policy module that lets GeoClue connect to the 5G
+# modem's GNSS feed (the package is in the root for the SKU with 5G only).
 if [ -e "$ROOTFS/usr/share/selinux/packages/sp11-gnss.cil" ]; then
   as_root chroot "$ROOTFS" /usr/sbin/semodule -i /usr/share/selinux/packages/sp11-gnss.cil || die "semodule -i sp11-gnss.cil failed in the live root"
   as_root chroot "$ROOTFS" /usr/sbin/semodule -l | grep -x sp11-gnss >/dev/null || die "sp11-gnss is not in the live root's policy store"
@@ -341,7 +343,7 @@ awk -v snip="$SNIPPET" '
 log "live menu: Fedora's $(grep -c '^[[:space:]]*menuentry ' "$W/grub.cfg") entries with the Denali DTB, the SP11 arguments and the console font, without quiet rhgb"
 
 ## 9. /sp11 payload: the RPMs the media carries, and a note
-rm -rf "$W/sp11"; mkdir -p "$W/sp11/rpms"; cp "${KERNEL_RPMS[@]}" "$SRPM" "$IRPM" "${SENSOR_RPMS[@]}" "$W/sp11/rpms/"
+rm -rf "$W/sp11"; mkdir -p "$W/sp11/rpms"; cp "${KERNEL_RPMS[@]}" "${SRPMS[@]}" "$IRPM" "${SENSOR_RPMS[@]}" "$W/sp11/rpms/"
 render "$PAYLOAD_DIR/README-iso.txt.in" "$W/sp11/README.txt" RELEASE="$MEDIA_LABEL" ABI="$KERNEL_ABI" \
   KERNEL="Fedora ${KERNEL_SRPM%.src.rpm} + SP11 revision $KERNEL_SP11_REV ($KERNEL_PATCH_BASE + ${KERNEL_PATCH_COMMIT:0:12})" \
   DTB="$SP11_DTB" DATE="$(date -u +%FT%TZ)" SKU="$SP11_SKU" MEDIA="$MEDIA_NOTE" \
