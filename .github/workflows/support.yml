@@ -1,0 +1,71 @@
+# The support RPM's channel on Copr (docs/pipeline.md, Support channel), in the kernel's two projects. A push to a
+# support branch (sp11-support-*) has Copr build the support version the branch holds in the beta project and
+# compares Copr's packages with a build of the checkout. A push to main has the stable project build the same source
+# and compares its packages with the beta project's, which the device round tested.
+# The steps are the pipeline's own scripts; the only action used is GitHub's checkout.
+name: support
+
+on:
+  push:
+    branches: [main, 'sp11-support-*']
+    paths:
+      - 'payload/*'
+      - rpm/sp11-surface-support.spec.in
+      - scripts/30-build-support-rpm.sh
+      - scripts/grub-font-cell.py
+      - scripts/support-channel.sh
+      - scripts/copr-lib.sh
+      - .github/workflows/support.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# The kernel's workflow writes to the same two projects: both wait in one queue, one run at a time.
+concurrency:
+  group: kernel-channel
+  cancel-in-progress: false
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  build:
+    if: github.ref != 'refs/heads/main'
+    runs-on: ubuntu-24.04-arm
+    container: registry.fedoraproject.org/fedora:45
+    timeout-minutes: 60
+    steps:
+      # The font tools are the spec's build requirements: step 30 builds the checkout's own packages here with
+      # rpmbuild, for the comparison with Copr's.
+      - name: Tools
+        run: |
+          dnf -y -q install git-core curl rpm-build cpio diffutils python3 xz copr-cli grub2-tools-extra \
+            dejavu-sans-mono-fonts
+          git config --global --add safe.directory "$GITHUB_WORKSPACE"
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803  # v6.1.0
+      - name: Copr token
+        env:
+          COPR_CONFIG: ${{ secrets.COPR_CONFIG }}
+        run: install -D -m 0600 /dev/null "$HOME/.config/copr" && printf '%s\n' "$COPR_CONFIG" > "$HOME/.config/copr"
+      - name: Support RPM in the beta project
+        run: scripts/support-channel.sh build
+
+  promote:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04-arm
+    container: registry.fedoraproject.org/fedora:45
+    timeout-minutes: 60
+    steps:
+      - name: Tools
+        run: |
+          dnf -y -q install git-core curl rpm-build cpio python3 copr-cli
+          git config --global --add safe.directory "$GITHUB_WORKSPACE"
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803  # v6.1.0
+      - name: Copr token
+        env:
+          COPR_CONFIG: ${{ secrets.COPR_CONFIG }}
+        run: install -D -m 0600 /dev/null "$HOME/.config/copr" && printf '%s\n' "$COPR_CONFIG" > "$HOME/.config/copr"
+      - name: Support RPM in the stable project
+        run: scripts/support-channel.sh promote

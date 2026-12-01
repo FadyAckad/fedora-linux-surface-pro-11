@@ -8,6 +8,7 @@
 # The step packs the sources and renders the spec; the spec builds and installs every file (the font and the
 # compressed topology in its %build), so the same source RPM builds in mock, on Copr and with rpmbuild. It reads no
 # unit's data: step 05 checks the UCM matcher against the unit.
+# SUPPORT_SRPM_ONLY=1 stops after the source RPM, for scripts/support-channel.sh, which hands it to Copr.
 . "$(dirname "$0")/lib.sh"
 require_cmd rpmbuild tar gzip
 
@@ -32,7 +33,7 @@ support_inputs() {
 INPUTS=$(support_inputs)
 
 CACHED=$(rpm_of sp11-surface-support)
-if [ -n "$CACHED" ]; then
+if [ -n "$CACHED" ] && [ "${SUPPORT_SRPM_ONLY:-0}" != 1 ]; then
   # The dist tag counts as well: switching FEDORA_RELEASE must not reuse the other release's package, whose
   # font comes from that release's tools and whose %{dist} names the wrong Fedora.
   case "$(rpm -qp --qf '%{VERSION} %{RELEASE}' "$CACHED" 2>/dev/null)" in
@@ -81,6 +82,11 @@ cp "$CACHE_DIR/$AUDIO_TOPOLOGY_FILE" "$SRC/"
 ##    wants the spec's build requirements installed.
 KEYS=(VERSION="$VERSION" INPUTS="$INPUTS" GRUB_FONT_FILE="$GRUB_FONT_FILE" GRUB_FONT_SIZE="$GRUB_FONT_SIZE"
       GRUB_FONT_NAME="$GRUB_FONT_NAME" AUDIO_TOPOLOGY_FILE="$AUDIO_TOPOLOGY_FILE" UCM_SP11_REGEX="$UCM_SP11_REGEX")
+if [ "${SUPPORT_SRPM_ONLY:-0}" = 1 ]; then
+  SRPM=$(build_srpm "$SPEC_DIR/sp11-surface-support.spec.in" sp11-surface-support "$SRC" "${KEYS[@]}")
+  log "support source RPM: $SRPM"
+  exit 0
+fi
 rm -f "$RPM_DIR"/sp11-surface-modem-[0-9]*.rpm
 if command -v mock >/dev/null 2>&1; then
   log "building the sp11-surface-support source RPM, then rebuilding it for Fedora $FEDORA_RELEASE in mock"

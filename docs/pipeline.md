@@ -18,6 +18,8 @@ What each file is, for a user: `docs/guide/layout.md`. What matters to the pipel
   console font to `gfxterm`'s cell and its check that the font holds the glyphs GRUB's menu draws
   (`docs/fedora-media.md`). `kernel-channel.sh` and `.github/workflows/kernel.yml` build the kernel on Copr (Kernel
   channels); `.github/kernel-verify-standins.sh` gives the workflow's verify job its stand-ins.
+  `support-channel.sh` and `.github/workflows/support.yml` build the support RPM in the same two projects (Support
+  channel); `copr-lib.sh` holds the Copr functions both channel scripts read.
 - `payload/`: the support RPM's payload, installed under `/usr/libexec/sp11`, `/etc/grub.d` and `/usr/lib/...`
   (the modem rule and GNSS feed go into `sp11-surface-modem`, the second package of its spec, `docs/modem.md`);
   `kernel-local`, a build input of step 20 and part of
@@ -210,6 +212,37 @@ The ISO keeps Fedora's libcamera; step 20 checks the kernel side: sensors, priva
   login; the public API shows each job's and step's state.
 - The first round through the channel (7.3.6 revision 1, 2026-11-29): Copr built kernel and stub, GitHub signed
   the image after the maintainer's approval, and the device installed both with dnf (`docs/verified.md`).
+- `promote` forks only while the beta project's newest support build, if it has one, is the version the checkout
+  holds (Support channel): the fork copies that build too.
+
+## Support channel
+
+- The support RPM's two packages are built in the kernel's two projects, so a device with one of them enabled takes
+  a support version with `dnf upgrade`. `scripts/support-channel.sh` is built like the kernel's script and reads
+  the same Copr functions (`scripts/copr-lib.sh`); the version is step 30's `VERSION`, under release 1.
+- `build`: step 30 with `SUPPORT_SRPM_ONLY=1` packs the sources and stops after the source RPM, which Copr builds
+  in the beta project. Copr's two packages must then equal a build of the same checkout made on the spot by step
+  30: the files (paths, sizes, digests, modes), scriptlets, triggers and dependencies. A version the stable project
+  has is not built again.
+- `promote`: Copr builds the same source RPM in the stable project, once the beta project has a finished build of
+  the version, and the stable project's packages must equal the beta project's, which the device round tested. It
+  is no fork: `copr fork` copies every package's newest build each time, also one the stable project already has
+  (the stub 262.1-1 lies there twice, builds 11406832 and 11409472, one from each kernel promotion), and Copr keeps
+  five builds of a package, so support promotions by fork would push the earlier kernels out of the stable
+  project. `fetch` takes the beta project's packages into `build/rpms`; `status` prints the build's state.
+- `.github/workflows/support.yml` runs `build` on a push to a branch `sp11-support-*` and `promote` on a push to
+  `main`, when the push touches the package's inputs: the files directly under `payload/`, the spec template, step
+  30, `grub-font-cell.py`, the channel's two scripts or the workflow. `sp11.conf` is no trigger: a value that
+  reaches the package needs a new `VERSION` in step 30 anyway. It uses the kernel workflow's Copr token and its
+  queue (`concurrency: kernel-channel`), as both write to the same projects; nothing is signed, so no approval.
+- A support version: the feature commit on a branch `sp11-support-<version>`, pushed before the device round, as
+  a kernel branch is; the round with dnf from the beta project; the record commit on the same branch, the merge,
+  the promotion. A second build within a round takes a new version, as dnf ignores a rebuild under the same one.
+  A version left unmerged in the beta project blocks the kernel's promotion until a newer one is merged or its
+  build is deleted there.
+- On the host (2026-12-01, before the first run): the moved functions give `kernel-channel.sh status` and its
+  `promote` comparison as before; in a Fedora 45 container with the build job's tools step 30 made the source RPM
+  and, with `rpmbuild`, packages the comparison finds equal to the host's mock build and different from 4.6's.
 
 ## Versions and content pins
 
