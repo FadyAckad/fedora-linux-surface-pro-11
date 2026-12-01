@@ -71,6 +71,12 @@ holds no profile); mobile data on 2026-10-29 with a nano-SIM.
 - Where dnf installed `sp11-surface-support` as the package's dependency and nothing else requires it,
   `dnf remove sp11-surface-modem` takes it along as an unused dependency; with `sp11-sensors` installed, which
   requires it, it stays.
+- On the device (support 4.5, 2026-12-01, kernel 7.3.6 revision 2, Secure Boot on): the firmware reports
+  `Surface_Pro_with_5G_11th_Edition_2077` in `/sys/class/dmi/id/product_sku`, and the support package printed its
+  hint while the modem package was removed. The removal moved `GRUB_DEVICETREE` to the OLED tree and unloaded the
+  policy module; the install moved it back, left the three kernels' entries as before the round and gave the
+  feed its label under SELinux `Enforcing`. The modem, mobile data and the feed's socket were there after the
+  restart.
 
 ## The link at boot
 
@@ -239,4 +245,5 @@ holds no profile); mobile data on 2026-10-29 with a nano-SIM.
 - 2026-11-19: revision 5's second probe brought the modem up in a boot whose first probe had failed; 7.3.5 restores
   the PHY reset at the first probe.
 - 2026-11-30: the 5G tree keeps the OLED tree's model for Fedora's `qcom-firmware-extract` (7.3.6 revision 2).
-- 2026-12-01: support 4.5: the modem's files and the 5G tree's selection in `sp11-surface-modem`.
+- 2026-12-01: support 4.5: the modem's files and the 5G tree's selection in `sp11-surface-modem`; its device
+  round.

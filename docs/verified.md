@@ -385,3 +385,19 @@ One entry per round; the facts each established live in the topic notes.
   the keyboard connected. After a deep sleep the same address, with no second run of the service. SELinux
   `Enforcing`, no denial in the boot (`docs/hardware.md`, Bluetooth address). By hand (owner): the detached
   keyboard typed before and after the sleep.
+
+## Support 4.5: one support RPM for every SKU (2026-12-01)
+
+- Installed: `sp11-surface-support` 4.5 over 4.4 together with `sp11-surface-modem` 4.5, in one dnf call, under
+  kernel 7.3.6 revision 2 with Secure Boot on. The installed files are 4.4's but for `sp11-grub-defaults`,
+  `sp11.env`, `sp11-diag` and the new `sp11-modem.env`.
+- Confirmed: both packages verify with `rpm -V`, the GNSS feed and `sp11-modem.env` belong to
+  `sp11-surface-modem`, and the three kernels' boot entries kept the 5G tree. With the modem package removed
+  `GRUB_DEVICETREE` named the OLED tree and the feed's policy module was unloaded; the support package,
+  reinstalled then, printed its hint for the model with 5G. With the modem package installed again the setting
+  and the entries were the earlier ones and the feed carried its label, `sp11_gnss_exec_t`.
+- After a restart: the modem listed, mobile data connected, and connected again after a deep sleep; the feed's
+  socket listening, ModemManager started with its quick suspend and resume, no 45 s wait in the shutdown before;
+  SELinux `Enforcing`, no denial in the boot (`docs/modem.md`, The package).
+- Not checked: the boot entries while the package was removed (the step that reads them was not run), and a
+  start from a boot entry: with Secure Boot on the unit starts from its signed boot image.
