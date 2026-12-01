@@ -375,3 +375,13 @@ One entry per round; the facts each established live in the topic notes.
   speakers sound better with the filter than without it.
 - Found: loading the filter into the running sink, as the round's tool did for a comparison by ear, makes
   PipeWire's ALSA plugin log `can't copy value for 'audioconvert.filter-graph.0'`; the package never does that.
+
+## Support 4.4: the package's own Bluetooth address helper (2026-12-01)
+
+- Installed: 4.4 over 4.3 with dnf under kernel 7.3.6 revision 2, Secure Boot on; only the helper differs.
+- Confirmed: at the start the helper waited for the kernel's notice of the controller's setup and sent the address
+  once (`hci0: public address set (its setup ended 1.2 s after this started)`), and the service finished within 2 s
+  of its start. The controller kept the address it had with 4.3; the keyboard's and the pen's bonds still listed,
+  the keyboard connected. After a deep sleep the same address, with no second run of the service. SELinux
+  `Enforcing`, no denial in the boot (`docs/hardware.md`, Bluetooth address). By hand (owner): the detached
+  keyboard typed before and after the sleep.
