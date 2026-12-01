@@ -231,6 +231,10 @@ Windows. Sleep and its wake sources: `docs/sleep.md`. The 5G modem: `docs/modem.
   configuration): the event woke the helper, which sent the list request and then the command once, the same 12
   bytes as ooaklee's helper. The virtual controller cannot take an address, so the kernel refused with
   `Not Supported`.
+- On the device (support 4.4, 2026-12-01, kernel 7.3.6 revision 2): the service logged `hci0: public address set
+  (its setup ended 1.2 s after this started)` and finished within 2 s of its start. `bluetoothctl show` names the
+  controller with the address it had with 4.3, the two bonds stay valid, the keyboard connects before and after a
+  deep sleep, and the wake does not run the service again.
 
 ## Wi-Fi address
 
