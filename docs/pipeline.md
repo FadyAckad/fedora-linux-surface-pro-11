@@ -243,6 +243,10 @@ The ISO keeps Fedora's libcamera; step 20 checks the kernel side: sensors, priva
 - On the host (2026-12-01, before the first run): the moved functions give `kernel-channel.sh status` and its
   `promote` comparison as before; in a Fedora 45 container with the build job's tools step 30 made the source RPM
   and, with `rpmbuild`, packages the comparison finds equal to the host's mock build and different from 4.6's.
+- The first run (support 4.7, 2026-12-01): the push of the branch started the build job, which took 3 min 38 s;
+  Copr's build 11418604 waited 33 s and ran 2 min 19 s. Its two packages equal the host's 4.7, which the device
+  had from files, in files, scriptlets, triggers, dependencies and the inputs hash, and carry the beta project's
+  key. The device then reinstalled both from the repository (`docs/verified.md`).
 
 ## Versions and content pins
 
