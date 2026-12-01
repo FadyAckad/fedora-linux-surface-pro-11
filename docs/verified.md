@@ -401,3 +401,16 @@ One entry per round; the facts each established live in the topic notes.
   SELinux `Enforcing`, no denial in the boot (`docs/modem.md`, The package).
 - Not checked: the boot entries while the package was removed (the step that reads them was not run), and a
   start from a boot entry: with Secure Boot on the unit starts from its signed boot image.
+
+## Support 4.6: the support RPM built from sources (2026-12-01)
+
+- Installed: `sp11-surface-support` and `sp11-surface-modem` 4.6 over 4.5 in one dnf call, under kernel 7.3.6
+  revision 2 with Secure Boot on. No installed file differs from 4.5's: the packages come from a source RPM
+  rebuilt in a Fedora 45 buildroot (`docs/pipeline.md`, Versions and content pins).
+- Confirmed: both packages verify with `rpm -V`; the three kernels' boot entries and the GRUB font under `/boot`
+  unchanged. After a restart Wi-Fi and mobile data connected, the modem listed, both DSPs running; SELinux
+  `Enforcing`, no denial in the boot; the kernel's error lines are among those of the 4.5 round.
+- New among the start's error lines, twice at the login screen: `polkitd`'s `Error evaluating admin rules`, its
+  helper `pkla-check-authorization` (Fedora's `polkit-pkla-compat`) reporting `Invalid user` for 60578, the first
+  of systemd's UIDs for dynamic greeter users. No package version differs from the 4.5 round's but the two
+  support packages; not traced.

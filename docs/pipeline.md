@@ -236,7 +236,8 @@ The ISO keeps Fedora's libcamera; step 20 checks the kernel side: sensors, priva
 - 2026-12-01, 4.6: the mock build's two packages equal 4.5's, built from the staged tree, in every file (size,
   digest, mode, owner, link target), scriptlet, trigger and dependency; a build with `rpmbuild` in a Fedora 45
   container with the verify job's tools gave the same files and the same inputs hash. Step 30 takes 13 s with the
-  buildroot cached. The source RPM is `build/work/rpmbuild-sp11-surface-support/SRPMS/`'s.
+  buildroot cached. The source RPM is `build/work/rpmbuild-sp11-surface-support/SRPMS/`'s. On the device 4.6
+  went over 4.5 with `rpm -V` silent (`docs/verified.md`).
 - Kernel revision pins: `KERNEL_SP11_REV_SHA256` in `sp11.conf` pins each revision's content (`kernel_rev_sha256`
   over the revision number, the effective `kernel-local` lines, the base commit and the gitlink); step 20 dies when
   either differs from the pin and prints the value to set after a bump.
