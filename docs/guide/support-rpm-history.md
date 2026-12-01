@@ -128,3 +128,7 @@ in [`docs/verified.md`](../verified.md).
   topology are generated; until 4.5 the build host assembled the files and the spec only wrapped them. The same
   source RPM builds in mock, with `rpmbuild` and on Copr ([`docs/pipeline.md`](../pipeline.md), Versions and
   content pins).
+- 4.7: the Wi-Fi board file is written on the device. A helper copies the Surface's entry out of the firmware
+  file Fedora's `atheros-firmware` installs, when the support RPM is installed or updated and whenever Fedora
+  updates that package. Up to 4.6 the package shipped the file; its content is the same
+  ([`docs/hardware.md`](../hardware.md), Wi-Fi).

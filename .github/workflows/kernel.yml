@@ -101,8 +101,8 @@ jobs:
       - name: Tools
         run: |
           dnf -y -q install git-core curl rpm-build cpio diffutils dtc kmod python3 zstd xz copr-cli gcc file \
-            util-linux grub2-tools-extra grub2-tools-minimal dejavu-sans-mono-fonts atheros-firmware xorriso \
-            erofs-utils dracut isomd5sum dosfstools e2fsprogs
+            util-linux grub2-tools-extra grub2-tools-minimal dejavu-sans-mono-fonts xorriso erofs-utils dracut \
+            isomd5sum dosfstools e2fsprogs
           git config --global --add safe.directory "$GITHUB_WORKSPACE"
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803  # v6.1.0
       - name: Copr token

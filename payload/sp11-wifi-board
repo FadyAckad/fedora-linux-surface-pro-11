@@ -1,0 +1,56 @@
+#!/usr/bin/python3 -I
+"""Write the Wi-Fi board file from Fedora's installed firmware (docs/hardware.md, Wi-Fi).
+
+The WCN7850's driver looks its board up by name in board-2.bin and, when the file has no entry of that name, loads
+board.bin, which holds the data of one board. Fedora's board-2.bin (atheros-firmware) has no entry for the Surface
+Pro 11, so this copies the closest entry, the one /etc/sp11/sp11.env names, out as board.bin beside it. The support
+RPM's trigger on atheros-firmware runs it when either package is installed or updated, and the ISO build runs it
+in the live root. Without the entry it leaves an existing board.bin as it is and fails.
+
+The file: the string "QCA-ATH12K-BOARD" with its NUL, padded to four bytes, then records of a little-endian id and
+length and the body, each padded to four bytes. A record of id 0 is a board: inside it, records of id 0 are its
+names and the record of id 1 is the data of the names before it (drivers/net/wireless/ath/ath12k/hw.h).
+"""
+import lzma
+import os
+import re
+import struct
+import sys
+
+DIRECTORY = '/usr/lib/firmware/ath12k/WCN7850/hw2.0'
+MAGIC = b'QCA-ATH12K-BOARD\0'
+
+
+def records(buf, pos=0):
+    while pos + 8 <= len(buf):
+        ident, size = struct.unpack_from('<II', buf, pos)
+        yield ident, buf[pos + 8:pos + 8 + size]
+        pos += 8 + (size + 3 & ~3)
+
+
+def entry(image, wanted):
+    seen = 0
+    for ident, board in records(image, len(MAGIC) + 3 & ~3):
+        if ident != 0:
+            continue
+        names = []
+        for kind, body in records(board):
+            if kind == 0:
+                names.append(body.decode())
+            elif kind == 1:
+                seen += len(names)
+                if wanted in names:
+                    return body
+                names = []
+    sys.exit(f'sp11-wifi-board: board-2.bin has no entry {wanted} among its {seen} names; board.bin is left as it is')
+
+
+wanted = re.search(r'^SP11_WIFI_BOARD_ENTRY="(.+)"$', open('/etc/sp11/sp11.env').read(), re.M).group(1)
+image = lzma.decompress(open(f'{DIRECTORY}/board-2.bin.xz', 'rb').read())
+if not image.startswith(MAGIC):
+    sys.exit('sp11-wifi-board: board-2.bin.xz is not an ath12k board file; board.bin is left as it is')
+data = entry(image, wanted)
+with open(f'{DIRECTORY}/board.bin.new', 'wb') as new:
+    new.write(data)
+os.chmod(f'{DIRECTORY}/board.bin.new', 0o644)
+os.replace(f'{DIRECTORY}/board.bin.new', f'{DIRECTORY}/board.bin')
