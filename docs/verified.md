@@ -414,3 +414,15 @@ One entry per round; the facts each established live in the topic notes.
   helper `pkla-check-authorization` (Fedora's `polkit-pkla-compat`) reporting `Invalid user` for 60578, the first
   of systemd's UIDs for dynamic greeter users. No package version differs from the 4.5 round's but the two
   support packages; not traced.
+
+## Support 4.7: the Wi-Fi board file written on the device (2026-12-01)
+
+- Installed: `sp11-surface-support` and `sp11-surface-modem` 4.7 over 4.6 in one dnf call, under kernel 7.3.6
+  revision 2 with Secure Boot on; `atheros-firmware` 20261124-1.
+- Confirmed: after the upgrade `board.bin` had the checksum of 4.6's file and the time of the upgrade, so the
+  package's trigger had written it; its label's type is `lib_t`, it is listed as the support package's, and
+  `rpm -V` is silent. A reinstall of `atheros-firmware` with dnf wrote the file again, with the same checksum.
+  After a restart Wi-Fi connected; SELinux `Enforcing`, no denial in the boot; both DSPs running
+  (`docs/hardware.md`, Wi-Fi).
+- The start's error lines are those of the 4.6 round without its two polkit lines, and with the `qcom-battmgr`
+  devices' `failed to send synthetic uevent: -11` lines, which the second 4.3 round's start also had.

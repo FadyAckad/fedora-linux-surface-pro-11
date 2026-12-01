@@ -181,6 +181,9 @@ Windows. Sleep and its wake sources: `docs/sleep.md`. The 5G modem: `docs/modem.
 - Up to 4.6 the package shipped the file, copied at its build (`ath12k-bdencoder` up to 4.5). The firmware's
   licence allows redistribution "in binary form, without modification", so the package that Copr would publish
   holds no piece of it. The entry is the same in `atheros-firmware` 20260916, 20261019 and 20261124.
+- On the device (support 4.7, 2026-12-01, kernel 7.3.6 revision 2, `atheros-firmware` 20261124-1): the upgrade
+  from 4.6 and a reinstall of `atheros-firmware` each wrote the file anew, with the checksum 4.6's file had; its
+  label is `unconfined_u:object_r:lib_t:s0`; Wi-Fi connected after the restart.
 - After a boot or a wake (every deep sleep restarts the firmware) the firmware starts in world roaming. Without a
   known country NetworkManager's first scan takes 16 s, because the firmware's own country scan (802.11d) sets `DE`
   about 7 s into it; with the country known a full scan of the 102 channels (none limited to passive scanning) takes
