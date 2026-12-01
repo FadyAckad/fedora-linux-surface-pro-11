@@ -56,8 +56,8 @@ release.
 
 1. `scripts/00-setup-host.sh` installs the build dependencies and checks the host.
 2. `scripts/05-detect-hardware.sh` reads SKU, panel and Bluetooth address from Windows, checks them against the
-   supported models and writes `build/hardware.env`. The SKU decides the device tree (the 5G SKU's carries its
-   modem) and whether the support RPM carries the modem's files.
+   supported models and writes `build/hardware.env`. The SKU decides the device tree of the ISO's menu and of the
+   signed boot image (the 5G SKU's carries its modem) and whether the ISO gets `sp11-surface-modem`.
 3. `scripts/10-fetch-sources.sh` downloads and verifies the sources: the Fedora ISO, Fedora's kernel,
    iio-sensor-proxy and libdisplay-info source RPMs (checksums pinned in `sp11.conf`), the audio topology, the
    SP11 patch set (the kernel fork's pinned commit, fetched into the submodule `linux-sp11` without the fork's
@@ -78,7 +78,9 @@ release.
    board data, the Bluetooth address service, the boot policy (kernel-install plugin, dracut and module settings,
    the dnf override that keeps stock kernels off the system), the Windows GRUB entry, the first-boot service,
    `sp11-bt-import-pairings`, `sp11-diag`, `sp11-secureboot` and the tool that draws the menu shown while Secure
-   Boot is on; on the 5G SKU also the modem's udev rule and the GNSS feed. The
+   Boot is on. From the same spec it builds `sp11-surface-modem`, the package for the model with 5G: the file that
+   selects the device tree with the modem, the modem's udev rule, ModemManager's drop-in and the GNSS feed. It
+   requires `sp11-surface-support`, and both come out of every build. The
    step rebuilds when its `VERSION=` or the target Fedora release changes, refuses to rebuild the same version from
    a changed payload, and then runs step 35 (see Checks) when a live root is there.
 7. `scripts/32-build-firmware-rpm.sh` builds the DSP and GPU firmware package from this host's Windows: Fedora's
@@ -111,7 +113,8 @@ is in [`docs/pipeline.md`](../pipeline.md).
 - Step 35 installs the support RPM the two ways it reaches a machine, with its scriptlets over the version the live
   root carries, as `dnf upgrade` does, and without them, as step 50 does, and checks the GRUB policy and the
   repository override on the result. `SUPPORT_PREVIOUS_RPM=<rpm>` first installs an earlier build, for a real
-  upgrade.
+  upgrade. It installs the packages the unit takes and, with scriptlets, removes and installs `sp11-surface-modem`
+  once, so both sets are checked.
 - Step 46 installs the sensors RPMs with their scriptlets and checks the result. `SENSORS_PREVIOUS_RPMS=<rpms>`
   adds an upgrade from an earlier release.
 - Step 36 is for kernel RPMs built for an existing installation. It installs them next to the live root's kernel as

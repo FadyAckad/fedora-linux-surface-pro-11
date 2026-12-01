@@ -65,7 +65,8 @@ The build runs in WSL on the Surface itself and is a chain of numbered scripts u
 - Live root: the filesystem of Fedora's live image, unpacked for the build and copied by the installer.
 - Sensors stack: the four RPMs `hexagonrpc`, `libssc`, `iio-sensor-proxy` and `sp11-sensors`
   ([`docs/guide/sensors.md`](sensors.md)).
-- 5G SKU: the model with the Snapdragon X65 modem, which also provides GPS.
+- 5G SKU: the model with the Snapdragon X65 modem, which also provides GPS. It takes the package
+  `sp11-surface-modem` next to the support RPM.
 - Pen daemon: `sp11-iptsd`, the user-space driver that turns the touch controller's data into pen and
   multi-touch input.
 - Secure Boot: the firmware's rule that only signed boot loaders start. The installer needs it off; an installed

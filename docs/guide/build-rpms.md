@@ -55,7 +55,8 @@ make, pass the support RPM that system runs: a copy kept from its build (a new b
 SUPPORT_PREVIOUS_RPM=<rpm> scripts/35-verify-support-rpm.sh
 ```
 
-The result is `build/rpms/sp11-surface-support-<version>-1.fc<release>.aarch64.rpm`.
+The result is `build/rpms/sp11-surface-support-<version>-1.fc<release>.aarch64.rpm` and, for the model with 5G,
+`build/rpms/sp11-surface-modem-<version>-1.fc<release>.aarch64.rpm` next to it.
 
 ## Pen daemon
 

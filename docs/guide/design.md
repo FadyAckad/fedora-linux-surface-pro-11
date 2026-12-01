@@ -27,7 +27,8 @@ bullet is in the working note it names.
   version, replaces Fedora's build in place, and any later Fedora build replaces it in turn.
   [`docs/display.md`](../display.md).
 - Device tree: `qcom/x1e80100-microsoft-denali-oled.dtb` from the kernel package, on the 5G SKU
-  `qcom/x1e80100-microsoft-denali-oled-5g.dtb`, the same tree with the modem on PCIe 5 (chosen by the unit's SKU).
+  `qcom/x1e80100-microsoft-denali-oled-5g.dtb`, the same tree with the modem on PCIe 5 (selected by the package
+  `sp11-surface-modem`; the ISO build chooses by the unit's SKU).
   It is loaded explicitly everywhere: GRUB `devicetree` on the live media, `GRUB_DEVICETREE` in every boot entry
   through the kernel-install plugin `15-sp11-surface.install`, because Fedora's automatic selection
   (`kernel-uki-dtbloader`) matches none of this SKU's SMBIOS hardware IDs. [`docs/hardware.md`](../hardware.md),
@@ -114,6 +115,9 @@ bullet is in the working note it names.
   every suspend. The modem frames its data as MBIM, so from kernel revision 8 its data channels go to the kernel's
   MBIM driver; ModemManager and NetworkManager do the rest. From kernel revision 9 the modem keeps its power
   through a sleep, and a drop-in (support 3.9) makes ModemManager keep the modem across it instead of probing it
-  again, so mobile data is back 2 s after a wake. [`docs/modem.md`](../modem.md).
+  again, so mobile data is back 2 s after a wake. These files and the selection of the device tree are a package
+  of their own, `sp11-surface-modem`, so that `sp11-surface-support` is the same for every SKU: neither rpm nor
+  Fedora's dnf can make a package's files or dependencies depend on the hardware. It requires the support RPM,
+  so the model with 5G installs both by asking for it alone. [`docs/modem.md`](../modem.md).
 - Hardware detection uses the built-in panel (WMI connection type internal) and the built-in Bluetooth radio, so an
   external monitor or a USB Bluetooth dongle does not change the result. [`docs/hardware.md`](../hardware.md).

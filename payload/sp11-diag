@@ -8,7 +8,7 @@ exec >"$out" 2>&1
 sec() { printf '\n===== %s =====\n' "$*"; }
 run() { printf '\n$ %s\n' "$*"; "$@" 2>&1 | head -n "${LINES_MAX:-200}"; }
 
-sec "system"; run uname -r; run uptime; run sh -c "rpm -qa 'kernel*' sp11-surface-support sp11-iptsd bluez | sort"
+sec "system"; run uname -r; run uptime; run sh -c "rpm -qa 'kernel*' sp11-surface-support sp11-surface-modem sp11-iptsd bluez | sort"
 run cat /proc/cmdline
 run sh -c "tr '\\0' ' ' < /sys/firmware/devicetree/base/compatible; echo"
 # Hardware IDs (from SMBIOS and the panel's EDID) that Fedora's automatic device-tree selection matches against.

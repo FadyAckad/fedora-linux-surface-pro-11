@@ -19,7 +19,7 @@ it gives, and the support RPM's feed that passes them to GeoClue. The modem itse
   from a window 1 to 2 satellites and no fix in two minutes. The place decides, not ModemManager's state.
 - No NMEA: the NMEA events are accepted but none arrives, and `--loc-get-nmea-types` answers `NotSupported`.
 
-## The feed for GeoClue (support RPM, 5G builds)
+## The feed for GeoClue (`sp11-surface-modem`)
 
 - `/usr/libexec/sp11/sp11-gnss` behind `sp11-gnss.socket` (`/run/sp11-gnss/nmea.sock`, root:geoclue 0660), which
   `77-sp11-modem.rules` starts when the modem appears; GeoClue's `[network-nmea]` source connects to it

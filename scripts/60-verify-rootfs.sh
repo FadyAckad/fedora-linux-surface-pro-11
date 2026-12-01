@@ -67,6 +67,9 @@ check r chroot "$ROOTFS" /usr/bin/sh -c 'ldd /usr/libexec/iio-sensor-proxy | gre
 check r chroot "$ROOTFS" /usr/bin/getent passwd fastrpc
 check r sh -c "chroot '$ROOTFS' /usr/sbin/semodule -l | grep -qx sp11-sensors"
 if [ "$SP11_DTB" = "$SP11_DTB_5G" ]; then
+  # The SKU with 5G: sp11-surface-modem, whose file selects the device tree checked below, and its policy module.
+  check r rpm --root "$ROOTFS" -q sp11-surface-modem
+  check r rpm --root "$ROOTFS" "${RPM_VERIFY[@]}" -U --test --replacepkgs "$(rpm_of sp11-surface-modem)"
   check r sh -c "chroot '$ROOTFS' /usr/sbin/semodule -l | grep -qx sp11-gnss"
 fi
 check r test -s "$ROOTFS/var/lib/sp11/hexagonrpc/sensors/persist/registry/sns_reg_config"

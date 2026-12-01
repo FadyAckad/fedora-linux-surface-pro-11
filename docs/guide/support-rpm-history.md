@@ -117,3 +117,9 @@ in [`docs/verified.md`](../verified.md).
   had no licence and was compiled at build time. It waits for the kernel's notice that the controller's setup has
   ended and sends the address once, where the earlier one repeated the command about once a second until the
   kernel took it ([`docs/hardware.md`](../hardware.md), Bluetooth address).
+- 4.5: one support RPM for every SKU. The modem's files (the udev rule, ModemManager's drop-in, the GNSS feed) and
+  the selection of the device tree with the modem move into a second package, `sp11-surface-modem`, for the model
+  with 5G. It requires `sp11-surface-support`, so asking dnf for it installs both. The boot entries follow it:
+  with the package the installed kernels' entries take the tree with the modem, without it the tree without. Up
+  to 4.4 the build made one of two packages under the one name, by the unit's SKU
+  ([`docs/modem.md`](../modem.md), The package).

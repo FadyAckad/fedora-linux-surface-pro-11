@@ -10,8 +10,10 @@ Windows. Sleep and its wake sources: `docs/sleep.md`. The 5G modem: `docs/modem.
   device (Bluetooth address, Wi-Fi address), and step 05 writes the Bluetooth address to `build/hardware.env` for
   step 70's pairing export.
 - Device tree: `qcom/x1e80100-microsoft-denali-oled.dtb`; the 5G SKU boots
-  `qcom/x1e80100-microsoft-denali-oled-5g.dtb`, the same tree plus its modem. `dtb_for_sku` in `scripts/lib.sh`
-  picks the tree by SKU (`SP11_SKU_5G_REGEX`); the SKUs without a modem keep the OLED tree. The X1P LCD variant
+  `qcom/x1e80100-microsoft-denali-oled-5g.dtb`, the same tree plus its modem. On an installed system the package
+  `sp11-surface-modem` selects it (`docs/modem.md`, The package). In the pipeline `dtb_for_sku` in
+  `scripts/lib.sh` picks the tree by SKU (`SP11_SKU_5G_REGEX`), for the ISO's menu, the signed boot image and the
+  packages the ISO gets; the SKUs without a modem keep the OLED tree. The X1P LCD variant
   (`x1p64100-microsoft-denali.dtb`) is a different machine.
 - Upstream regexes match only the non-5G SKU (`Microsoft Surface Pro, 11th Edition`, `_2076`) and need
   `( with 5G)?` / `(_with_5G)?`; step 05 self-tests every regex, and which SKU takes which tree, against both SKUs.
