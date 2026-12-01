@@ -426,3 +426,13 @@ One entry per round; the facts each established live in the topic notes.
   (`docs/hardware.md`, Wi-Fi).
 - The start's error lines are those of the 4.6 round without its two polkit lines, and with the `qcom-battmgr`
   devices' `failed to send synthetic uevent: -11` lines, which the second 4.3 round's start also had.
+
+## Support 4.7 from the Copr channel (2026-12-01)
+
+- Installed: nothing new. The branch's push had Copr build support 4.7 in the beta project (build 11418604), and
+  the device reinstalled `sp11-surface-support` and `sp11-surface-modem` from that repository with
+  `dnf --refresh reinstall`, in place of the same version installed from files.
+- Confirmed: dnf listed both packages and the source package from the Copr repository and replaced both without
+  a question about a key; the packages then carried the repository's signature, where the ones from files had
+  none; `rpm -V` silent, the Wi-Fi board file's checksum unchanged, Wi-Fi and mobile data connected, without a
+  restart (`docs/pipeline.md`, Support channel).
