@@ -30,6 +30,7 @@ Requires:       grub2-tools
 Requires:       grub2-efi-aa64-modules
 Requires:       util-linux
 Requires:       kmod
+Requires:       iproute
 # sp11-secureboot-theme, which draws the menu shown while Secure Boot is on, is Python; so is the modem's GNSS feed.
 Requires:       python3
 %if %{sp11_modem}
@@ -44,7 +45,7 @@ a unit that runs Fedora's qcom-firmware-extract, which copies the DSP firmware f
 Windows, and links that give that firmware the names the Denali device tree requests,
 ooaklee FullIO @AUDIO_TAG@ AudioReach topology and ALSA UCM, a udev rule that
 holds the LPASS clock votes of the speakers' bus, WCN7850 Wi-Fi board
-data, Bluetooth public-address service, kernel-install boot policy plugin
+data, Wi-Fi address rule, Bluetooth public-address service, kernel-install boot policy plugin
 (Denali DTB, GRUB resolution, kernel arguments), dracut policy, scmi-cpufreq loading,
 a GRUB menu entry that chainloads the Windows Boot Manager, the tool, kernel-install plugin
 and GRUB block that start a kernel's signed boot image while Secure Boot is on (the
@@ -145,6 +146,7 @@ fi
 %dir /usr/lib/systemd/system/systemd-pcrphase-sysinit.service.d
 /usr/lib/systemd/system/systemd-pcrphase-sysinit.service.d/sp11-final-measurement.conf
 /usr/lib/udev/rules.d/99-sp11-bluetooth-address.rules
+/usr/lib/udev/rules.d/99-sp11-wifi-address.rules
 /usr/lib/udev/rules.d/78-sp11-speakers.rules
 /usr/lib/kernel/install.d/15-sp11-surface.install
 /usr/lib/kernel/install.d/96-sp11-secureboot.install

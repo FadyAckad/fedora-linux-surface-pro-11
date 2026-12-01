@@ -68,6 +68,9 @@ bullet is in the working note it names.
   order, so Linux uses the address Windows reports for the built-in radio, which the shared pairings depend on.
   `sp11-bt-apply` derives that address on the device from a firmware variable, so the package carries no per-unit
   value. [`docs/hardware.md`](../hardware.md).
+- Wi-Fi address: the chip reports a placeholder that changes at every start. A udev rule gives the interface the
+  address Windows uses, derived on the device from the same firmware variable, and leaves Fedora's per-network
+  addresses for the connections in place. [`docs/hardware.md`](../hardware.md), Wi-Fi address.
 - Audio: ooaklee's FullIO v19c topology and UCM, with the UCM device matcher extended to the 5G SKU and the
   internal microphone's gain (`UCM_MIC_GAIN`, +16 dB) inserted into the UCM Mic device, which v19c leaves at the
   0 dB reset value. [`docs/hardware.md`](../hardware.md).

@@ -98,10 +98,13 @@ in [`docs/verified.md`](../verified.md).
 - 3.25: the Windows entry's generator keeps `mount`'s warnings out of `grub.cfg`, where an apostrophe made
   `grub2-mkconfig` fail and left the previous menu in place ([`docs/fedora-media.md`](../fedora-media.md), GRUB
   image, font and modules).
-- 4.1: the Bluetooth address no longer ships in the package. `sp11-bt-apply` derives it on the device, one below
-  the UEFI variable `MacAddressEmulationAddress`; `/etc/sp11/bluetooth-address`, created by hand, overrides it
-  ([`docs/hardware.md`](../hardware.md), Bluetooth address).
 - 4.0: the DSP firmware no longer ships in the package. Fedora's `qcom-firmware-extract` copies it from Windows,
   started by `sp11-firmware-extract.service` while it is missing, and a restart during that run waits for it; the
   package recommends the tool and links the DSPs' device-tree images to the names the device tree requests
   ([`docs/hardware.md`](../hardware.md), Firmware).
+- 4.1: the Bluetooth address no longer ships in the package. `sp11-bt-apply` derives it on the device, one below
+  the UEFI variable `MacAddressEmulationAddress`; `/etc/sp11/bluetooth-address`, created by hand, overrides it
+  ([`docs/hardware.md`](../hardware.md), Bluetooth address).
+- 4.2: the Wi-Fi interface takes the address Windows gives Wi-Fi, two below `MacAddressEmulationAddress`, in place
+  of the chip's placeholder that changed at every start; connections keep Fedora's per-network addresses
+  ([`docs/hardware.md`](../hardware.md), Wi-Fi address).
