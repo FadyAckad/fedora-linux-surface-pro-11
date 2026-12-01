@@ -98,6 +98,14 @@ Windows. Sleep and its wake sources: `docs/sleep.md`. The 5G modem: `docs/modem.
 - Measured on the build host (PipeWire 1.6.9, WirePlumber 0.5.18, eleven tones from 100 Hz to 16 kHz): the graph
   gives the bands' response within 0.01 dB in a stream's and in a sink-direction node's audioconvert, and
   WirePlumber's rule code hands it to a node of that name only. The speakers' acoustic response is not measured.
+- On the device (support 4.3's two rounds, 2026-12-01, kernel 7.3.6 revision 2, PipeWire 1.6.12): the first start
+  after 4.2 had the gain at 6 before the first sound, where it was 24; eight playbacks, three after a deep sleep,
+  each with both amplifiers' `SP11 speaker playback stream` line and no fault or SoundWire error line; speech at
+  -26 dBFS rms through the VA path. The sink carried the graph from its creation, with no error line, and the
+  speakers sound better with it than without (owner).
+- Setting the graph on the running ALSA sink (`pw-cli set-param`) logs `spa.alsa: can't copy value for
+  'audioconvert.filter-graph.0' (max 511 bytes)`: the ALSA plugin parses the same parameter into a 512-byte buffer
+  and skips what does not fit (`alsa-pcm.c`). The sink's properties listed the graph afterwards.
 - The machine driver limits `WSA_RX0/RX1 Digital Volume` to 81 (-3 dB), as mainline's does; both read 81 with
   either profile. `lpass-wsa-macro.c` writes the interpolator's digital volume again once its clock runs (upstream
   `b2047b8cadad`, in 7.2.11), so the value applies at playback start.

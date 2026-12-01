@@ -8,7 +8,8 @@ the result. "The kernel RPMs" are the package family `docs/kernel.md` describes;
 From 7.2.11 revision 1 on, every kernel round confirmed this set unless its entry says otherwise:
 
 - the boot entry with the unit's device tree and the SP11 arguments, SELinux `Enforcing`;
-- the speaker stage with VI+CPS feedback at every playback, the QSPI touch path;
+- the speaker stage with VI+CPS feedback at every playback (up to support 4.2; from 4.3, whose topology has no
+  feedback, both amplifiers' stream setup and no fault line), the QSPI touch path;
 - both DSPs over FastRPC (the CDSP again in a second boot), no provider waiting for `sync_state`; the crypto
   engine's node disabled and no `-qce` algorithm (up to 7.2.15: its two hashes);
 - the three cameras listed and the front camera's light;
@@ -359,3 +360,18 @@ One entry per round; the facts each established live in the topic notes.
   NetworkManager put back Windows' Wi-Fi address as the interface's own, and the permanent address stayed the chip's
   placeholder. The connection kept the per-network address it had with 4.1, after the start and after the wake.
   SELinux `Enforcing`, no denial in the boot (`docs/hardware.md`, Wi-Fi address).
+
+## Support 4.3: Fedora's audio topology and the speakers' correction filter (2026-12-01)
+
+- Installed: 4.3 over 4.2 with dnf under kernel 7.3.6 revision 2, Secure Boot on, with `qcom-firmware` 20261124;
+  then the second build, which adds the correction filter's rule, with `dnf reinstall`. 4.3 carries the second
+  build's files.
+- Confirmed: at the first start no plain topology file, Fedora's graph loaded, the package's profile selected and
+  the amplifier gain at 6 before the first sound, where it was 24 with 4.2. Eight playbacks over the two builds,
+  three of them after a deep sleep: both amplifiers' stream setup each time, no fault and no SoundWire error line,
+  both amplifiers attached. The microphones through the VA path: speech at -26 dBFS rms, no clipping. With the
+  second build the speakers' sink carried the filter from its creation, without an error line of PipeWire or
+  WirePlumber. SELinux `Enforcing`, no denial in either boot (`docs/hardware.md`, Audio). By hand (owner): the
+  speakers sound better with the filter than without it.
+- Found: loading the filter into the running sink, as the round's tool did for a comparison by ear, makes
+  PipeWire's ALSA plugin log `can't copy value for 'audioconvert.filter-graph.0'`; the package never does that.

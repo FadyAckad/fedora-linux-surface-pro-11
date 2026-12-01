@@ -45,9 +45,10 @@ Cover, in this order, and keep the commands exactly as below:
    `Enforcing`.
 6. Speakers, with Bluetooth audio disconnected:
    `pw-play /usr/share/sounds/freedesktop/stereo/audio-channel-front-left.oga`, the same with `front-right`, then
-   `sudo journalctl -k -b --no-pager | grep -E 'VI\+CPS feedback|feedback incomplete|All ports busy'` — the voice
-   from the matching speaker; `SP11 stage SP/SPVI enabled with VI+CPS feedback accepted` lines (one each time
-   playback starts); no `feedback incomplete`, no `All ports busy`.
+   `sudo journalctl -k -b --no-pager | grep -E 'SP11 speaker playback stream|PA fault|All ports busy'` — the voice
+   from the matching speaker; two `SP11 speaker playback stream: rate=48000 ports=3 direction=sink` lines, one per
+   amplifier, each time playback starts; no `PA fault`, no `All ports busy`. (Up to support 4.2, on ooaklee's
+   topology: `SP11 stage SP/SPVI enabled with VI+CPS feedback accepted` lines and no `feedback incomplete`.)
 7. Microphone: `pw-record /tmp/mic-test.wav` (speak five seconds, Ctrl+C), `pw-play /tmp/mic-test.wav`.
 8. Touch and pen: `sudo journalctl -k -b --no-pager | grep 'SP11: '` — among others
    `SP11: accepting protocol 9 as QSPI controller` and `SP11: QSPI using GPI DMA descriptor mode`; by hand: touch,
