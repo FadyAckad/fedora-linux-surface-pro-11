@@ -1,0 +1,14 @@
+# Surface Pro 11: dnf5 repository override (installed as /usr/share/dnf5/repos.override.d/92-sp11-sensors.repo).
+# iio-sensor-proxy is rebuilt with its Qualcomm Sensor Core drivers (libssc), which Fedora's own build leaves out
+# because libssc is not packaged in Fedora. No repository may replace it with a later Fedora build: that would take
+# auto-rotation and the ambient light sensor away without a word. Remove this file once Fedora's package carries SSC
+# support. The SP11 packages' Copr projects, sp11-packages and its test channel sp11-packages-beta, carry the
+# SSC-enabled build and may offer it: `dnf copr enable <owner>/sp11-packages` names its repository
+# copr:copr.fedorainfracloud.org:<owner>:sp11-packages. dnf5 reads the override files in name order, an
+# excludepkgs adds to what an earlier file set and an empty one clears the list; it applies them to configured
+# repositories only, so a local RPM of the package installs without an override.
+[*]
+excludepkgs=iio-sensor-proxy
+
+[copr:copr.fedorainfracloud.org:*:sp11-packages*]
+excludepkgs=

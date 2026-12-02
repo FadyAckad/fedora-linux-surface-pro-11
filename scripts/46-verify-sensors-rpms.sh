@@ -107,11 +107,13 @@ check as_root grep -qx 'Environment=GIO_MODULE_DIR=/usr/share/empty' "$M/usr/lib
 check as_root test -d "$M/usr/share/empty"
 check as_root grep -qF "journalctl -b --no-pager -g 'avc: +denied'" "$M/usr/libexec/sp11/sp11-sensors-check"
 check as_root sh -c "! grep -q 'journalctl -k -b --no-pager -g .avc' '$M/usr/libexec/sp11/sp11-sensors-check'"
-# Both dnf exclusions have to stay in force: the support RPM's repository override keeps stock kernels out of every
-# repository (per repository, so it shows in the repository's configuration, not the main one), the sensors
-# drop-in keeps Fedora's iio-sensor-proxy out.
-check as_root sh -c "chroot '$M' /usr/bin/dnf --dump-repo-config=fedora 2>/dev/null | grep -E '^excludepkgs' | grep -q 'kernel-core'"
-check as_root sh -c "chroot '$M' /usr/bin/dnf --dump-main-config 2>/dev/null | grep -E '^excludepkgs' | grep -q 'iio-sensor-proxy'"
+# Both dnf exclusions have to stay in force, as the root's own dnf reads the repository overrides: the support RPM's
+# keeps stock kernels out of every repository and the sensors' (1.16) Fedora's iio-sensor-proxy, which the SP11
+# packages' Copr projects may offer (a repository named as `dnf copr enable` names it).
+check as_root sh -c "chroot '$M' /usr/bin/dnf --dump-repo-config=fedora 2>/dev/null | grep -E '^excludepkgs' | grep 'kernel-core' | grep -q 'iio-sensor-proxy'"
+as_root sh -c "printf '[copr:copr.fedorainfracloud.org:owner:sp11-packages-beta]\nname=test\nbaseurl=file:///nonexistent\n' > '$M/etc/yum.repos.d/sp11-copr-test.repo'"
+check as_root sh -c "chroot '$M' /usr/bin/dnf --dump-repo-config='copr:copr.fedorainfracloud.org:owner:sp11-packages-beta' 2>/dev/null | grep -qE '^excludepkgs = *\$'"
+as_root rm -f "$M/etc/yum.repos.d/sp11-copr-test.repo"
 for s in sp11-sensors-wait sp11-sensors-check; do check inroot /usr/bin/bash -n "/usr/libexec/sp11/$s"; done
 # The helper hands late sensors to the running proxy through a udev "add" event and never restarts it: the CDSP
 # firmware asserted while the proxy tore its sensor streams down (1.8, and 1.4 before it).
@@ -237,7 +239,7 @@ log "--- erase"
 inroot /usr/bin/rpm -e sp11-sensors || die "rpm -e sp11-sensors failed"
 check as_root test ! -e "$P"
 check as_root test ! -e "$M/usr/lib/systemd/system/hexagonrpcd-adsp-sensorspd.service.d"
-check as_root test ! -e "$M/etc/dnf/libdnf5.conf.d/91-sp11-sensors.conf"
+check as_root test ! -e "$M/usr/share/dnf5/repos.override.d/92-sp11-sensors.repo"
 check as_root test ! -e "$M/var/lib/sp11/hexagonrpc"
 check as_root sh -c "! chroot '$M' /usr/sbin/semodule -l | grep -qx sp11-sensors"
 
@@ -298,7 +300,9 @@ if [ -n "${SENSORS_PREVIOUS_RPMS:-}" ]; then
   check as_root grep -q '^ExecStart=-/usr/bin/systemctl reset-failed hexagonrpcd-adsp-sensorspd.service$' "$M/usr/lib/systemd/system/sp11-sensors-resume.service"
   check as_root test -x "$M/usr/libexec/sp11/sp11-sensors-reset"
   check as_root sh -c "chroot '$M' /usr/bin/rpm -qf /usr/lib/systemd/system/hexagonrpcd-adsp-sensorspd.service.d/10-sp11.conf | grep -q '^sp11-sensors-'"
-  log "  upgraded: $(for f in "${NEW[@]}"; do basename "$f"; done | tr '\n' ' ')"
+  # 1.16 moved the exclusion from dnf's main configuration to the repository override: no global one is left.
+  check as_root test ! -e "$M/etc/dnf/libdnf5.conf.d/91-sp11-sensors.conf"
+  log "  upgraded:$(for f in "${NEW[@]}"; do basename "$f"; done | tr '\n' ' ')"
 else
   log "--- upgrade from a previous release: skipped (SENSORS_PREVIOUS_RPMS=\"<previous hexagonrpc rpm> <previous sp11-sensors rpm>\" runs it)"
 fi

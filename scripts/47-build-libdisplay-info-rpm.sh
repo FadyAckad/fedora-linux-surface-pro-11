@@ -9,9 +9,11 @@
 # for a panel of the same kind. The soname stays, so the RPM replaces Fedora's build in place and what links
 # against the library (mutter, Mesa's Vulkan drivers) keeps working: the step compares the rebuild with Fedora's own
 # binary RPM (files, requirements, capabilities, exported symbols). Idempotent: skipped while the RPM matches
-# sp11.conf, refused when its inputs changed without a new suffix; FORCE=1 rebuilds.
+# sp11.conf, refused when its inputs changed without a new suffix; FORCE=1 rebuilds. The packages channel
+# (scripts/packages-channel.sh) runs it with LIBDISPLAY_INFO_SRPM_ONLY=1, which stops after the source RPM it hands to
+# Copr, and then on Copr's package, which the step checks as it checks its own.
 . "$(dirname "$0")/lib.sh"
-require_cmd rpmbuild mock rpm2cpio cpio rpm nm comm
+require_cmd rpmbuild rpm2cpio cpio rpm nm comm
 
 SRPM_IN="$CACHE_DIR/$LIBDISPLAY_INFO_SRPM"; STOCK="$CACHE_DIR/$LIBDISPLAY_INFO_STOCK_RPM"
 [ -s "$SRPM_IN" ] || die "missing $SRPM_IN (run scripts/10-fetch-sources.sh)"
@@ -40,7 +42,7 @@ if current && [ "$(recorded_inputs "$(rpm_of libdisplay-info)")" != "$INPUTS" ];
   die "the libdisplay-info patches, its spec template or its source RPM changed since $(basename "$(rpm_of libdisplay-info)") was built, but LIBDISPLAY_INFO_RPM_SUFFIX is still $LIBDISPLAY_INFO_RPM_SUFFIX: bump it in sp11.conf (dnf ignores a rebuild of the same release)"
 fi
 
-if [ "${FORCE:-0}" = 1 ] || ! current; then
+if [ "${FORCE:-0}" = 1 ] || [ "${LIBDISPLAY_INFO_SRPM_ONLY:-0}" = 1 ] || ! current; then
   ## 1. Sources: Fedora's, out of its source RPM, plus the patches
   SRC="$WORK_DIR/libdisplay-info-src"; rm -rf "$SRC"; mkdir -p "$SRC"
   ( cd "$SRC" && rpm2cpio "$SRPM_IN" | cpio -idm --quiet ) || die "cannot unpack $LIBDISPLAY_INFO_SRPM"
@@ -55,6 +57,8 @@ if [ "${FORCE:-0}" = 1 ] || ! current; then
   ## 2. Rebuild in the target release's buildroot; upstream's tests run in %check
   SRPM=$(build_srpm "$SPEC_DIR/libdisplay-info.spec.in" libdisplay-info "$SRC" \
     VERSION="$VERSION" BASEREL="$BASEREL" SUFFIX="$LIBDISPLAY_INFO_RPM_SUFFIX" INPUTS="$INPUTS")
+  [ "${LIBDISPLAY_INFO_SRPM_ONLY:-0}" != 1 ] || { log "source RPM: $(basename "$SRPM")"; exit 0; }
+  require_cmd mock
   mock_rebuild "$SRPM" libdisplay-info >/dev/null
   current || die "the rebuild did not produce libdisplay-info $EXPECT"
   # The test the patches add is the proof inside the build: a panel of the same kind, whose HDR data sits in the

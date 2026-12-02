@@ -1,0 +1,79 @@
+# The packages channel on Copr (docs/pipeline.md, Packages channel): the sensors stack's libssc, hexagonrpc and
+# iio-sensor-proxy and libdisplay-info, in a pair of projects of their own. A push to a packages branch
+# (sp11-packages-*) has Copr build the versions the branch pins in the beta project and checks Copr's packages as
+# steps 45 and 47 check their own. A push to main copies the beta project's builds of the versions main pins into
+# the stable project.
+# The steps are the pipeline's own scripts; the only action used is GitHub's checkout.
+name: packages
+
+on:
+  push:
+    branches: [main, 'sp11-packages-*']
+    paths:
+      - hexagonrpc
+      - sp11.conf
+      - rpm/hexagonrpc.spec.in
+      - rpm/libssc.spec.in
+      - rpm/iio-sensor-proxy.spec.in
+      - rpm/libdisplay-info.spec.in
+      - payload/sensors/hexagonrpc.sysusers.conf
+      - payload/sensors/60-hexagonrpc-fastrpc.rules
+      - 'payload/sensors/libssc/**'
+      - 'payload/sensors/iio-sensor-proxy/**'
+      - 'payload/display/libdisplay-info/**'
+      - scripts/45-build-sensors-rpms.sh
+      - scripts/47-build-libdisplay-info-rpm.sh
+      - scripts/packages-channel.sh
+      - scripts/copr-lib.sh
+      - .github/workflows/packages.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# One run at a time: a second push waits instead of submitting the same builds again.
+concurrency:
+  group: packages-channel
+  cancel-in-progress: false
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  build:
+    if: github.ref != 'refs/heads/main'
+    runs-on: ubuntu-24.04-arm
+    container: registry.fedoraproject.org/fedora:45
+    timeout-minutes: 120
+    steps:
+      # Steps 45 and 47 write the source RPMs and check Copr's packages here; the builds run at Copr.
+      - name: Tools
+        run: |
+          dnf -y -q install git-core curl rpm-build cpio diffutils binutils python3 xz tar gzip copr-cli
+          git config --global --add safe.directory "$GITHUB_WORKSPACE"
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803  # v6.1.0
+      - name: Copr token
+        env:
+          COPR_CONFIG: ${{ secrets.COPR_CONFIG }}
+        run: install -D -m 0600 /dev/null "$HOME/.config/copr" && printf '%s\n' "$COPR_CONFIG" > "$HOME/.config/copr"
+      - name: Packages in the beta project
+        run: scripts/packages-channel.sh build
+
+  promote:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04-arm
+    container: registry.fedoraproject.org/fedora:45
+    timeout-minutes: 90
+    steps:
+      - name: Tools
+        run: |
+          dnf -y -q install git-core curl rpm-build cpio gzip python3 copr-cli
+          git config --global --add safe.directory "$GITHUB_WORKSPACE"
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803  # v6.1.0
+      - name: Copr token
+        env:
+          COPR_CONFIG: ${{ secrets.COPR_CONFIG }}
+        run: install -D -m 0600 /dev/null "$HOME/.config/copr" && printf '%s\n' "$COPR_CONFIG" > "$HOME/.config/copr"
+      - name: Packages in the stable project
+        run: scripts/packages-channel.sh promote

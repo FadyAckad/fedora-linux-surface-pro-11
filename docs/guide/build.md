@@ -66,8 +66,9 @@ release.
    history: about 290 MB, once; a plain `git clone` of this repository is enough), the hexagonrpc fork's pinned
    commit into the submodule `hexagonrpc` the same way and the pinned checkouts (iptsd, OE, libssc), plus the
    runtime packages the live root and the sensors stack need, with dnf.
-4. `scripts/12-fetch-copr-rpms.sh` downloads the kernel packages and the support RPM of the pinned versions from
-   the project's Copr repository into `build/rpms/`, when it has them; it needs no account there. Steps 20 and 30
+4. `scripts/12-fetch-copr-rpms.sh` downloads the kernel packages, the support RPM, the sensors stack's
+   `hexagonrpc`, `libssc` and `iio-sensor-proxy`, and `libdisplay-info` of the pinned versions from the project's
+   Copr repositories into `build/rpms/`, when they have them; it needs no account there. Steps 20, 30, 45 and 47
    then check these packages instead of building them. A package `build/rpms/` already holds stays, and with
    `FORCE=1` the step downloads nothing ([`docs/pipeline.md`](../pipeline.md), Download step).
 5. `scripts/20-build-kernel.sh` rebuilds Fedora's kernel source RPM into Fedora's kernel packages, in a mock

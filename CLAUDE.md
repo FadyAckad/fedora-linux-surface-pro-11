@@ -13,8 +13,10 @@ says only what concretely works. Update the guide whose procedure or result chan
   `scripts/NN-*.sh` (the pipeline steps; "step 50" in the notes means `scripts/50-build-iso.sh`), `rpm/*.spec.in`
   (spec templates); `scripts/kernel-channel.sh` and `.github/workflows/kernel.yml`, the kernel's Copr channels, with
   `.github/kernel-verify-standins.sh` for its verify job (`docs/pipeline.md`, Kernel channels);
-  `scripts/support-channel.sh` and `.github/workflows/support.yml`, the support RPM's channel in the same projects,
-  with `scripts/copr-lib.sh` for both (`docs/pipeline.md`, Support channel); step 12 downloads the channels'
+  `scripts/support-channel.sh` and `.github/workflows/support.yml`, the support RPM's channel in the same projects
+  (`docs/pipeline.md`, Support channel); `scripts/packages-channel.sh` and `.github/workflows/packages.yml`, the
+  channel of libssc, hexagonrpc, iio-sensor-proxy and libdisplay-info in a pair of projects of its own
+  (`docs/pipeline.md`, Packages channel); `scripts/copr-lib.sh` for the three; step 12 downloads the channels'
   packages for the pipeline (`docs/pipeline.md`, Download step).
 - `payload/`: payload of the support RPM (`payload/15-sp11-surface.install` is the kernel-install plugin), the
   kernel's `payload/kernel-local`, `payload/sensors/` (the sensors stack's packaged files, the libssc and

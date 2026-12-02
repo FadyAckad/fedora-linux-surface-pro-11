@@ -4,6 +4,8 @@
 #   the kernel's packages (step 20) and the support RPM's two (step 30), from the kernel's beta project, where every
 #   version is built first; the stable project's copies carry another signature, and the signed image is tied to
 #   the checksum of the beta project's kernel-core file
+#   the packages channel's: libssc, hexagonrpc and iio-sensor-proxy (step 45) and libdisplay-info (step 47), from
+#   its beta project
 #   on a host with the Secure Boot key (SECUREBOOT_KEY_DIR): the stub and the signed boot image of that kernel (step
 #   25); the image only when it records the inputs step 25 would build it from on this host, among them the unit's
 #   device tree and this host's certificate
@@ -41,7 +43,18 @@ else
   else log "support $SVR: no finished build in $BETA; step 30 builds it"; fi
 fi
 
-## 3. The Secure Boot stub and the signed boot image, where step 25 would build them
+## 3. The packages channel's (step 45 builds the chain again when one of its three is missing)
+for p in $PACKAGES; do
+  have=1; for f in ${PACKAGE_FILES[$p]}; do [ -s "$RPM_DIR/$f" ] || have=""; done
+  if [ -n "$have" ]; then log "$p ${PACKAGE_VR[$p]}: in $RPM_DIR"; continue; fi
+  find_build "$PACKAGES_BETA" "$p" "${PACKAGE_VR[$p]}" succeeded
+  if [ ${#BUILD[@]} -gt 0 ]; then
+    log "$p ${PACKAGE_VR[$p]}: taking Copr build ${BUILD[0]} of $PACKAGES_BETA"
+    take_package "$p" "${BUILD[0]}"
+  else log "$p ${PACKAGE_VR[$p]}: no finished build in $PACKAGES_BETA; step $([ "$p" = libdisplay-info ] && echo 47 || echo 45) builds it"; fi
+done
+
+## 4. The Secure Boot stub and the signed boot image, where step 25 would build them
 CRT="$SECUREBOOT_KEY_DIR/sp11-mok.crt"
 if [ ! -s "$SECUREBOOT_KEY_DIR/sp11-mok.key" ] || [ ! -s "$CRT" ]; then
   log "no Secure Boot key in $SECUREBOOT_KEY_DIR: stub and signed boot image are not taken"

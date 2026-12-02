@@ -43,7 +43,8 @@ standard (`.claude/skills/sp11-kernel-update/handoff.md`).
   channel): the maintainer commits and pushes its branch `sp11-support-<version>` first, the branch's run has to
   pass, and the steps install with `dnf --refresh`. The folder then carries the steps and the previous version's
   two RPMs for the way back; compare Copr's packages with the host's build (`scripts/support-channel.sh fetch`)
-  before handing over.
+  before handing over. A change to libssc, hexagonrpc, iio-sensor-proxy or libdisplay-info comes the same way from
+  its own beta project, through a branch `sp11-packages-<topic>` (`docs/pipeline.md`, Packages channel).
 - Scripts lose their exec bits on the way (the Windows copy, the USB stick). A single helper runs through its
   interpreter (`python3 ./tool`, `bash ./tool.sh`); a kit of several scripts, test stubs included, goes as a
   `.tar.gz` packed with `--owner=0 --group=0 --numeric-owner` and is unpacked by the steps.

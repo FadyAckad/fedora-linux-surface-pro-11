@@ -184,10 +184,12 @@ the dated history is at the end. Tablet mode and auto-rotation: `docs/tablet-mod
   claim, release or sleep notice served inside libssc's synchronous calls only makes it go round again, so libssc's
   open and close never nest. The proxy is never stopped or restarted around a sleep: the CDSP asserts around its
   exits (Known issues), while the pause ran 35 sleeps without an assert.
-- `91-sp11-sensors.conf` excludes `iio-sensor-proxy` in dnf's main configuration (the support RPM's kernel
-  exclusion is a repository override, `docs/pipeline.md`; step 46 checks both). The exclusion also filters a local
-  RPM of the package: the four RPMs go in one transaction, and a later SP11 build of the proxy needs
-  `--setopt=disable_excludes='*'`.
+- From 1.16 `92-sp11-sensors.repo`, a repository override like the support RPM's for the kernel
+  (`docs/fedora-media.md`, The dnf5 repository override), keeps `iio-sensor-proxy` out of every configured
+  repository but the packages channel's Copr projects (`docs/pipeline.md`, Packages channel), which carry the
+  SSC-enabled build; step 46 checks both overrides. A local RPM of the package installs. Up to 1.15 a `[main]`
+  exclusion (`91-sp11-sensors.conf` in `libdnf5.conf.d`) did it and filtered local RPMs too, so a later SP11 build
+  of the proxy needed `--setopt=disable_excludes='*'`.
 
 ## In the ISO
 
@@ -307,5 +309,7 @@ the dated history is at the end. Tablet mode and auto-rotation: `docs/tablet-mod
 - 2026-10-24: the proxy's five denials at every start traced to gvfs's GIO module; 1.15 loads no GIO module.
 - 2026-11-04: the hexagonrpc fork became the submodule `hexagonrpc`; its gitlink is the pin, step 10 fetches only
   that commit and step 45 archives it (the release string is unchanged).
+- 2026-12-02: the chain's three packages built on Copr as well (`docs/pipeline.md`, Packages channel); 1.16 turns
+  the dnf exclusion into a repository override that lets those projects through (host).
 - 2026-11-19: 7.3.5 revision 1: FastRPC's assignment of the ADSP's remote heap at its channel's probe, new with
   7.3.4, passes on the device; the five sensors read as before.

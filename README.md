@@ -5,9 +5,9 @@
 This repository builds a Fedora 45 installer for the Microsoft Surface Pro, 11th Edition with the OLED panel, the
 Snapdragon X Elite tablet, including its 5G model. It is for owners of that tablet who want Fedora next to Windows.
 There is no ISO to download: the image contains firmware and sensor files copied from your own Windows
-installation, so you build it yourself, on the Surface, in WSL. The build downloads the kernel, built from this
-repository's sources on Fedora's Copr service; a kernel revision of your own builds on the Surface in about an
-hour.
+installation, so you build it yourself, on the Surface, in WSL. The build downloads the kernel, the support
+package, the sensor libraries and the HDR library, built from this repository's sources on Fedora's Copr service;
+a kernel revision of your own builds on the Surface in about an hour.
 
 What you get: Fedora's own kernel rebuilt with the community's Surface Pro 11 patches, a support package with the
 device's firmware and settings, the pen daemon, the sensor stack, and Fedora's live ISO remastered with all of it,
@@ -23,7 +23,7 @@ for the Workstation or the KDE Plasma Desktop edition. How the pieces fit, and t
 | Support RPM (`sp11-surface-support`; the model with 5G takes `sp11-surface-modem` as well) | 4.9 |
 | Signed boot image for Secure Boot (`sp11-kernel-secureboot`, optional, built with your own key) | 7.3.6-300.sp11.2.2, with the boot stub `262.1-sp11.1` |
 | Pen daemon (`sp11-iptsd`) | 3.1.0-5.sp11 |
-| Sensors stack | hexagonrpc 0.5.0-8, libssc 0.4.4-3, iio-sensor-proxy 3.9-3.sp11.2, sp11-sensors 1.15 |
+| Sensors stack | hexagonrpc 0.5.0-8, libssc 0.4.4-3, iio-sensor-proxy 3.9-3.sp11.2, sp11-sensors 1.16 |
 | HDR library (`libdisplay-info`, Fedora's with upstream's DisplayID 2.0 support) | 0.3.0-2.sp11.1 |
 
 ## What works
