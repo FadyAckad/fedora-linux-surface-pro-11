@@ -455,3 +455,17 @@ One entry per round; the facts each established live in the topic notes.
 - The diagnostics against 4.7's: the two packages differ and nothing else; 458 bound devices, 222 modules, both
   DSPs running. Lines of that start the notes know: the CDSP's QRTR open timing out (`docs/kernel.md`), and the
   login's TPM measurement failing in a start without a sleep (`docs/hardware.md`, TPM).
+
+## Support 4.9: the tools simplified (2026-12-02)
+
+- Installed: `sp11-surface-support` and `sp11-surface-modem` 4.9 over 4.8 with `dnf --refresh upgrade` from the
+  beta project (Copr build 11420213), under kernel 7.3.6 revision 2 with Secure Boot on.
+- Confirmed: both packages with the repository's signature, `rpm -V` silent, the audio selector the package's.
+  The upgrade wrote GRUB's menu with the changed generator and ran the changed Secure Boot tool: `grub.cfg`, the
+  tool's entries file and menu file and the 21 files of the drawn menu kept their checksums; one Windows entry.
+- `sp11-secureboot status` gave the same key, menu, kernel and result lines before the upgrade, after it and one
+  minute into the next start, which came through a signed entry (three kernels ready). `sync` by hand found the
+  ESP: `entries: /boot/grub2/sp11-secureboot.cfg unchanged` and `SYNC OK: 3 kernel(s) ready for Secure Boot`.
+- The diagnostics against 4.8's: the two packages differ and nothing else; 458 bound devices, 222 modules, both
+  DSPs running; no SELinux denial in that start.
+- After the restart (owner): GRUB's menu looked as before; Wi-Fi and mobile data connected.

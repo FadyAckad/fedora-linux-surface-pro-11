@@ -126,6 +126,10 @@ GRUB's behaviour under Secure Boot, what it protects, known issues. The build st
   kernel without a signed image. `remove` deletes the copies, the entries and the menu.
 - The copies take the image's 17.9 MB and the initramfs, 79 MB on the tested unit, per kernel; its ESP had
   1864 MiB free with one kernel's copies (2026-11-21).
+- Support 4.9 on the device (2026-12-02): the upgrade ran grub2-mkconfig and `sync` with the changed tools, and
+  `grub.cfg`, the entries file, the menu's file and the theme's 21 files kept their checksums. `sync` by hand
+  then answered `entries: /boot/grub2/sp11-secureboot.cfg unchanged` and `SYNC OK: 3 kernel(s) ready for Secure
+  Boot`. At the next start the menu looked as before (owner) and a signed entry started.
 
 ## GRUB under Secure Boot
 
@@ -238,4 +242,5 @@ GRUB's behaviour under Secure Boot, what it protects, known issues. The build st
   tool without its test mode (support 4.8), which nothing had used since the sandbox tests went.
 - 2026-12-02: support 4.8's tool on the device: the state lines 4.7's gave, before and after the upgrade, and a
   start through its entries. Support 4.9: the tool reads `sp11.env` as the other scripts do and asks once for the
-  filesystem mounted at `/boot/efi`; the menu's tool without checks of a font the build has checked.
+  filesystem mounted at `/boot/efi`; the menu's tool without checks of a font the build has checked. On the
+  device 4.9 left the entries, the menu and the theme byte for byte as 4.8 had written them.
