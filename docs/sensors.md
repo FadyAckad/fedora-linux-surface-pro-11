@@ -23,8 +23,9 @@ the dated history is at the end. Tablet mode and auto-rotation: `docs/tablet-mod
   when the channel probes (`qcom_scm_assign_mem()` for the node's two `qcom,vmids`; `9e47ad9c562e`), and a
   refusal fails the probe, leaving no `/dev/fastrpc-adsp`. It passes on this firmware: 7.3.5 revision 1 has the
   device and the five sensors' readings (2026-11-19).
-- The live media start the ADSP in the live session (`docs/hardware.md`, The DSP on the live media), where the stack
-  is untested.
+- The live media start the ADSP in the live session (`docs/hardware.md`, The DSP on the live media), and the stack
+  with it: in the live session of 2026-12-02 (1.16) the online unit finished 6 s after it started, the five sensors
+  read, and GNOME rotated the screen and set its brightness by the light sensor.
 
 ## Stack
 
@@ -314,4 +315,5 @@ the dated history is at the end. Tablet mode and auto-rotation: `docs/tablet-mod
   7.3.4, passes on the device; the five sensors read as before.
 - 2026-12-02: the chain's three packages built on Copr as well (`docs/pipeline.md`, Packages channel); 1.16 turns
   the dnf exclusion into a repository override that lets those projects through. On the device the beta project's
-  packages carried the installed files, and dnf offered the proxy from that project only.
+  packages carried the installed files, and dnf offered the proxy from that project only. The first live session
+  with the stack, from the ISO with Copr's three packages: the five sensors and auto-rotation.

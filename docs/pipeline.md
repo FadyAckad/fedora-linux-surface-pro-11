@@ -181,6 +181,11 @@ The ISO keeps Fedora's libcamera; step 20 checks the kernel side: sensors, priva
   kernel's beta project kept in its results (2026-12-02; builds 11421481 and 11421483 in the beta project, 11421482
   and 11421485 in the stable one). Each package carries the files and dependencies of the beta project's; the two
   projects sign with keys of their own (`2ca61a898baec76f`, `f0ee0f8d848ec2dd`).
+- On the device (2026-12-02) the image's beta project, enabled under the two installed images, offered the same
+  two versions. `dnf upgrade sp11-kernel-secureboot` offered to reinstall revision 1's image: the copy carries the
+  installed build's files under another build time, and an upgrade that names the package swaps such a build. In an
+  overlay of the live root (host, dnf5 5.4.6 and 5.4.8) it did so only with that image's `kernel-core` installed,
+  and a plain `dnf upgrade` offered nothing for the image.
 - `.github/workflows/kernel.yml` runs `scripts/kernel-channel.sh` in a Fedora 45 container on GitHub's arm64 runner,
   one run at a time, on a push that touches the kernel's inputs (the gitlink, `sp11.conf`, `kernel-local`, the
   stub's patch, the two spec templates, the workflow): on a branch `sp11-kernel-*` the build job and, once the
@@ -203,7 +208,8 @@ The ISO keeps Fedora's libcamera; step 20 checks the kernel side: sensors, priva
   must be those the checkout pins. A pair whose stable project has the pinned build is not forked again; the
   copies' files are then compared with the beta projects'.
 - A fork's build records come at once and its files minutes later (about five on 2026-11-29, when the first run
-  compared too early and failed): `promote` waits until every file it compares downloads. `fetch` takes the beta
+  compared too early and failed): `promote` waits until every file it compares downloads. Its downloads from Pulp
+  vary: the same comparison took 44 s at one merge of 2026-12-02 and 16 min at the next. `fetch` takes the beta
   projects' kernel, stub and image for steps 25, 26 and 36 on the host; `status` prints the pinned kernel's and
   image's states in their beta projects.
 - Reads go to Copr's public API, writes through `copr-cli` (2.9 in Fedora 45); a run takes over what Copr already
@@ -333,6 +339,11 @@ The ISO keeps Fedora's libcamera; step 20 checks the kernel side: sensors, priva
 - On the device (2026-12-02, `docs/verified.md`): `sp11-sensors` 1.16, the beta project enabled, `libssc` and
   `libdisplay-info` reinstalled from it; `rpm -Vp --nomtime` of the four packages it offers against the installed
   ones printed nothing.
+- The first promotion (the merge of 2026-12-02, 14:39 UTC): the fork made the four build records at once; Copr
+  signed the copies with the stable project's key `90cda15959172e0a` from 14:42 to 14:53 UTC and served their files
+  from about 15:14 UTC, and `promote` passed after 35 min with copies equal to the beta project's in files,
+  dependencies and scriptlets. The stable project's repository listed no package at 15:19 UTC and the packages
+  at 16:34 UTC.
 
 ## Download step
 
@@ -362,6 +373,8 @@ The ISO keeps Fedora's libcamera; step 20 checks the kernel side: sensors, priva
   step 25 accepted the image without signing.
 - The same day the image was left out, with step 25 named as the one to sign, for another certificate and for a
   `hardware.env` of the model without 5G; a revision Copr lacks (`KERNEL_SP11_REV=9`) was left to step 20.
+- For the ISO of 2026-12-02 (afternoon) step 12 took the packages channel's four beta builds (11421875 to 11421878)
+  in 8 s; steps 45 and 47 accepted them, and step 50 put the sensors stack's three on the ISO.
 
 ## Versions and content pins
 

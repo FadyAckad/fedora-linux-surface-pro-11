@@ -484,3 +484,28 @@ One entry per round; the facts each established live in the topic notes.
   `dnf download`, against the installed ones with `rpm -Vp --nomtime`: silent for all four. The two reinstalled
   packages carry the project's signature; `iio-sensor-proxy` and `hexagonrpcd-adsp-sensorspd` stayed active
   without a restart.
+
+## The image's test repository (2026-12-02)
+
+- Enabled: the image's beta project (`docs/pipeline.md`, Kernel channels) with `dnf copr enable`, under kernel
+  7.3.6 revision 2 with both 7.3.6 images installed from the kernel's beta project; nothing installed.
+- Confirmed: `dnf list` showed both images installed and the project offering the same two versions.
+- Found: `dnf upgrade sp11-kernel-secureboot` offered to reinstall revision 1's image, a rebuild with the installed
+  build's files (declined).
+
+## The live ISO with support 4.9 and sp11-sensors 1.16 (2026-12-02)
+
+- Started: the ISO from main `707ccce` with kernel 7.3.6 revision 2, support 4.9 with `sp11-surface-modem`,
+  `sp11-sensors` 1.16 and Copr's libssc, hexagonrpc and iio-sensor-proxy, from a stick with Secure Boot off;
+  nothing installed.
+- Confirmed: no firmware load failure, both DSPs running, the Bluetooth address set by the package's helper, no
+  failure of the Wi-Fi address helper, no failed unit. Wi-Fi and mobile data connected; both amplifiers' stream
+  lines at playback. The sensors stack: both services active, the five sensors' readings, and by hand (owner)
+  `monitor-sensor`'s tilt and compass heading, auto-rotation and automatic brightness. The amplifier gain and both
+  speakers by hand (owner). Afterwards Secure Boot on again and the installed system through the signed entry
+  (ACTIVE).
+- Lines without effect: the CDSP's assert once between two sensor readings, recovered in 0.3 s (`docs/sensors.md`,
+  Known issues); the audio profile's boot sequence (`docs/hardware.md`, Audio); two SELinux denials in Fedora's
+  own domains (`alsa_t` at `alsa-state`'s start, `xdm_t` at the login); and systemd's "changed on disk" note in
+  the status of the sensors' units: Fedora's `livesys` disables services at run time, which marks every unit file
+  outdated (systemd 262, `manager_unit_files_changed()`).
