@@ -13,7 +13,7 @@ Summary:        Surface Pro 11 device support: firmware, audio, Bluetooth, boot 
 License:        GPL-3.0-or-later AND BSD-3-Clause AND LicenseRef-Fedora-Firmware AND Bitstream-Vera
 ExclusiveArch:  aarch64
 AutoReqProv:    no
-# The payload's files, sp11.env and sp11-modem.env, and the font's build helper of scripts/.
+# The payload's files, sp11.env, sp11-modem.env and sp11-lcd.env, and the font's build helper of scripts/.
 Source0:        %{name}-%{version}.tar.gz
 # linux-firmware's Surface Pro 11 topology, for a system whose qcom-firmware predates it.
 Source1:        %{audio_topology}
@@ -47,8 +47,8 @@ Requires:       iproute
 Requires:       python3
 
 %description
-Device support for the Microsoft Surface Pro 11 (X1E80100, OLED), the same package for
-every SKU; the model with 5G takes sp11-surface-modem as well.
+Device support for the Microsoft Surface Pro 11, the same package for every model; the
+model with 5G takes sp11-surface-modem as well, the LCD model sp11-surface-lcd.
 - DSP firmware: a unit that runs Fedora's qcom-firmware-extract, and links that give
   its files the names the Denali device tree requests
 - audio: the UCM profile for Fedora's topology with the amplifier gain held at
@@ -82,6 +82,26 @@ sp11-surface-support select the device tree with the modem, a udev rule that kee
 the modem's QMI port from ModemManager, a GNSS feed that passes the modem's
 positions to GeoClue, and a drop-in that makes ModemManager keep the modem across
 a system sleep. Installing it installs sp11-surface-support as well.
+
+%package -n sp11-surface-lcd
+Summary:        Surface Pro 11 with the LCD panel: device tree, GPU and video firmware links, backlight drivers
+License:        GPL-3.0-or-later
+AutoReqProv:    no
+# Installing this package brings sp11-surface-support along, and an upgrade moves both.
+Requires:       sp11-surface-support = %{version}-%{release}
+# The links point at qcom-firmware's files; dracut puts them and the backlight drivers into the initramfs.
+Requires:       qcom-firmware
+Requires:       dracut
+# The LCD model has no modem.
+Conflicts:      sp11-surface-modem
+
+%description -n sp11-surface-lcd
+For the Microsoft Surface Pro 11 with the LCD panel (Snapdragon X Plus X1P64100) only:
+the file that makes sp11-surface-support select the LCD model's device tree, links
+that give the GPU's zap shader and the video firmware, which this model's Windows
+lacks, Qualcomm's files in qcom-firmware, and a dracut policy that puts the panel's
+backlight drivers and those files into the initramfs. Installing it installs
+sp11-surface-support as well.
 
 %prep
 %setup -q
@@ -171,6 +191,16 @@ install -D -m 0755 sp11-gnss-sleep $R/usr/lib/systemd/system-sleep/sp11-gnss
 install -D -m 0644 sp11-gnss-geoclue.conf $R/etc/geoclue/conf.d/90-sp11-gnss.conf
 install -D -m 0644 sp11-gnss.cil $R/usr/share/selinux/packages/sp11-gnss.cil
 install -D -m 0644 sp11-quick-suspend-resume.conf $R/usr/lib/systemd/system/ModemManager.service.d/sp11-quick-suspend-resume.conf
+# sp11-surface-lcd (docs/lcd.md): the file that selects the LCD model's device tree, which sp11-grub-defaults reads
+# after sp11.env; the zap shader and the video firmware, which the LCD model's Windows does not carry (it has the
+# purwa shader, which the secure world refuses on this die), as links outside updates/ to the Qualcomm-signed 8380
+# files in qcom-firmware: the kernel looks in updates/ first, where the firmware tool's package has no file of those
+# names on this model; and the dracut policy for the panel's backlight.
+install -m 0644 sp11-lcd.env $R/etc/sp11/sp11-lcd.env
+install -d $R/usr/lib/firmware/qcom/x1e80100/microsoft/Denali
+ln -s ../../dell/xps13-9345/qcdxkmsuc8380.mbn.xz $R/usr/lib/firmware/qcom/x1e80100/microsoft/Denali/qcdxkmsuc8380.mbn.xz
+ln -s ../../LENOVO/21N1/qcvss8380.mbn.xz $R/usr/lib/firmware/qcom/x1e80100/microsoft/Denali/qcvss8380.mbn.xz
+install -m 0644 91-sp11-lcd.conf $R/usr/lib/dracut/dracut.conf.d/91-sp11-lcd.conf
 
 %check
 # `bash -n A B C` parses only A (B and C become positional parameters): every script on its own.
@@ -211,6 +241,29 @@ if [ $1 -eq 0 ]; then
   if [ -f /boot/grub2/grub.cfg ] && [ -x /usr/libexec/sp11/sp11-grub-defaults ]; then
     /usr/libexec/sp11/sp11-grub-defaults || :
   fi
+fi
+
+%post -n sp11-surface-lcd
+# After a first install on a running system every initramfs is rebuilt: the images built before lack the backlight
+# drivers and the firmware links, and with them the panel stays dark until the root is mounted. This scriptlet marks
+# it in rpm's state directory, the one after the transaction acts on it.
+if [ $1 -eq 1 ] && [ -d /run/systemd/system ]; then
+  touch %{_localstatedir}/lib/rpm-state/sp11-surface-lcd-initramfs || :
+fi
+
+%posttrans -n sp11-surface-lcd
+# The LCD model's device tree (sp11-lcd.env), as sp11-surface-modem's scriptlets apply the modem's.
+if [ -f /boot/grub2/grub.cfg ]; then
+  /usr/libexec/sp11/sp11-grub-defaults || :
+fi
+if [ -e %{_localstatedir}/lib/rpm-state/sp11-surface-lcd-initramfs ]; then
+  rm -f %{_localstatedir}/lib/rpm-state/sp11-surface-lcd-initramfs
+  dracut --regenerate-all --force >/dev/null 2>&1 || :
+fi
+
+%postun -n sp11-surface-lcd
+if [ $1 -eq 0 ] && [ -f /boot/grub2/grub.cfg ] && [ -x /usr/libexec/sp11/sp11-grub-defaults ]; then
+  /usr/libexec/sp11/sp11-grub-defaults || :
 fi
 
 %posttrans
@@ -315,6 +368,15 @@ fi
 /usr/share/selinux/packages/sp11-gnss.cil
 %dir /usr/lib/systemd/system/ModemManager.service.d
 /usr/lib/systemd/system/ModemManager.service.d/sp11-quick-suspend-resume.conf
+
+%files -n sp11-surface-lcd
+%defattr(-,root,root,-)
+/etc/sp11/sp11-lcd.env
+%dir /usr/lib/firmware/qcom/x1e80100/microsoft
+%dir /usr/lib/firmware/qcom/x1e80100/microsoft/Denali
+/usr/lib/firmware/qcom/x1e80100/microsoft/Denali/qcdxkmsuc8380.mbn.xz
+/usr/lib/firmware/qcom/x1e80100/microsoft/Denali/qcvss8380.mbn.xz
+/usr/lib/dracut/dracut.conf.d/91-sp11-lcd.conf
 
 %changelog
 * Sun Sep 13 2026 SP11 build <sp11@localhost> - @VERSION@-1

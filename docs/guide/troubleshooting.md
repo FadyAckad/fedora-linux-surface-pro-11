@@ -43,6 +43,7 @@ tablet mode ([`docs/guide/sensors.md`](sensors.md)). Both list SELinux denials.
 - No mobile network and no GPS on the model with 5G after an update to support 4.5 or later: the modem's files
   are in `sp11-surface-modem`, which that model takes next to the support RPM
   ([`docs/guide/update.md`](update.md), Support RPM); `rpm -q sp11-surface-modem` shows whether it is installed.
+  The LCD model's equivalent is `sp11-surface-lcd`: without it that model starts with the OLED tree.
 - Mobile data (5G SKU): Fedora's provider list offers no APN for some carriers (o2 Germany: set `internet` in
   Settings > Mobile Network). After a wake the connection is back within about 2 s, but only if the profile
   connects automatically (next item; [`docs/modem.md`](../modem.md), Across a sleep).

@@ -69,6 +69,11 @@ version 3 or later (`LICENSE`). Everything third-party is downloaded and package
 - ADSP/CDSP/GPU firmware: proprietary Qualcomm and Microsoft files that Fedora's `qcom-firmware-extract` copies
   from your own Windows installation on the device. Never part of this repository or its packages; see
   [Status and scope](../../README.md#status-and-scope).
+- LCD model: the build's support for it comes from Navi Singh's pull request 4 and Openanonwriter's additions to it,
+  its kernel patches from Dale Whinham, Friedrich Schrödter and Openanonwriter
+  ([`docs/kernel-patches.md`](../kernel-patches.md)). Its GPU shader and video firmware are Qualcomm's files in
+  Fedora's `qcom-firmware` (linux-firmware's copies for the Dell XPS 13 9345 and the Lenovo ThinkPad T14s), which
+  `sp11-surface-lcd` links to.
 
 Upstream files modified during the build, with changes that are not upstream:
 

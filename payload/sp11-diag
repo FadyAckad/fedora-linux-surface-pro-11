@@ -8,7 +8,7 @@ exec >"$out" 2>&1
 sec() { printf '\n===== %s =====\n' "$*"; }
 run() { printf '\n$ %s\n' "$*"; "$@" 2>&1 | head -n "${LINES_MAX:-200}"; }
 
-sec "system"; run uname -r; run uptime; run sh -c "rpm -qa 'kernel*' sp11-surface-support sp11-surface-modem sp11-iptsd bluez | sort"
+sec "system"; run uname -r; run uptime; run sh -c "rpm -qa 'kernel*' sp11-surface-support sp11-surface-modem sp11-surface-lcd sp11-iptsd bluez | sort"
 run cat /proc/cmdline
 run sh -c "tr '\\0' ' ' < /sys/firmware/devicetree/base/compatible; echo"
 # The Wi-Fi board file sp11-wifi-board writes from Fedora's firmware package.
@@ -28,7 +28,7 @@ run ls -l /sys/bus/spi/drivers/mshw0485_touch/ /sys/bus/spi/devices/
 sec "hidraw nodes and their HID parents"
 for h in /sys/class/hidraw/hidraw*; do [ -e "$h" ] || continue; printf '%s -> %s\n' "$(basename "$h")" "$(readlink -f "$h/device")"; done
 for h in /sys/class/hidraw/hidraw*; do [ -e "$h" ] || continue
-  case "$(readlink -f "$h/device")" in */001C:045E:0C83.*)
+  case "$(readlink -f "$h/device")" in */001C:045E:0C80.*|*/001C:045E:0C83.*)
     dev=/dev/$(basename "$h"); sec "SP11 digitizer bridge $dev"
     run udevadm info "$dev"; printf '\n$ %s\n' "/usr/libexec/sp11-iptsd-check-device $dev"
     /usr/libexec/sp11-iptsd-check-device "$dev"; echo "check-device exit: $?"; run ldd /usr/libexec/sp11-iptsd

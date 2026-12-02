@@ -144,3 +144,8 @@ in [`docs/verified.md`](../verified.md).
   checks a font the build has checked; the Windows entry's generator runs without GRUB's script library; the UCM
   expression lives in the matcher file alone. The first boot's initramfs rebuild stays, with its reason stated: it
   brings the package's dracut policy into an initramfs that was built before the package came.
+- 4.10: the LCD model (X1P64100). The pipeline chooses the device tree by chip and panel, as that model reports the
+  non-5G OLED model's SKU, and the spec builds a third package, `sp11-surface-lcd`, for it: the file that selects
+  its tree, links to Fedora's 8380 GPU shader and video firmware, which its Windows lacks, and the backlight drivers
+  in the initramfs ([`docs/lcd.md`](../lcd.md)). `sp11-diag` shows the LCD's digitizer too. On the OLED models only
+  `sp11-diag` and the reading of the add-ons' files change.

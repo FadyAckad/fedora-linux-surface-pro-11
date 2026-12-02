@@ -24,7 +24,7 @@ for n in $KERNEL_PKGS; do
     || die "$n RPM for $KERNEL_ABI missing (run scripts/20-build-kernel.sh)"
   KERNEL_RPMS+=("$r")
 done
-# sp11-surface-support and, for the SKU with 5G, sp11-surface-modem.
+# sp11-surface-support and its add-on: sp11-surface-modem for the SKU with 5G, sp11-surface-lcd for the LCD model.
 SRPMS_LIST=$(support_rpms); mapfile -t SRPMS <<<"$SRPMS_LIST"
 IRPM=$(rpm_of sp11-iptsd);           [ -n "$IRPM" ] || die "sp11-iptsd RPM missing (run scripts/40-build-iptsd-rpm.sh)"
 # From support 4.0 the DSP firmware is the package Fedora's qcom-firmware-extract builds; the live initramfs needs it
@@ -160,7 +160,7 @@ as_root rpm --root "$ROOTFS" "${RPM_VERIFY[@]}" -Uvh --noscripts --replacefiles 
 # shellcheck disable=SC2086
 as_root rpm --root "$ROOTFS" -q $KERNEL_PKGS qcom-x1e-firmware-extracted-x1e80100-microsoft-denali sp11-surface-support sp11-iptsd hexagonrpc libssc iio-sensor-proxy sp11-sensors >/dev/null \
   || die "RPMs not registered in the live root database"
-[ ${#SRPMS[@]} -eq 1 ] || as_root rpm --root "$ROOTFS" -q sp11-surface-modem >/dev/null || die "sp11-surface-modem not registered in the live root database"
+[ ${#SRPMS[@]} -eq 1 ] || as_root rpm --root "$ROOTFS" -q "$(support_addon)" >/dev/null || die "$(support_addon) not registered in the live root database"
 as_root chroot "$ROOTFS" /usr/libexec/sp11/sp11-ucm-apply || die "UCM matcher install failed"
 # The support RPM's trigger on atheros-firmware, skipped by --noscripts: the Wi-Fi board file from the live root's
 # board-2.bin (support 4.7 and later).
@@ -286,7 +286,8 @@ cleanup_mounts; trap - EXIT
 [ -z "$(mounts_under "$ROOTFS")" ] || die "mounts still active under $ROOTFS (they would be packed into the image): $(mounts_under "$ROOTFS" | tr '\n' ' ')"
 as_root install -m 0644 -o "$(id -u)" -g "$(id -g)" "$ROOTFS/boot/vmlinuz-$KERNEL_ABI" "$W/vmlinuz"
 as_root rm -rf "$W/dtb"; as_root install -D -m 0644 -o "$(id -u)" -g "$(id -g)" "$ROOTFS/usr/lib/modules/$KERNEL_ABI/dtb/$SP11_DTB" "$W/dtb/$SP11_DTB"
-[[ $(fdtget -t s "$W/dtb/$SP11_DTB" / compatible) == *microsoft,denali-oled* ]] || die "DTB compatible check failed"
+if [ "$SP11_DTB" = "$SP11_DTB_LCD" ]; then model=denali-lcd; else model=denali-oled; fi
+[[ $(fdtget -t s "$W/dtb/$SP11_DTB" / compatible) == *microsoft,$model* ]] || die "DTB compatible check failed: $SP11_DTB is not microsoft,$model"
 log "live initramfs: $(du -h "$W/initrd" | cut -f1), kernel: $(du -h "$W/vmlinuz" | cut -f1)"
 
 ## 7. Repack the live root as LZMA EROFS with SELinux labels from the root's own file_contexts.

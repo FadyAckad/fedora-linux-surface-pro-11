@@ -330,8 +330,8 @@ until grep -q STEP20-DONE "build/logs/step20-$NEW-rev$REV.log" || ! pgrep -f '^b
 ```
 
 Expected: `kernel <abi>: configuration = Fedora's kernel-core-<new>-<rel>.fc<n> + kernel-local; DTBs
-x1e80100-microsoft-denali-oled.dtb and x1e80100-microsoft-denali-oled-5g.dtb, compatible: ...`, then
-`STEP20-DONE rc=0`.
+x1e80100-microsoft-denali-oled.dtb, x1e80100-microsoft-denali-oled-5g.dtb and x1p64100-microsoft-denali.dtb`,
+then `STEP20-DONE rc=0`.
 
 Step 36 as an installed system with the current support RPM sees it: that RPM reinstalled first, so its
 `%posttrans` writes the menu such a system has (the live root's own menu is Fedora's):

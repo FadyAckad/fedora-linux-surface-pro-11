@@ -20,25 +20,33 @@ self_test() {
   for s in Surface_Pro_with_5G_11th_Edition_2077 Surface_Pro_11th_Edition_2076 Surface_Pro_11th_Edition_For_Business_2085; do
     [[ $s =~ $SP11_SKU_REGEX ]] || { warn "SP11_SKU_REGEX does not match '$s'"; ok=0; }
   done
-  # Only the 5G SKU gets the device tree with the modem.
-  [ "$(dtb_for_sku Surface_Pro_with_5G_11th_Edition_2077)" = "$SP11_DTB_5G" ] \
+  # Only the 5G SKU gets the device tree with the modem; the LCD model, which reports the non-5G OLED SKU, gets its
+  # own by chip and panel; other pairings are refused.
+  [ "$(dtb_for_hardware 'Snapdragon(R) X 12-core X1E80100 @ 3.40 GHz' SDC Surface_Pro_with_5G_11th_Edition_2077)" = "$SP11_DTB_5G" ] \
     || { warn "SP11_SKU_5G_REGEX does not match the 5G SKU"; ok=0; }
   for s in Surface_Pro_11th_Edition_2076 Surface_Pro_11th_Edition_For_Business_2085; do
-    [ "$(dtb_for_sku "$s")" = "$SP11_DTB_OLED" ] || { warn "SP11_SKU_5G_REGEX matches '$s'"; ok=0; }
+    [ "$(dtb_for_hardware 'Snapdragon(R) X 12-core X1E80100 @ 3.40 GHz' SDC "$s")" = "$SP11_DTB_OLED" ] \
+      || { warn "SP11_SKU_5G_REGEX matches '$s'"; ok=0; }
   done
+  [ "$(dtb_for_hardware 'Snapdragon(R) X 10-core X1P64100 @ 3.40 GHz' LGD Surface_Pro_11th_Edition_2076)" = "$SP11_DTB_LCD" ] \
+    || { warn "the X1P64100 with an LGD panel does not take the LCD tree"; ok=0; }
+  ! dtb_for_hardware 'Snapdragon(R) X 10-core X1P64100 @ 3.40 GHz' SDC Surface_Pro_11th_Edition_2076 >/dev/null \
+    || { warn "the X1P64100 with an SDC panel is accepted"; ok=0; }
+  ! dtb_for_hardware 'Snapdragon(R) X 12-core X1E80100 @ 3.40 GHz' LGD Surface_Pro_11th_Edition_2076 >/dev/null \
+    || { warn "the X1E80100 with an LGD panel is accepted"; ok=0; }
   for s in "Microsoft Corporation-Surface-Microsoft Surface Pro with 5G, 11th Edition" \
            "Microsoft Corporation-Surface-Microsoft Surface Pro, 11th Edition"; do
     printf '%s\n' "$s" | grep -Eq "$UCM_SP11_REGEX" || { warn "UCM_SP11_REGEX does not match '$s'"; ok=0; }
   done
   [ "$ok" = 1 ] || die "regex self-test failed; fix sp11.conf (the SKU) or payload/sp11-ucm-matcher.conf (the UCM matcher)"
-  log "regex self-test passed (5G and non-5G SKUs)"
+  log "regex self-test passed (5G and non-5G OLED SKUs, LCD model)"
 }
 
 validate() {
   [[ $SP11_PRODUCT =~ $SP11_PRODUCT_REGEX ]] || die "unsupported product name '$SP11_PRODUCT'"
   [[ $SP11_SKU =~ $SP11_SKU_REGEX ]] || die "unsupported SKU '$SP11_SKU'"
-  [[ $SP11_CPU == *X1E80100* ]] || die "unsupported SoC '$SP11_CPU' (only Snapdragon X Elite X1E80100 is supported)"
-  [ "$SP11_PANEL_VENDOR" = SDC ] || die "panel vendor '$SP11_PANEL_VENDOR' is not Samsung (SDC); only the OLED variant is supported"
+  dtb_for_hardware "$SP11_CPU" "$SP11_PANEL_VENDOR" "$SP11_SKU" >/dev/null \
+    || die "unsupported SoC '$SP11_CPU' with panel '$SP11_PANEL_VENDOR' (supported: X1E80100 with SDC, X1P64100 with LGD)"
   [[ $SP11_BT_MAC =~ ^([0-9A-F]{2}:){5}[0-9A-F]{2}$ ]] || die "invalid Bluetooth address '$SP11_BT_MAC' (set SP11_BT_MAC=XX:XX:XX:XX:XX:XX)"
   [[ $SP11_BT_MAC != 00:00:00:00:* ]] || die "placeholder Bluetooth address '$SP11_BT_MAC'"
   printf '%s\n' "$SP11_UCM_DMI_INFO" | grep -Eq "$UCM_SP11_REGEX" \
@@ -81,7 +89,7 @@ if [ -z "$SP11_BT_MAC" ]; then
 fi
 SP11_BT_MAC=$(printf '%s' "$SP11_BT_MAC" | tr 'a-f-' 'A-F:')
 SP11_UCM_DMI_INFO="${SP11_BOARD_VENDOR}-${SP11_FAMILY}-${SP11_BOARD_NAME}"
-SP11_DTB_SELECTED=$(dtb_for_sku "$SP11_SKU")
+SP11_DTB_SELECTED=$(dtb_for_hardware "$SP11_CPU" "$SP11_PANEL_VENDOR" "$SP11_SKU" || true)
 
 validate
 
@@ -104,6 +112,6 @@ log "product: $SP11_PRODUCT"
 log "SKU:     $SP11_SKU"
 log "SoC:     $SP11_CPU"
 log "panels:  $(printf '%s' "$PANELS" | tr '\n' ';')"
-log "panel:   $SP11_PANEL_VENDOR (OLED) -> DTB $SP11_DTB_SELECTED"
+log "panel:   $SP11_PANEL_VENDOR -> DTB $SP11_DTB_SELECTED"
 log "BT MAC:  $SP11_BT_MAC"
 log "wrote $HARDWARE_ENV"

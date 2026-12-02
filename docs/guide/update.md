@@ -23,6 +23,14 @@ sudo dnf install ./sp11-surface-support-<version>-1.fc<release>.aarch64.rpm ./sp
 Without it that model starts with the device tree without the modem; the support RPM names the missing package
 when it is installed there.
 
+The LCD model takes `sp11-surface-lcd` the same way, from 4.10 on: it selects that model's device tree, links the
+GPU shader and the video firmware its Windows lacks to Fedora's copies and puts the backlight drivers into the
+initramfs, which it rebuilds when it is first installed ([`docs/lcd.md`](../lcd.md)):
+
+```bash
+sudo dnf install ./sp11-surface-support-<version>-1.fc<release>.aarch64.rpm ./sp11-surface-lcd-<version>-1.fc<release>.aarch64.rpm
+```
+
 The package regenerates the GRUB menu itself. Upgrading `sp11-iptsd` the same way restarts the pen daemon. Rebuild
 the ISO afterwards so new installations get the same version. What each version changed:
 [`docs/guide/support-rpm-history.md`](support-rpm-history.md).
@@ -47,7 +55,7 @@ sudo dnf install ./kernel{,-core,-modules-core,-modules,-modules-extra}-<version
 
 The new kernel gets its own boot entry with the Denali DTB and the kernel arguments, and becomes the default; the
 previous kernel stays in the GRUB menu. On the model with 5G, `sp11-surface-modem` gives the new entry the device
-tree with the modem.
+tree with the modem, on the LCD model `sp11-surface-lcd` that model's tree.
 
 dnf keeps at most three kernels per package name (`installonly_limit`) and removes the oldest one, never the
 running one, in the transaction that installs a fourth. Check `df -h /boot` before installing another kernel; each

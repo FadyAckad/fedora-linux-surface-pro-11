@@ -28,7 +28,9 @@ bullet is in the working note it names.
   [`docs/display.md`](../display.md).
 - Device tree: `qcom/x1e80100-microsoft-denali-oled.dtb` from the kernel package, on the 5G SKU
   `qcom/x1e80100-microsoft-denali-oled-5g.dtb`, the same tree with the modem on PCIe 5 (selected by the package
-  `sp11-surface-modem`; the ISO build chooses by the unit's SKU).
+  `sp11-surface-modem`), and on the LCD model `qcom/x1p64100-microsoft-denali.dtb` (selected by
+  `sp11-surface-lcd`). The ISO build chooses by the chip and the panel, as the LCD model reports the non-5G OLED
+  model's SKU, then by the SKU ([`docs/lcd.md`](../lcd.md)).
   It is loaded explicitly everywhere: GRUB `devicetree` on the live media, `GRUB_DEVICETREE` in every boot entry
   through the kernel-install plugin `15-sp11-surface.install`, because Fedora's automatic selection
   (`kernel-uki-dtbloader`) matches none of this SKU's SMBIOS hardware IDs. [`docs/hardware.md`](../hardware.md),
@@ -89,11 +91,14 @@ bullet is in the working note it names.
   [`docs/fedora-media.md`](../fedora-media.md).
 - Firmware: Fedora's `qcom-firmware-extract` copies it from Windows on the device, so no package carries Windows'
   files; the support RPM runs the tool while the firmware is missing and links the DSPs' device-tree images to the
-  names the Denali device tree requests. [`docs/hardware.md`](../hardware.md).
+  names the Denali device tree requests. The LCD model's Windows has the purwa zap shader, which the hardware
+  refuses, and no video firmware of its own: `sp11-surface-lcd` links Qualcomm's 8380 files from Fedora's
+  `qcom-firmware` instead. [`docs/hardware.md`](../hardware.md), [`docs/lcd.md`](../lcd.md).
 - Initramfs: the DSP firmware and the Adreno microcode go into every initramfs, the live one included, so that
   the DSP starts before the root is looked for; the ISO carries the firmware package step 32 builds. No rescue
-  image: Fedora's rescue entry would name a device-tree directory that does not exist.
-  [`docs/fedora-media.md`](../fedora-media.md).
+  image: Fedora's rescue entry would name a device-tree directory that does not exist. On the LCD model the panel's
+  backlight drivers go in as well, or the panel stays dark until the root is mounted, the passphrase prompt
+  included. [`docs/fedora-media.md`](../fedora-media.md).
 - Live image: repacked as LZMA EROFS with the source image's file times (`mkfs.erofs --mkfs-time`), because `-T`
   alone stamps every file with the build time, which the installer then copies onto the installed system.
   [`docs/fedora-media.md`](../fedora-media.md).

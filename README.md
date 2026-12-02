@@ -4,10 +4,11 @@
 
 This repository builds a Fedora 45 installer for the Microsoft Surface Pro, 11th Edition with the OLED panel, the
 Snapdragon X Elite tablet, including its 5G model. It is for owners of that tablet who want Fedora next to Windows.
-There is no ISO to download: the image contains firmware and sensor files copied from your own Windows
-installation, so you build it yourself, on the Surface, in WSL. The build downloads the kernel, the support
-package, the sensor libraries and the HDR library, built from this repository's sources on Fedora's Copr service;
-a kernel revision of your own builds on the Surface in about an hour.
+The build also takes the LCD model with the Snapdragon X Plus X1P64100, which this project has no unit of; its
+owners' reports are in [`docs/lcd.md`](docs/lcd.md). There is no ISO to download: the image contains firmware and
+sensor files copied from your own Windows installation, so you build it yourself, on the Surface, in WSL. The build
+downloads the kernel, the support package, the sensor libraries and the HDR library, built from this repository's
+sources on Fedora's Copr service; a kernel revision of your own builds on the Surface in about an hour.
 
 What you get: Fedora's own kernel rebuilt with the community's Surface Pro 11 patches, a support package with the
 device's firmware and settings, the pen daemon, the sensor stack, and Fedora's live ISO remastered with all of it,
@@ -20,7 +21,7 @@ for the Workstation or the KDE Plasma Desktop edition. How the pieces fit, and t
 |---|---|
 | Fedora | 45 (compose 1.4), Workstation or KDE Plasma Desktop |
 | Kernel | Fedora's `kernel-7.3.6-300.fc45`, SP11 revision 2 (`7.3.6-300.sp11.2.fc45.aarch64`) |
-| Support RPM (`sp11-surface-support`; the model with 5G takes `sp11-surface-modem` as well) | 4.9 |
+| Support RPM (`sp11-surface-support`; the model with 5G takes `sp11-surface-modem` as well, the LCD model `sp11-surface-lcd`) | 4.10 |
 | Signed boot image for Secure Boot (`sp11-kernel-secureboot`, optional, built with your own key) | 7.3.6-300.sp11.2.2, with the boot stub `262.1-sp11.1` |
 | Pen daemon (`sp11-iptsd`) | 3.1.0-5.sp11 |
 | Sensors stack | hexagonrpc 0.5.0-8, libssc 0.4.4-3, iio-sensor-proxy 3.9-3.sp11.2, sp11-sensors 1.16 |
@@ -103,14 +104,21 @@ confirmed on 2026-10-08 with kernel revision 11 (7.2.9); the results by date are
 - Tested only on the 5G OLED SKU. The hardware checks also accept the non-5G OLED SKUs
   (`Surface_Pro_11th_Edition_2076`, `Surface_Pro_11th_Edition_For_Business_2085`), which share the firmware; the
   build gives them the OLED device tree without the modem and leaves the modem's files out of their support RPM.
-  No build from one has been reported. The X1P64100 LCD variant uses a different device tree and is rejected.
+  No build from one has been reported.
+- The X1P64100 LCD model reports the non-5G OLED model's SKU, so the build tells them apart by the chip and the
+  panel. It gives the LCD model its own device tree and `sp11-surface-lcd`, which links the GPU shader and the video
+  firmware its Windows lacks to Fedora's copies and puts the backlight drivers into the initramfs. Owners of two LCD
+  units reported the display, brightness, touch and pen, sensors, audio, cameras, Wi-Fi, Bluetooth, sleep, USB-C
+  and hardware video working on images they built from the changes this support comes from
+  ([`docs/lcd.md`](docs/lcd.md)).
 - Secure Boot must be disabled for the installer: the kernel is a rebuild of Fedora's kernel package and carries
   no Secure Boot signature. An installed system can run with it enabled once you sign a boot image with a key of
   your own
   ([`docs/guide/secure-boot.md`](docs/guide/secure-boot.md)).
 - Windows must stay on the device: the build reads the hardware identity, the built-in radio's Bluetooth address,
-  the ADSP/CDSP/GPU/video firmware and the sensor configuration and registry from it. Without the firmware an
-  installed system has no audio, battery reporting, GPU acceleration or hardware video decoding.
+  the ADSP/CDSP/GPU/video firmware (on the LCD model the GPU shader and the video firmware are Fedora's) and the
+  sensor configuration and registry from it. Without the firmware an installed system has no audio, battery
+  reporting, GPU acceleration or hardware video decoding.
 - The ISO and the firmware and sensors RPMs contain proprietary Qualcomm and Microsoft files copied from your own
   Windows installation. Do not redistribute them; point other people to this repository instead.
 
@@ -146,10 +154,11 @@ write it to a USB stick and install: [`docs/guide/install.md`](docs/guide/instal
 
 ## Reporting results
 
-The hardware checks accept the non-5G OLED SKUs, but no build from one has been reported. If you build or install
-on another unit, open an issue with the SKU, the ISO's name, which rows of the table worked, and for anything that
-did not, the output of `sudo /usr/libexec/sp11/sp11-diag`. That file names your Bluetooth controller and devices by
-address; remove them before posting if you prefer.
+The hardware checks accept the non-5G OLED SKUs, but no build from one has been reported, and this project cannot
+test the LCD model. If you build or install on another unit, open an issue with the SKU, the model (OLED or LCD),
+the ISO's name, which rows of the table worked, and for anything that did not, the output of
+`sudo /usr/libexec/sp11/sp11-diag`. That file names your Bluetooth controller and devices by address; remove them
+before posting if you prefer.
 
 ## Documentation
 

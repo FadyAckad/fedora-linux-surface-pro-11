@@ -131,21 +131,29 @@ submodule_pin() {
   log "$name @ ${commit:0:12}$([ -f "$(git -C "$dir" rev-parse --git-path shallow)" ] && echo ' (shallow)')"
 }
 
-# The device tree for a SKU: the 5G SKU's carries its modem, the others keep the OLED tree (sp11.conf).
-dtb_for_sku() {
-  if [[ $1 =~ $SP11_SKU_5G_REGEX ]]; then echo "$SP11_DTB_5G"; else echo "$SP11_DTB_OLED"; fi
+# dtb_for_hardware CPU PANEL SKU — the unit's device tree (sp11.conf): the X1P64100 with an LG Display panel takes
+# the LCD tree; the X1E80100 with a Samsung panel the 5G tree on the SKU with 5G, the OLED tree otherwise. The SKU
+# alone cannot tell the non-5G OLED model from the LCD model, which report the same one. Returns 1 for any other
+# pairing.
+dtb_for_hardware() {
+  if [[ $1 =~ $SP11_SOC_LCD_REGEX ]] && [ "$2" = "$SP11_PANEL_LCD" ]; then echo "$SP11_DTB_LCD"
+  elif [[ $1 =~ $SP11_SOC_OLED_REGEX ]] && [ "$2" = "$SP11_PANEL_OLED" ]; then
+    if [[ $3 =~ $SP11_SKU_5G_REGEX ]]; then echo "$SP11_DTB_5G"; else echo "$SP11_DTB_OLED"; fi
+  else return 1; fi
 }
 
 load_hardware() {
   [ -f "$HARDWARE_ENV" ] || die "missing $HARDWARE_ENV (run scripts/05-detect-hardware.sh)"
   # shellcheck source=/dev/null
   . "$HARDWARE_ENV"
-  # The device tree follows the SKU (dtb_for_sku). A hardware.env written before that choice recorded the OLED
-  # tree for every SKU.
-  local dtb
-  dtb=$(dtb_for_sku "$SP11_SKU")
+  # The device tree follows chip, panel and SKU (dtb_for_hardware). A hardware.env written before that choice
+  # recorded the OLED tree for every SKU; one that holds only the SKU, as the kernel workflow's signing job writes
+  # it, is an OLED unit's.
+  local dtb cpu=${SP11_CPU:-X1E80100} panel=${SP11_PANEL_VENDOR:-SDC}
+  dtb=$(dtb_for_hardware "$cpu" "$panel" "$SP11_SKU") \
+    || die "unsupported hardware in $HARDWARE_ENV: SoC '$cpu' with panel '$panel'"
   if [ "${SP11_DTB_SELECTED:-}" != "$dtb" ]; then
-    log "$HARDWARE_ENV selects ${SP11_DTB_SELECTED:-no device tree}; SKU $SP11_SKU takes $dtb"
+    log "$HARDWARE_ENV selects ${SP11_DTB_SELECTED:-no device tree}; $cpu, $panel and $SP11_SKU take $dtb"
     SP11_DTB_SELECTED="$dtb"
   fi
   SP11_DTB="$dtb"
@@ -354,11 +362,20 @@ mock_chain() {
 # Newest RPM of a package in $RPM_DIR, or empty. Never fails: callers test the result themselves.
 rpm_of() { ls -t "$RPM_DIR/$1"-[0-9]*.rpm 2>/dev/null | head -1 || true; }
 
-# support_rpms — the support packages this unit takes, one path per line: sp11-surface-support and, for the SKU with
-# 5G, sp11-surface-modem (step 30 builds both from every build). Needs load_hardware; dies when one is missing.
+# support_addon — the support RPM's add-on package for this unit's device tree: sp11-surface-modem for the SKU with
+# 5G, sp11-surface-lcd for the LCD model, nothing for the other OLED SKUs. Needs load_hardware.
+support_addon() {
+  case "$SP11_DTB" in
+    "$SP11_DTB_5G") echo sp11-surface-modem ;;
+    "$SP11_DTB_LCD") echo sp11-surface-lcd ;;
+  esac
+}
+
+# support_rpms — the support packages this unit takes, one path per line: sp11-surface-support and its add-on
+# (support_addon; step 30 builds all three from every build). Needs load_hardware; dies when one is missing.
 support_rpms() {
   local n r
-  for n in sp11-surface-support $([ "$SP11_DTB" != "$SP11_DTB_5G" ] || echo sp11-surface-modem); do
+  for n in sp11-surface-support $(support_addon); do
     r=$(rpm_of "$n"); [ -n "$r" ] || die "no $n RPM in $RPM_DIR (run scripts/30-build-support-rpm.sh)"
     printf '%s\n' "$r"
   done

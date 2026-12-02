@@ -26,7 +26,8 @@ What each file is, for a user: `docs/guide/layout.md`. What matters to the pipel
   and libdisplay-info in a pair of projects of their own (Packages channel); `copr-lib.sh` holds the Copr
   functions the three channel scripts and step 12 read.
 - `payload/`: the support RPM's payload, installed under `/usr/libexec/sp11`, `/etc/grub.d` and `/usr/lib/...`
-  (the modem rule and GNSS feed go into `sp11-surface-modem`, the second package of its spec, `docs/modem.md`);
+  (the modem rule and GNSS feed go into `sp11-surface-modem`, the second package of its spec, `docs/modem.md`;
+  `91-sp11-lcd.conf` into `sp11-surface-lcd`, the third, `docs/lcd.md`);
   `kernel-local`, a build input of step 20 and part of
   `KERNEL_SP11_REV` (the patch set itself is the kernel fork's, the submodule `linux-sp11` below); `sensors/`
   (`sp11-sensors`' payload, hexagonrpc's sysusers entry and udev rule, the libssc and iio-sensor-proxy patches, the
@@ -56,9 +57,11 @@ never touches the host.
 - Installs the support RPM on both paths it reaches a machine: `dnf upgrade` (`rpm -U` with scriptlets) and the
   ISO build (`rpm -U --noscripts` plus the helper runs). After step 50 the live root carries that RPM, so the
   upgrade is a reinstall with `--replacepkgs`; `SUPPORT_PREVIOUS_RPM=<rpm>` installs that build first.
-- The set under test is the one the unit of `build/hardware.env` takes: `sp11-surface-support` and, for the SKU
-  with 5G, `sp11-surface-modem`. On the update path the modem package then goes and comes back (comes and goes on
-  the other SKUs), so every run checks both sets and both changes between them.
+- The set under test is the one the unit of `build/hardware.env` takes: `sp11-surface-support` and its add-on,
+  `sp11-surface-modem` for the SKU with 5G, `sp11-surface-lcd` for the LCD model (`support_addon` in `lib.sh`). On
+  the update path the unit's add-on then goes, the other comes and goes (the two conflict) and the unit's comes
+  back, so every run checks every set and the changes between them (2026-12-02: 130 checks on the 5G unit from
+  4.9).
 - Both paths plant a marker in the Wi-Fi board file's place before the install and want it replaced by a verbatim
   piece of the root's own `board-2.bin`: by the package's trigger on the update path, by the helper's run on the
   live path, as step 50 does.
@@ -71,7 +74,8 @@ never touches the host.
   `sp11-ucm-apply` places, the root's own dnf on the two repository overrides (a repository named as
   `dnf copr enable` names the Copr projects' may offer kernel packages, Fedora's may not), its udev, systemd,
   PipeWire and GRUB reading the package's rule, units, filter and generator block, the tools' own runs, and with
-  and without `sp11-surface-modem` the device tree in `/etc/default/grub` and the feed's policy module.
+  and without each add-on the device tree in `/etc/default/grub`, the feed's policy module, and the LCD
+  package's firmware links reaching `qcom-firmware`'s files in the root.
 - It no longer greps a shipped file for a line the payload holds, tests for files that versions before 4.3
   removed, or repeats the spec's `%check` and step 30's checks of the two packages. One such check stays: the
   amplifier gain of the two sequences, the speakers' only protection. 111 checks from 4.8 (2026-12-02), where the
@@ -90,10 +94,13 @@ never touches the host.
 - After an ISO build, pass the support RPM the live root carries as `SUPPORT_PREVIOUS_RPM`: its reinstall's
   `%posttrans` writes the menu an installed system has; `20-grub.install` regenerates it only when
   `/etc/kernel/cmdline` is older than `/etc/default/grub`, and the SP11 plugin rewrites that file first.
-- The entry's device tree is the one the unit's SKU takes (`load_hardware`): the step installs that SKU's support
-  packages, each unless the root carries it, and then removes and installs `sp11-surface-modem` (the reverse on
-  the other SKUs) to see the entry follow it (2026-12-01: 47 checks, the entry of 7.3.6 revision 2 on the OLED
-  tree without the package and back on the 5G tree with it).
+- The entry's device tree is the one the unit takes (`load_hardware`): the step installs the unit's support
+  packages, each unless the root carries it, and then lets the add-ons go and come as step 35 does, to see the
+  entry follow them (2026-12-02: 53 checks, the entry of 7.3.6 revision 2 from the 5G tree to the OLED tree, the
+  LCD tree and back).
+- A live root built for another unit leaves its own traces: on the root of the 5G unit's ISO the GNSS feed's
+  policy module is loaded, which step 35's live path (`--noscripts`) does not remove, so a run for the LCD model
+  there fails that one check (2026-12-02).
 - `kernel-install` exits non-zero in the chroot (`95-set-boot-entry.install` wants an initramfs the previous
   kernel's entry lacks), so the script judges by the entry, as the RPM's `%posttrans` does with `|| :`; that
   plugin turns `tmp_saved_entry` into `saved_entry`, so a kernel without an initramfs never becomes the default.
@@ -451,7 +458,8 @@ step 12 (Download step).
   with an NTFS partition, and `mount`, `umount`, `dislocker` and `dracut` as no-ops. The tool's `rpm` copies the
   package out, and its `rpmbuild` gets `--target aarch64`. The package is versioned by its build date, as on a
   device, and step 32 replaces the older one in `build/rpms/`. Its output equals the device's run line for line
-  (2026-11-30).
+  (2026-11-30). On the LCD model the package lacks the 8380 zap shader and video image, which `sp11-surface-lcd`
+  links to Fedora's, and step 32 does not ask for them (`docs/lcd.md`).
 - Step 50 caches the extracted live image as `build/work/iso/live.erofs`, keyed to its source ISO by the
   `live.erofs.source` stamp, and asserts the root's `VERSION_ID` equals `FEDORA_RELEASE`.
 - `fetch()` in `lib.sh` resumes into `DEST.part` across attempts; curl's own `--retry` restarts from byte zero and

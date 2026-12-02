@@ -1,7 +1,7 @@
 #!/usr/bin/bash
 # Step 12: take from Copr the packages this checkout pins, so that the steps which build them find them in
 # build/rpms and only check them (docs/pipeline.md, Download step):
-#   the kernel's packages (step 20) and the support RPM's two (step 30), from the kernel's beta project, where every
+#   the kernel's packages (step 20) and the support RPM's three (step 30), from the kernel's beta project, where every
 #   version is built first; the stable project's copies carry another signature, and the signed image is tied to
 #   the checksum of the beta project's kernel-core file
 #   the packages channel's: libssc, hexagonrpc and iio-sensor-proxy (step 45) and libdisplay-info (step 47), from
@@ -31,14 +31,17 @@ fi
 ## 2. The support RPM
 SVR=$(support_vr)
 SUPPORT_FILES=("sp11-surface-support-$SVR.fc$FEDORA_RELEASE.$FEDORA_ARCH.rpm"
-               "sp11-surface-modem-$SVR.fc$FEDORA_RELEASE.$FEDORA_ARCH.rpm")
-if [ -s "$RPM_DIR/${SUPPORT_FILES[0]}" ] && [ -s "$RPM_DIR/${SUPPORT_FILES[1]}" ]; then log "support $SVR: in $RPM_DIR"
+               "sp11-surface-modem-$SVR.fc$FEDORA_RELEASE.$FEDORA_ARCH.rpm"
+               "sp11-surface-lcd-$SVR.fc$FEDORA_RELEASE.$FEDORA_ARCH.rpm")
+have=1; for f in "${SUPPORT_FILES[@]}"; do [ -s "$RPM_DIR/$f" ] || have=""; done
+if [ -n "$have" ]; then log "support $SVR: in $RPM_DIR"
 else
   find_build "$BETA" sp11-surface-support "$SVR" succeeded
   if [ ${#BUILD[@]} -gt 0 ]; then
     log "support $SVR: taking Copr build ${BUILD[0]} of $BETA"
     fetch_files "${BUILD[0]}" "$WORK_DIR/copr-${BUILD[0]}" "${SUPPORT_FILES[@]}"
-    rm -f "$RPM_DIR"/sp11-surface-support-[0-9]*.rpm "$RPM_DIR"/sp11-surface-modem-[0-9]*.rpm
+    rm -f "$RPM_DIR"/sp11-surface-support-[0-9]*.rpm "$RPM_DIR"/sp11-surface-modem-[0-9]*.rpm \
+      "$RPM_DIR"/sp11-surface-lcd-[0-9]*.rpm
     for f in "${SUPPORT_FILES[@]}"; do install -m 0644 "$WORK_DIR/copr-${BUILD[0]}/$f" "$RPM_DIR/"; done
   else log "support $SVR: no finished build in $BETA; step 30 builds it"; fi
 fi

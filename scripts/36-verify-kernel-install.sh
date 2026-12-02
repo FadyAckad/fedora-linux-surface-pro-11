@@ -6,9 +6,10 @@
 #   entry with the Denali DTB and the SP11 arguments and make it the saved default; dracut builds the initramfs;
 #   the support RPM's %posttrans (installed next, as one dnf transaction would; skipped when the live root already
 #   carries that version, as dnf leaves an installed package out; SUPPORT_PREVIOUS_RPM=<rpm> installs that version
-#   first) regenerates the menu. The support RPM is the set this unit takes: sp11-surface-support and, for the SKU
-#   with 5G, sp11-surface-modem, each installed unless the root carries it; the new kernel's entry then follows
-#   that package as it goes and comes back (comes and goes on the other SKUs). The DSP firmware package goes in
+#   first) regenerates the menu. The support RPM is the set this unit takes: sp11-surface-support and its add-on
+#   (sp11-surface-modem for the SKU with 5G, sp11-surface-lcd for the LCD model), each installed unless the root
+#   carries it; the new kernel's entry then follows the add-ons as the unit's goes and comes back and the other
+#   comes and goes. The DSP firmware package goes in
 #   before it, the one Fedora's qcom-firmware-extract builds on a device: from support 4.0 on the initramfs takes
 #   the firmware from there. By default step 32's build of it; FIRMWARE_RPM=<rpm> names another (the verify job's
 #   stand-in).
@@ -19,7 +20,7 @@
 # kernel-core .sp11 build), so after a full pipeline run (step 50 installs the new kernel there) this step does not
 # apply; it is for a kernel built for an existing installation.
 . "$(dirname "$0")/lib.sh"
-# The entry's device tree is the one this unit's SKU takes (load_hardware: the 5G SKU's carries its modem).
+# The entry's device tree is the one this unit takes (load_hardware: by chip, panel and SKU).
 load_hardware
 require_cmd rpm losetup findmnt lsinitrd grub2-editenv
 
@@ -31,8 +32,11 @@ for n in $KERNEL_PKGS; do
   KRPMS+=("$r")
 done
 SRPMS_LIST=$(support_rpms); mapfile -t SRPMS <<<"$SRPMS_LIST"; SRPM=${SRPMS[0]}
-MRPM=$(rpm_of sp11-surface-modem)
-[ -n "$MRPM" ] || die "no sp11-surface-modem RPM in $RPM_DIR (run scripts/30-build-support-rpm.sh)"
+declare -A ADDON_RPM ADDON_DTB=([sp11-surface-modem]=$SP11_DTB_5G [sp11-surface-lcd]=$SP11_DTB_LCD)
+for n in sp11-surface-modem sp11-surface-lcd; do
+  ADDON_RPM[$n]=$(rpm_of "$n")
+  [ -n "${ADDON_RPM[$n]}" ] || die "no $n RPM in $RPM_DIR (run scripts/30-build-support-rpm.sh)"
+done
 BASE="$WORK_DIR/iso/rootfs"
 as_root test -d "$BASE/usr/lib/modules" \
   || die "no extracted live root at $BASE (run scripts/50-build-iso.sh first, then rerun this step)"
@@ -92,7 +96,7 @@ out=$(/usr/bin/grub2-mkrelpath.real "$@" 2>/dev/null) && { printf '%s\n' "$out";
 p=${1:-/}; printf '%s\n' "${p#/boot}"
 STUB
 as_root chmod 0755 "$M/usr/bin/grub2-probe" "$M/usr/bin/grub2-mkrelpath"
-as_root cp "${KRPMS[@]}" "$SRPM" "$MRPM" "$M/tmp/"
+as_root cp "${KRPMS[@]}" "$SRPM" "${ADDON_RPM[@]}" "$M/tmp/"
 
 # The state of an installed system before the update: a machine id, Anaconda's /etc/kernel/cmdline (the SP11
 # arguments are what the plugin has to add), and a boot entry for the kernel already installed. That entry is
@@ -207,24 +211,29 @@ if ! as_root grep -qx "  set gfxmode=$GRUB_GFXMODE_VALUE" "$M/boot/grub2/grub.cf
     as_root cat -A "$M/tmp/grub.cfg.check.new" | nl -ba | sed 's/^/    refused: /' >&2
   fi
 fi
-# A boot entry keeps the device tree it was written with: sp11-grub-defaults moves it when the package comes or goes.
-modem_change() {  # present|absent
-  local dtb=$SP11_DTB_5G
-  if [ "$1" = present ]; then
-    in_root /usr/bin/rpm -U --define '_pkgverify_level none' "/tmp/${MRPM##*/}" >"$T/rpm-modem.log" 2>&1 \
-      || { cat "$T/rpm-modem.log" >&2; die "rpm -U of ${MRPM##*/} failed in the chroot"; }
+# A boot entry keeps the device tree it was written with: sp11-grub-defaults moves it when an add-on comes or goes.
+addon_change() {  # NAME present|absent
+  local dtb=${ADDON_DTB[$1]}
+  if [ "$2" = present ]; then
+    in_root /usr/bin/rpm -U --define '_pkgverify_level none' "/tmp/${ADDON_RPM[$1]##*/}" >"$T/rpm-addon.log" 2>&1 \
+      || { cat "$T/rpm-addon.log" >&2; die "rpm -U of ${ADDON_RPM[$1]##*/} failed in the chroot"; }
   else
     dtb=$SP11_DTB_OLED
-    in_root /usr/bin/rpm -e sp11-surface-modem >"$T/rpm-modem.log" 2>&1 \
-      || { cat "$T/rpm-modem.log" >&2; die "rpm -e sp11-surface-modem failed in the chroot"; }
+    in_root /usr/bin/rpm -e "$1" >"$T/rpm-addon.log" 2>&1 \
+      || { cat "$T/rpm-addon.log" >&2; die "rpm -e $1 failed in the chroot"; }
   fi
-  log "sp11-surface-modem $1: the entry and /etc/default/grub"
+  log "$1 $2: the entry and /etc/default/grub"
   check as_root grep -qx "devicetree /dtb-$KERNEL_ABI/$dtb" "$ENTRY"
   check as_root sh -c "[ \"\$(grep -c '^devicetree ' '$ENTRY')\" = 1 ]"
   check as_root grep -qx "GRUB_DEVICETREE=\"$dtb\"" "$M/etc/default/grub"
 }
-if [ "$SP11_DTB" = "$SP11_DTB_5G" ]; then modem_change absent; modem_change present
-else modem_change present; modem_change absent; fi
+# The unit's add-on goes, the other comes and goes, and the unit's comes back: the two conflict.
+UNIT_ADDON=$(support_addon)
+[ -z "$UNIT_ADDON" ] || addon_change "$UNIT_ADDON" absent
+for n in sp11-surface-modem sp11-surface-lcd; do
+  [ "$n" = "$UNIT_ADDON" ] || { addon_change "$n" present; addon_change "$n" absent; }
+done
+[ -z "$UNIT_ADDON" ] || addon_change "$UNIT_ADDON" present
 log "the SELinux configuration Fedora's kernel boots with"
 check as_root grep -qx 'SELINUX=enforcing' "$M/etc/selinux/config"
 check as_root sh -c "! grep -qw selinux=0 '$ENTRY'"

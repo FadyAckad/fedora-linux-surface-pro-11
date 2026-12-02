@@ -39,9 +39,9 @@ holds no profile); mobile data on 2026-10-29 with a nano-SIM.
   it took the modem's power in every deep sleep (7.2.11 revisions 4 to 8). Now the modem keeps its power through a
   sleep (Across a sleep).
 - An installed system boots the tree while `sp11-surface-modem` is installed (The package). In the pipeline
-  `SP11_DTB` follows the SKU in `load_hardware` (`docs/hardware.md`), and step 20 checks that PCIe 5 is enabled in
-  the 5G tree and disabled in the OLED tree. `load_hardware` takes the SKU's tree over another one recorded in
-  `build/hardware.env` (one written before this choice records the OLED tree) and says so.
+  `SP11_DTB` follows chip, panel and SKU in `load_hardware` (`docs/hardware.md`), and step 20 checks that PCIe 5 is
+  enabled in the 5G tree and disabled in the OLED and LCD trees. `load_hardware` takes the unit's tree over another
+  one recorded in `build/hardware.env` (one written before this choice records the OLED tree) and says so.
 - With the modem up, no RPMh power-domain or interconnect provider waits for `sync_state`.
 
 ## The package
@@ -52,7 +52,7 @@ holds no profile); mobile data on 2026-10-29 with a nano-SIM.
 - It holds `/etc/sp11/sp11-modem.env`, which names the 5G tree, `77-sp11-modem.rules`, ModemManager's drop-in and
   the GNSS feed with its socket, service, sleep hook, GeoClue drop-in and policy module (`docs/gnss.md`). It
   requires `sp11-surface-support` of its own version and release: dnf asked for it alone installs both, and an
-  upgrade moves both.
+  upgrade moves both. From 4.10 it conflicts with the LCD model's add-on, `sp11-surface-lcd` (`docs/lcd.md`).
 - `sp11-grub-defaults` reads `sp11-modem.env` after `sp11.env`, writes the tree as `GRUB_DEVICETREE` and sets the
   `devicetree` line of every boot entry whose kernel has that tree under `/boot/dtb-<version>/`: Fedora's
   `20-grub.install` writes the line only when a kernel is installed. The package's `%posttrans` runs the helper,

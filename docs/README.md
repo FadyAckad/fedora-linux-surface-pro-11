@@ -21,6 +21,10 @@ Read the note named below before working on its area.
 - `docs/hardware.md`: the tested unit and how the build identifies it, firmware, audio, Wi-Fi, Bluetooth, pen,
   power supplies, video codec, USB-C, the TPM, the DSP on the live media, the Windows GRUB entry, the Bluetooth
   pairings shared with Windows. Read before anything that depends on the device.
+- `docs/lcd.md`: the LCD model (X1P64100), which the project has no unit of: how the build tells it from the OLED
+  models, its device tree, the package `sp11-surface-lcd` (firmware links to Fedora's copies, backlight drivers in
+  the initramfs), what its owners reported. Read before touching the tree choice (`dtb_for_hardware`) or
+  `sp11-surface-lcd`.
 - `docs/sleep.md`: deep sleep and its wake sources, what kept the memory awake and the drain measured, the wakes
   without a wake interrupt, the power key under KDE, what a wake costs until the panel is lit. Read before touching
   sleep or power.
