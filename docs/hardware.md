@@ -519,6 +519,8 @@ Windows. Sleep and its wake sources: `docs/sleep.md`. The 5G modem: `docs/modem.
   `arm64-efi/chain.mod` at `insmod chain` and answered `chainloader` with `can't find command`; 2.12-83 read no
   file and ran the command.
 - The copied module serves 2.12-81 and loads only with Secure Boot off (`docs/secure-boot.md`).
+- From 4.9 the generator runs without GRUB's script library, whose catalogs do not hold its one message. On the
+  device grub2-mkconfig wrote `grub.cfg` with it byte for byte as with 4.8's (2026-12-02).
 
 ## Bluetooth pairings shared with Windows
 
