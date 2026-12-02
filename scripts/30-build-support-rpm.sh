@@ -1,5 +1,5 @@
 #!/usr/bin/bash
-# Step 4: build the support RPM's two packages from one spec (rpm/sp11-surface-support.spec.in, whose descriptions
+# Step 30: build the support RPM's two packages from one spec (rpm/sp11-surface-support.spec.in, whose descriptions
 # list what they hold): sp11-surface-support, the same for every SKU, and sp11-surface-modem for the model with 5G.
 # Both packages come out of every build, whatever the SKU of the unit it runs for.
 # The step packs the sources and renders the spec; the spec builds and installs every file (the font and the
@@ -12,17 +12,17 @@ require_cmd rpmbuild tar gzip
 # Bump with every change to the payload: the files under payload/ the spec installs, the spec template, the build
 # helpers and the sp11.conf values rendered into sp11.env and the spec. `dnf upgrade` acts on the version alone, so
 # the guard below refuses to rebuild the same version from other inputs.
-VERSION="4.8"
+VERSION="4.9"
 
 # What the packages are built from: every file directly under payload/ except the ISO templates and the kernel
-# config fragment, the spec, the font's cell helper, and the sp11.conf values that reach sp11.env, the UCM matcher,
-# the audio topology and the font. Recorded in the RPM's description.
+# config fragment, the spec, the font's cell helper, and the sp11.conf values that reach sp11.env, the audio topology
+# and the font. Recorded in the RPM's description.
 FONT_CELL="$(dirname "$0")/grub-font-cell.py"
 support_inputs() {
   printf '%s\n' "SP11_DTB_OLED=$SP11_DTB_OLED" "SP11_DTB_5G=$SP11_DTB_5G" "SP11_ARGS_INSTALLED=$SP11_ARGS_INSTALLED" \
     "GRUB_GFXMODE_VALUE=$GRUB_GFXMODE_VALUE" "GRUB_TIMEOUT_VALUE=$GRUB_TIMEOUT_VALUE" \
     "GRUB_FONT_FILE=$GRUB_FONT_FILE" "GRUB_FONT_SIZE=$GRUB_FONT_SIZE" "GRUB_FONT_NAME=$GRUB_FONT_NAME" \
-    "UCM_SP11_REGEX=$UCM_SP11_REGEX" "WIFI_BOARD_ENTRY=$WIFI_BOARD_ENTRY" \
+    "WIFI_BOARD_ENTRY=$WIFI_BOARD_ENTRY" \
     "AUDIO_TOPOLOGY_SHA256=$AUDIO_TOPOLOGY_SHA256" "SECUREBOOT_ESP_DIR=$SECUREBOOT_ESP_DIR" \
     | inputs_sha256 "$SPEC_DIR/sp11-surface-support.spec.in" "$FONT_CELL" \
         $(find "$PAYLOAD_DIR" -maxdepth 1 -type f ! -name '*.in' ! -name "$KERNEL_CONFIG_FRAGMENT" | sort)
@@ -76,7 +76,7 @@ cp "$CACHE_DIR/$AUDIO_TOPOLOGY_FILE" "$SRC/"
 ##    Without mock (the kernel workflow's verify job, in a container of the target release): rpmbuild here, which
 ##    wants the spec's build requirements installed.
 KEYS=(VERSION="$VERSION" INPUTS="$INPUTS" GRUB_FONT_FILE="$GRUB_FONT_FILE" GRUB_FONT_SIZE="$GRUB_FONT_SIZE"
-      GRUB_FONT_NAME="$GRUB_FONT_NAME" AUDIO_TOPOLOGY_FILE="$AUDIO_TOPOLOGY_FILE" UCM_SP11_REGEX="$UCM_SP11_REGEX")
+      GRUB_FONT_NAME="$GRUB_FONT_NAME" AUDIO_TOPOLOGY_FILE="$AUDIO_TOPOLOGY_FILE")
 if [ "${SUPPORT_SRPM_ONLY:-0}" = 1 ]; then
   SRPM=$(build_srpm "$SPEC_DIR/sp11-surface-support.spec.in" sp11-surface-support "$SRC" "${KEYS[@]}")
   log "support source RPM: $SRPM"

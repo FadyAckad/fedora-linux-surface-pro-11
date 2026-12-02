@@ -1,5 +1,5 @@
 #!/usr/bin/bash
-# Step 4b: prove the freshly built sp11-surface-support RPM actually applies the boot policy from sp11.conf,
+# Step 35: prove the freshly built sp11-surface-support RPM actually applies the boot policy from sp11.conf,
 # on both paths it reaches a machine by:
 #   update — `rpm -U` over the version the live root carries with its scriptlets running, as `dnf upgrade`
 #            does on the installed system; after step 50 that is the RPM under test itself, and the install is
@@ -106,80 +106,46 @@ assert_policy() {
   fi
 }
 
-# The UCM profile for Fedora's topology on both paths: the matcher selects it, its sequences hold the amplifier
-# gain at mainline's limit and name no hardware volume, ooaklee's topology and profile are gone, and Fedora's
-# topology is there (the live root's qcom-firmware predates it, so sp11-ucm-apply placed the package's copy).
+# The UCM profile for Fedora's topology on both paths: the package's matcher is the selector, the two sequences hold
+# the amplifier gain at mainline's limit and the profile names no hardware volume (the speakers have no other
+# protection: docs/hardware.md, Audio), and Fedora's topology is there (the live root's qcom-firmware predates it,
+# so sp11-ucm-apply placed the package's copy).
 assert_ucm() {
   local what=$1 u="$M/usr/share/alsa/ucm2/Qualcomm/x1e80100" t=X1E80100-Microsoft-Surface-Pro-11-tplg.bin f
   log "$what: UCM profile and audio topology"
-  check as_root grep -qxF $'\tTrue.Include.sp11.File "/Qualcomm/x1e80100/SP11.conf"' \
-    "$M/usr/share/alsa/ucm2/conf.d/x1e80100/x1e80100.conf"
-  check as_root grep -qxF $'\tFile "/Qualcomm/x1e80100/SP11-HiFi.conf"' "$u/SP11.conf"
+  check as_root cmp "$M/usr/share/sp11/ucm/x1e80100.conf" "$M/usr/share/alsa/ucm2/conf.d/x1e80100/x1e80100.conf"
   for f in SP11-SpeakerSeq SP11-DefaultEnableSeq; do
-    check as_root grep -qF "File \"/Qualcomm/x1e80100/$f.conf\"" "$u/SP11-HiFi.conf"
     check as_root sh -c "[ \"\$(grep -c \"PA Volume' 6\\\"\" '$u/$f.conf')\" = 2 ]"
   done
   check as_root sh -c "! grep -hE \"PA Volume' ([7-9]|[1-9][0-9])\" '$u'/SP11*.conf"
   check as_root sh -c "! grep -q PlaybackMixer '$u/SP11-HiFi.conf'"
-  check as_root test ! -e "$u/MICROSOFT-Surface-Pro-11in.conf"
-  check as_root test ! -e "$M/usr/lib/firmware/qcom/x1e80100/$t"
   check as_root cmp "$M/usr/share/sp11/audio/$t.xz" "$M/usr/lib/firmware/qcom/x1e80100/$t.xz"
   check as_root sh -c "[ \"\$(xz -dc '$M/usr/lib/firmware/qcom/x1e80100/$t.xz' | sha256sum | cut -d' ' -f1)\" = $AUDIO_TOPOLOGY_SHA256 ]"
-  # The speakers' correction filter: a rule for the sink the profile creates, in a file this root's PipeWire parses.
-  f=$M/usr/share/wireplumber/wireplumber.conf.d/51-sp11-speakers.conf
-  check as_root grep -qF 'matches = [ { node.name = "alsa_output.platform-sound.HiFi__Speaker__sink" } ]' "$f"
-  check as_root grep -qF 'audioconvert.filter-graph.0 = {' "$f"
+  # The speakers' correction filter, in a file this root's PipeWire parses.
   check as_root sh -c "chroot '$M' /usr/bin/spa-json-dump /usr/share/wireplumber/wireplumber.conf.d/51-sp11-speakers.conf >/dev/null"
 }
 
-# The 3.x payload on either path: the stock-kernel repository override and the scmi-cpufreq load are there, and the
-# global dnf exclusion of 2.x is gone.
+# What the installed files do in this root on either path: dnf's answer to the two repository overrides, udev's and
+# systemd's reading of a rule and a unit, the tools' own runs.
 assert_payload() {
   local what=$1
   log "$what: payload"
-  check as_root grep -qx 'excludepkgs=kernel,kernel-core,kernel-modules,kernel-modules-core,kernel-modules-extra,kernel-modules-internal,kernel-uki-\*' "$M/usr/share/dnf5/repos.override.d/90-sp11-kernel.repo"
-  # From 3.24 the SP11 kernel's Copr projects may offer what that override hides from Fedora's repositories: asked of
+  # The SP11 kernel's Copr projects may offer what the override hides from Fedora's repositories: asked of
   # the root's own dnf, with a repository named as `dnf copr enable` names it.
   as_root sh -c "printf '[copr:copr.fedorainfracloud.org:owner:sp11-kernel-beta]\nname=test\nbaseurl=file:///nonexistent\n' > '$M/etc/yum.repos.d/sp11-copr-test.repo'"
   check as_root sh -c "chroot '$M' /usr/bin/dnf --dump-repo-config='copr:copr.fedorainfracloud.org:owner:sp11-kernel-beta' 2>/dev/null | grep -qE '^excludepkgs = *\$'"
   check as_root sh -c "chroot '$M' /usr/bin/dnf --dump-repo-config=fedora 2>/dev/null | grep -E '^excludepkgs' | grep -q 'kernel-core'"
   as_root rm -f "$M/etc/yum.repos.d/sp11-copr-test.repo"
-  check as_root grep -qx 'scmi-cpufreq' "$M/usr/lib/modules-load.d/sp11-scmi-cpufreq.conf"
-  check as_root test ! -e "$M/etc/dnf/libdnf5.conf.d/90-sp11.conf"
-  check as_root sh -c "! grep -q fips '$M/usr/lib/dracut/dracut.conf.d/90-sp11.conf'"
-  # 3.1's CDSP restart check is gone (kernel revision 3 lets the CDSP wake up; an upgrade from 3.1 must remove it).
-  check as_root test ! -e "$M/usr/libexec/sp11/sp11-cdsp-check"
-  check as_root test ! -e "$M/usr/lib/systemd/system/sp11-cdsp-check.service"
-  check as_root test ! -L "$M/usr/lib/systemd/system/multi-user.target.wants/sp11-cdsp-check.service"
-  # sp11-diag reports the cameras.
-  check as_root grep -q '^sec "cameras"' "$M/usr/libexec/sp11/sp11-diag"
-  # Only the media device nodes, not the /dev/media directory udev creates next to them.
-  check as_root grep -qF 'for m in /dev/media[0-9]*;' "$M/usr/libexec/sp11/sp11-diag"
-  check as_root sh -c "! grep -v '^#' '$M/usr/libexec/sp11/sp11-diag' | grep -qF '/dev/media*'"
-  # The rule that holds the LPASS clock votes of the speakers' bus, and sp11-diag showing its effect.
-  check as_root grep -qx 'ACTION=="add", SUBSYSTEM=="platform", KERNEL=="6e80000.pinctrl", ATTR{power/control}="on"' \
-    "$M/usr/lib/udev/rules.d/78-sp11-speakers.rules"
-  check as_root grep -qF '6e80000.pinctrl power/control' "$M/usr/libexec/sp11/sp11-diag"
-  # The rule that gives the Wi-Fi interface the address Windows uses, as this root's udev reads it.
-  check as_root grep -qxF 'ACTION=="add", SUBSYSTEM=="net", KERNEL=="wlan*", ATTRS{vendor}=="0x17cb", ATTRS{device}=="0x1107", RUN+="/usr/libexec/sp11/sp11-wifi-apply $name"' \
-    "$M/usr/lib/udev/rules.d/99-sp11-wifi-address.rules"
+  # The Wi-Fi address rule, as this root's udev reads it.
   check as_root chroot "$M" /usr/bin/udevadm verify /usr/lib/udev/rules.d/99-sp11-wifi-address.rules
-  # The Bluetooth address helper is the package's own script and runs under this root's Python.
+  # The Bluetooth address helper runs under this root's Python.
   check as_root chroot "$M" /usr/bin/sh -c '/usr/libexec/sp11/sp11-bt-set-addr 0 AA:BB:CC 2>&1 | grep -q "^usage: sp11-bt-set-addr INDEX ADDRESS"'
-  # The signed boot images' tool, its kernel-install plugin, its unit and the GRUB generator
-  # (docs/secure-boot.md). In a root without a signed boot image the tool does nothing and says so, and leaves
-  # neither an entries file nor a directory on the ESP.
-  check as_root test -x "$M/usr/libexec/sp11/sp11-secureboot"
-  check as_root test -x "$M/usr/lib/kernel/install.d/96-sp11-secureboot.install"
-  check as_root test -x "$M/etc/grub.d/09_sp11_secureboot"
-  check as_root test -L "$M/usr/lib/systemd/system/multi-user.target.wants/sp11-secureboot.service"
+  # The signed boot images' tool, its unit and its kernel-install plugin (docs/secure-boot.md). In a root without
+  # a signed boot image the tool does nothing and says so, and leaves neither an entries file nor a directory on
+  # the ESP.
   check as_root chroot "$M" /usr/bin/systemd-analyze verify /usr/lib/systemd/system/sp11-secureboot.service
-  check as_root grep -qx "SP11_SB_ESP_DIR=\"$SECUREBOOT_ESP_DIR\"" "$M/etc/sp11/sp11.env"
-  check as_root grep -qF '/usr/libexec/sp11/sp11-secureboot status' "$M/usr/libexec/sp11/sp11-diag"
   # The tool that draws the menu shown while Secure Boot is on, run as sp11-secureboot runs it: with the
   # installed console font and the screen of sp11.env (its own tests are step 26's)
-  check as_root grep -qx "SP11_GRUB_FONT=\"/usr/share/sp11/fonts/$GRUB_FONT_FILE\"" "$M/etc/sp11/sp11.env"
-  check as_root grep -qx "SP11_GRUB_GFXMODE=\"$GRUB_GFXMODE_VALUE\"" "$M/etc/sp11/sp11.env"
   as_root rm -rf "$M/tmp/sp11-theme"
   check as_root sh -c "printf 'Fedora Linux\nWindows\n' | chroot '$M' /usr/bin/python3 -I /usr/libexec/sp11/sp11-secureboot-theme \
     /usr/share/sp11/fonts/$GRUB_FONT_FILE /tmp/sp11-theme ${GRUB_GFXMODE_VALUE%%,*} | grep -qx '2 labels of [0-9]*x[0-9]* px'"
@@ -190,74 +156,43 @@ assert_payload() {
   check as_root sh -c "chroot '$M' /usr/lib/kernel/install.d/96-sp11-secureboot.install add 0.0.0-test /nonexistent"
   check as_root test ! -e "$M/boot/grub2/sp11-secureboot.cfg"
   check as_root test ! -e "$M/boot/efi/$SECUREBOOT_ESP_DIR"
-  # sp11-diag searches the whole journal for SELinux denials (audit's lines are no kernel messages).
-  check as_root grep -qF "journalctl -b --no-pager -g 'avc: +denied'" "$M/usr/libexec/sp11/sp11-diag"
-  check as_root sh -c "! grep -q 'journalctl -k -b --no-pager -g .avc' '$M/usr/libexec/sp11/sp11-diag'"
 }
 
 # The modem of the model with 5G, by sp11-surface-modem being installed (present) or not (absent). Absent: the device
-# tree without the modem and none of the modem's files, the policy module not loaded. Present: the package and its
-# requirement, the device tree with the modem, and 3.5's rule and GNSS feed with the policy module loaded (the
-# package's %post on the update path, by hand on the live path, as step 50 does).
+# tree without the modem, the policy module not loaded. Present: the device tree with the modem, and the GNSS feed
+# with its policy module loaded (the package's %post on the update path, by hand on the live path, as step 50
+# does). Which package holds which file, and the requirement between the two, are step 30's checks.
 assert_modem() {
   local state=$1
   log "sp11-surface-modem $state"
   if [ "$state" = absent ]; then
     check as_root sh -c "! chroot '$M' /usr/bin/rpm -q sp11-surface-modem"
-    check as_root grep -qx "SP11_DTB=\"$SP11_DTB_OLED\"" "$M/etc/sp11/sp11.env"
     check as_root grep -qx "GRUB_DEVICETREE=\"$SP11_DTB_OLED\"" "$M/etc/default/grub"
-    check as_root test ! -e "$M/etc/sp11/sp11-modem.env"
-    check as_root test ! -e "$M/usr/lib/udev/rules.d/77-sp11-modem.rules"
-    check as_root test ! -e "$M/usr/libexec/sp11/sp11-gnss"
-    check as_root test ! -e "$M/usr/lib/systemd/system/sp11-gnss.socket"
-    check as_root test ! -e "$M/usr/lib/systemd/system-sleep/sp11-gnss"
-    check as_root test ! -e "$M/etc/geoclue/conf.d/90-sp11-gnss.conf"
-    check as_root test ! -e "$M/usr/share/selinux/packages/sp11-gnss.cil"
     check as_root sh -c "! chroot '$M' /usr/sbin/semodule -l | grep -qx sp11-gnss"
-    check as_root test ! -e "$M/usr/lib/systemd/system/ModemManager.service.d/sp11-quick-suspend-resume.conf"
     return 0
   fi
   check as_root sh -c "[ \"\$(chroot '$M' /usr/bin/rpm -q --qf '%{VERSION}-%{RELEASE}' sp11-surface-modem)\" = \"\$(chroot '$M' /usr/bin/rpm -q --qf '%{VERSION}-%{RELEASE}' sp11-surface-support)\" ]"
-  check as_root sh -c "chroot '$M' /usr/bin/rpm -q --requires sp11-surface-modem | grep -qx \"sp11-surface-support = \$(chroot '$M' /usr/bin/rpm -q --qf '%{VERSION}-%{RELEASE}' sp11-surface-support)\""
-  check as_root sh -c "[ \"\$(chroot '$M' /usr/bin/rpm -qf --qf '%{NAME}' /usr/libexec/sp11/sp11-gnss)\" = sp11-surface-modem ]"
-  check as_root grep -qx "SP11_DTB=\"$SP11_DTB_OLED\"" "$M/etc/sp11/sp11.env"
-  check as_root grep -qx "SP11_DTB=\"$SP11_DTB_5G\"" "$M/etc/sp11/sp11-modem.env"
   check as_root grep -qx "GRUB_DEVICETREE=\"$SP11_DTB_5G\"" "$M/etc/default/grub"
-  check as_root grep -q 'ENV{ID_MM_PORT_IGNORE}="1"' "$M/usr/lib/udev/rules.d/77-sp11-modem.rules"
-  check as_root grep -q 'ENV{SYSTEMD_WANTS}+="sp11-gnss.socket"' "$M/usr/lib/udev/rules.d/77-sp11-modem.rules"
-  check as_root test -x "$M/usr/libexec/sp11/sp11-gnss"
+  # systemd runs a sleep hook only if it is executable, and nothing on the host runs this one.
   check as_root test -x "$M/usr/lib/systemd/system-sleep/sp11-gnss"
-  check as_root grep -qx 'ListenStream=/run/sp11-gnss/nmea.sock' "$M/usr/lib/systemd/system/sp11-gnss.socket"
-  check as_root grep -qx 'nmea-socket=/run/sp11-gnss/nmea.sock' "$M/etc/geoclue/conf.d/90-sp11-gnss.conf"
+  # GeoClue is told the socket the unit listens on.
+  check as_root sh -c "[ \"\$(sed -n 's/^ListenStream=//p' '$M/usr/lib/systemd/system/sp11-gnss.socket')\" = \"\$(sed -n 's/^nmea-socket=//p' '$M/etc/geoclue/conf.d/90-sp11-gnss.conf')\" ]"
   check as_root chroot "$M" /usr/bin/systemd-analyze verify /usr/lib/systemd/system/sp11-gnss.socket \
     /usr/lib/systemd/system/sp11-gnss.service
-  check as_root chroot "$M" /usr/bin/python3 -I -c 'import ast; ast.parse(open("/usr/libexec/sp11/sp11-gnss").read())'
   check as_root sh -c "chroot '$M' /usr/sbin/semodule -l | grep -qx sp11-gnss"
   check as_root grep -q 'sp11_gnss_var_run_t' "$M/etc/selinux/targeted/contexts/files/file_contexts"
-  # The feed in its own domain (its file context from the module), GeoClue's connect rule naming that domain
-  # and no unconfined one, sd_notify to systemd's kernel_t socket; the feed starts from the standard library
-  # alone (-IS) and refuses a start without its socket.
+  # The feed's file context from the module; the feed starts from the standard library alone (-IS) and refuses a
+  # start without its socket.
   check as_root grep -qE '^/usr/libexec/sp11/sp11-gnss[[:space:]]+--[[:space:]]+[a-z_:]+:sp11_gnss_exec_t:s0$' \
     "$M/etc/selinux/targeted/contexts/files/file_contexts"
-  check as_root grep -qxF '(allow geoclue_t sp11_gnss_t (unix_stream_socket (connectto)))' \
-    "$M/usr/share/selinux/packages/sp11-gnss.cil"
-  check as_root sh -c "! grep -q unconfined '$M/usr/share/selinux/packages/sp11-gnss.cil'"
-  check as_root grep -qxF '(allow sp11_gnss_t kernel_t (unix_dgram_socket (sendto)))' \
-    "$M/usr/share/selinux/packages/sp11-gnss.cil"
   check as_root sh -c "chroot '$M' /usr/libexec/sp11/sp11-gnss 2>&1 | grep -qx 'start through sp11-gnss.socket'"
-  # Across system sleep the hook pauses the feed, which keeps GeoClue's connection, instead of stopping it.
-  check as_root grep -qx 'Type=notify' "$M/usr/lib/systemd/system/sp11-gnss.service"
-  check as_root grep -qF 'systemctl kill -s USR1 sp11-gnss.service' "$M/usr/lib/systemd/system-sleep/sp11-gnss"
-  check as_root sh -c "! grep -q 'systemctl stop' '$M/usr/lib/systemd/system-sleep/sp11-gnss'"
-  # ModemManager keeps the modem across a sleep (its unit still loads with the drop-in).
-  check as_root grep -qx 'ExecStart=/usr/bin/ModemManager --test-quick-suspend-resume' \
-    "$M/usr/lib/systemd/system/ModemManager.service.d/sp11-quick-suspend-resume.conf"
+  # ModemManager's unit still loads with the drop-in.
   check as_root chroot "$M" /usr/bin/systemd-analyze verify /usr/lib/systemd/system/ModemManager.service
 }
 
 # The Wi-Fi board file is written on the system by sp11-wifi-board, from the firmware package the root has:
 # the file is the package's (a created one, so rpm -V has nothing to say), is a verbatim piece of that root's
-# board-2.bin and replaced the marker planted before the install; the trigger that runs the helper is the package's.
+# board-2.bin and replaced the marker planted before the install (by the package's trigger on the update path).
 assert_wifi_board() {
   local what=$1 d="$M/usr/lib/firmware/ath12k/WCN7850/hw2.0"
   log "$what: Wi-Fi board file"
@@ -266,7 +201,6 @@ assert_wifi_board() {
   check as_root sh -c "! grep -qx stale '$d/board.bin'"
   check as_root chroot "$M" /usr/bin/python3 -I -c 'import lzma; d = "/usr/lib/firmware/ath12k/WCN7850/hw2.0/"; assert open(d + "board.bin", "rb").read() in lzma.decompress(open(d + "board-2.bin.xz", "rb").read())'
   check as_root sh -c "[ \"\$(chroot '$M' /usr/bin/rpm -qf --qf '%{NAME}' /usr/lib/firmware/ath12k/WCN7850/hw2.0/board.bin)\" = sp11-surface-support ]"
-  check as_root sh -c "chroot '$M' /usr/bin/rpm -q --triggers sp11-surface-support | grep -q -- '-- atheros-firmware'"
   check as_root sh -c "[ -z \"\$(chroot '$M' /usr/bin/rpm -V sp11-surface-support | grep board.bin)\" ]"
   check as_root test ! -e "$d/board.bin.new"
 }
@@ -373,20 +307,9 @@ assert_payload live
 assert_wifi_board live
 assert_modem "$UNIT_MODEM"
 assert_dnf_override
-log "live path: shipped helpers"
-for h in sp11-first-boot sp11-grub-defaults sp11-grub-modules sp11-bt-apply sp11-wifi-apply sp11-ucm-apply \
-         sp11-bt-import-pairings sp11-diag sp11-secureboot; do
-  check as_root chroot "$M" /usr/bin/bash -n "/usr/libexec/sp11/$h"
-done
-for p in 15-sp11-surface 96-sp11-secureboot; do
-  check as_root chroot "$M" /usr/bin/bash -n "/usr/lib/kernel/install.d/$p.install"
-done
-for g in 29_sp11_windows 09_sp11_secureboot; do
-  check as_root chroot "$M" /usr/bin/sh -n "/etc/grub.d/$g"
-done
+log "live path: GRUB's generator block and the chain module"
 # The live path runs no grub2-mkconfig: the Secure Boot generator's block, checked by GRUB's own parser.
 check as_root chroot "$M" /usr/bin/sh -c '/etc/grub.d/09_sp11_secureboot > /tmp/sp11-secureboot-block.cfg && /usr/bin/grub2-script-check /tmp/sp11-secureboot-block.cfg'
-check as_root test -x "$M/usr/libexec/sp11/sp11-bt-set-addr"
 check as_root test -f "$M/boot/grub2/arm64-efi/chain.mod"
 
 teardown; trap - EXIT

@@ -76,8 +76,8 @@ Windows. Sleep and its wake sources: `docs/sleep.md`. The 5G modem: `docs/modem.
   device reports `max=31`). Upstream's profile makes that control PipeWire's hardware volume and writes 12 into
   it; the package's writes 6 and names no hardware volume, so PipeWire's volume stays in software below that gain.
 - `sp11-ucm-apply` replaces alsa-ucm's `conf.d/x1e80100/x1e80100.conf` (a link; no entry for the Surface Pro 11
-  in 1.2.16.1) with a matcher of one entry for both SKUs (`UCM_SP11_REGEX`, as in alsa-ucm-conf's own entry), and
-  runs again on an `alsa-ucm` trigger.
+  in 1.2.16.1) with a matcher of one entry for both SKUs (as in alsa-ucm-conf's own entry; the pipeline reads the
+  expression from that file), and runs again on an `alsa-ucm` trigger.
 - Measured with these files on 2026-12-01 (kernel 7.3.6 revision 2, a probe before support 4.3): three playbacks
   with no kernel line beyond the amplifiers' stream setup, both amplifiers attached; PipeWire's profile
   `HiFi (Mic, Speaker)`, the DisplayPort devices dropped (the tree has no such links); speech at -21.5 dBFS rms
@@ -443,6 +443,10 @@ Windows. Sleep and its wake sources: `docs/sleep.md`. The 5G modem: `docs/modem.
   3.17's drop-in (`ConditionPathExists=/etc/initrd-release`) keeps the unit to the initramfs, and nothing in systemd
   262.1 reads the SRK copies in `/run` that only it writes: the unit is skipped and no denial is logged
   (2026-11-23).
+- Checked against Fedora's updates on 2026-12-02 (selinux-policy 45.26, systemd 262.2, dracut 111-5, in a copy of
+  the live root): the policy still gives `init_t` no write on a `syslogd_var_run_t` file, dracut still leaves the
+  unit out of the initramfs, and the stop lines of the two `pcrphase` units are the ones the drop-ins below copy.
+  The three drop-ins stay.
 
 ### Measured boot and the disk
 

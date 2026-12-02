@@ -139,3 +139,8 @@ in [`docs/verified.md`](../verified.md).
   the package generates itself. The GNSS feed drops a fix that arrives before its session is confirmed instead of
   passing it on late. Comments and the package description say what the files do now
   ([`docs/hardware.md`](../hardware.md), Windows in GRUB, for the corrected GRUB versions).
+- 4.9: a second cleanup, nothing new on the device. The Secure Boot tool reads its settings from `sp11.env` as the
+  other scripts do and asks once for the filesystem mounted at `/boot/efi`; the tool that draws its menu no longer
+  checks a font the build has checked; the Windows entry's generator runs without GRUB's script library; the UCM
+  expression lives in the matcher file alone. The first boot's initramfs rebuild stays, with its reason stated: it
+  brings the package's dracut policy into an initramfs that was built before the package came.

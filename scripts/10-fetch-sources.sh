@@ -1,5 +1,5 @@
 #!/usr/bin/bash
-# Step 2: download and verify every external input (idempotent; cached under build/cache).
+# Step 10: download and verify every external input (idempotent; cached under build/cache).
 . "$(dirname "$0")/lib.sh"
 require_cmd curl sha256sum git python3 tar xz cpio rpm2cpio dnf
 

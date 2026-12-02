@@ -1,5 +1,5 @@
 #!/usr/bin/bash
-# Step 4g: prove the libdisplay-info RPM (scripts/47) replaces Fedora's build in the live root the way
+# Step 48: prove the libdisplay-info RPM (scripts/47) replaces Fedora's build in the live root the way
 # `dnf install` does on an installed system, does what it is built for, and can be taken back out. Runs in an
 # overlay of the extracted live root, so the cached root is never modified.
 #   - Fedora's build goes in first, whatever the root carries: with it, the library's high-level lookups (the ones

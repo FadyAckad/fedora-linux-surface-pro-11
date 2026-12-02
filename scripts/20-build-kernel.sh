@@ -1,5 +1,5 @@
 #!/usr/bin/bash
-# Step 3: build the SP11 kernel packages from Fedora's own kernel source RPM (KERNEL_SRPM, pinned in sp11.conf) with
+# Step 20: build the SP11 kernel packages from Fedora's own kernel source RPM (KERNEL_SRPM, pinned in sp11.conf) with
 # the SP11 patch set (the pinned commits of the kernel fork, the submodule linux-sp11, as step 10 writes them out, applied by kernel.spec as
 # linux-kernel-test.patch) and configuration additions (payload/$KERNEL_CONFIG_FRAGMENT, kernel.spec's kernel-local),
 # under buildid .sp11.<KERNEL_SP11_REV>. The result is Fedora's kernel package family, built in a mock buildroot of

@@ -1,5 +1,5 @@
 #!/usr/bin/bash
-# Step 2b: the Secure Boot add-on of the kernel step 20 built (docs/secure-boot.md). With Secure Boot on, Fedora's
+# Step 25: the Secure Boot add-on of the kernel step 20 built (docs/secure-boot.md). With Secure Boot on, Fedora's
 # own boot path does not work on the Surface Pro 11: shim's loader does not return for an image it has verified.
 # What does work is GRUB's chainloader starting one file signed with the builder's own key:
 #   sp11-secureboot-stub                 systemd's EFI stub, built in mock from the tarball of Fedora's source RPM

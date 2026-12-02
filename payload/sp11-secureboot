@@ -36,14 +36,10 @@ LOCK=/run/sp11-secureboot.lock
 IMAGE=sp11-secureboot.efi
 # blscfg lists Fedora's entries from the directory blsdir names; this one, on GRUB's boot filesystem, holds none.
 NO_ENTRIES_DIR=/grub2/fonts
-env_value() { sed -n "s/^$1=\"\\(.*\\)\"\$/\\1/p" /etc/sp11/sp11.env 2>/dev/null | tail -n 1 || true; }
-ESP_SUBDIR=EFI/sp11sb FONT= SCREEN=
-v=$(env_value SP11_SB_ESP_DIR)
-if [[ "$v" =~ ^[A-Za-z0-9]+(/[A-Za-z0-9]+)*$ ]]; then ESP_SUBDIR=$v; fi
-v=$(env_value SP11_GRUB_FONT)
-if [[ "$v" =~ ^/[A-Za-z0-9._/-]+$ ]]; then FONT=$v; fi
-v=$(env_value SP11_GRUB_GFXMODE); v=${v%%,*}
-if [[ "$v" =~ ^[0-9]{3,5}x[0-9]{3,5}$ ]]; then SCREEN=$v; fi
+. /etc/sp11/sp11.env
+ESP_SUBDIR=$SP11_SB_ESP_DIR
+FONT=$SP11_GRUB_FONT
+SCREEN=${SP11_GRUB_GFXMODE%%,*}
 ESP_DIR=$ESP/$ESP_SUBDIR
 
 sha_of() { sha256sum "$1" | cut -d' ' -f1; }
@@ -53,11 +49,10 @@ grub_quote() { printf '%s' "${1//\'/\'\\\'\'}"; }
 lock() { mkdir -p "$(dirname "$LOCK")"; exec 9> "$LOCK"; flock 9; }
 
 ESP_UUID=
-esp_ok() {
-  [ "$(findmnt -n -o TARGET --target "$ESP" 2>/dev/null || true)" = "$ESP" ] \
-    && [ "$(findmnt -n -o FSTYPE --target "$ESP" 2>/dev/null || true)" = vfat ] \
-    && ESP_UUID=$(findmnt -n -o UUID --target "$ESP" 2>/dev/null) \
-    && [[ "$ESP_UUID" =~ ^[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}$ ]]
+esp_ok() {  # a filesystem is mounted at /boot/efi; ESP_UUID is its UUID
+  local target
+  read -r target ESP_UUID < <(findmnt -rn -o TARGET,UUID --target "$ESP" 2>/dev/null) || true
+  [ "$target" = "$ESP" ] && [ -n "$ESP_UUID" ]
 }
 
 # The kernels with a signed image, newest first; for each, whether it can be offered (K_OK 1) or why not.
@@ -136,8 +131,7 @@ make_menu() {  # make_menu ENTRIES: the menu's text and its theme; fails when th
     MENU_TEXT+=$line$'\n'
   done < <(printf '%s\n' "$1"; block_of 29_sp11_windows; block_of 30_uefi-firmware)
   rm -rf "${new:?}"
-  if [ -f "$THEME_TOOL" ] && [ -n "$FONT" ] && [ -n "$SCREEN" ] \
-     && printf '%s' "$titles" | python3 -I "$THEME_TOOL" "$FONT" "$new" "$SCREEN" > /dev/null 2>&1 \
+  if printf '%s' "$titles" | python3 -I "$THEME_TOOL" "$FONT" "$new" "$SCREEN" > /dev/null 2>&1 \
      && [ -s "$new/theme.txt" ]; then
     if ! diff -r -q "$new" "$THEME" > /dev/null 2>&1; then
       rm -rf "${THEME:?}"; mv "$new" "$THEME"; echo "theme: /boot/grub2/themes/sp11-secureboot written"
