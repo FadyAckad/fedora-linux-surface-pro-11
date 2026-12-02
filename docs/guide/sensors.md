@@ -9,8 +9,9 @@ The sensors hang off the Snapdragon Sensor Core, the sensor framework inside the
 Linux can see. Four RPMs reach them with free software: `hexagonrpc` serves the framework its configuration and
 registry, `libssc` talks to it, an SSC-enabled build of `iio-sensor-proxy` (Fedora's lacks it, as `libssc` is not
 packaged) feeds the desktop, and `sp11-sensors` carries this unit's files. The readings need no kernel change;
-GNOME's auto-rotation also needs the tablet-mode switch fix of the SP11 patch set. The stack is inert on the live
-media, which runs without the ADSP, and active on the installed system from its first boot.
+GNOME's auto-rotation also needs the tablet-mode switch fix of the SP11 patch set. The stack is active on the
+installed system from its first boot. The live media start the ADSP as well, but the stack is untested in the
+live session.
 
 ## Install or update
 

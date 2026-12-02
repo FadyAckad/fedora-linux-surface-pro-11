@@ -436,3 +436,22 @@ One entry per round; the facts each established live in the topic notes.
   a question about a key; the packages then carried the repository's signature, where the ones from files had
   none; `rpm -V` silent, the Wi-Fi board file's checksum unchanged, Wi-Fi and mobile data connected, without a
   restart (`docs/pipeline.md`, Support channel).
+
+## Support 4.8: dead code and stale comments removed (2026-12-02)
+
+- Installed: `sp11-surface-support` and `sp11-surface-modem` 4.8 over 4.7 with `dnf --refresh upgrade` from the
+  beta project (Copr build 11419995), under kernel 7.3.6 revision 2 with Secure Boot on; then the modem package
+  once more with `dnf reinstall`, so that 4.8's own scripts ran.
+- Confirmed: both packages with the repository's signature, `rpm -V` silent, the Wi-Fi board file's checksum
+  unchanged, the audio selector the package's. `sp11-secureboot status` gave the same key, menu, kernel and
+  result lines before the upgrade, after it and after a restart, which came through a signed entry (three
+  kernels ready); one Windows entry in the regenerated menu.
+- The feed's file read `sp11_gnss_exec_t` after the upgrade and after the reinstall, its socket active. After
+  the restart the address unit set the controller's address 1.0 s into its run and the address was the one
+  before; the keyboard connected with its bond; Wi-Fi and mobile data connected; SELinux `Enforcing`, no denial.
+- The location: with GNOME Maps open the feed passed 787 fixes in a session of 13 min 28 s. In the start before,
+  it paused for a sleep, resumed and stopped; its two sessions there, within five and a half minutes of that
+  start, had counted none (`docs/gnss.md`).
+- The diagnostics against 4.7's: the two packages differ and nothing else; 458 bound devices, 222 modules, both
+  DSPs running. Lines of that start the notes know: the CDSP's QRTR open timing out (`docs/kernel.md`), and the
+  login's TPM measurement failing in a start without a sleep (`docs/hardware.md`, TPM).
