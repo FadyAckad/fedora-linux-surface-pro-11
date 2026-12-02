@@ -248,6 +248,12 @@ The ISO keeps Fedora's libcamera; step 20 checks the kernel side: sensors, priva
   Copr's build 11418604 waited 33 s and ran 2 min 19 s. Its two packages equal the host's 4.7, which the device
   had from files, in files, scriptlets, triggers, dependencies and the inputs hash, and carry the beta project's
   key. The device then reinstalled both from the repository (`docs/verified.md`).
+- The first promotion (2026-12-01, at that branch's merge): the `promote` job took 2 min 37 s; Copr's build
+  11418631 in the stable project waited 27 s and ran 1 min 13 s, and its packages equal the beta project's. The
+  two projects sign with different keys (beta `4c19420f80b55639`, stable `97ac88951578a44f`): a system that
+  enables the stable repository imports its key once.
+- Support 4.8 (2026-12-02) was the first version the device took as an upgrade from the beta project (build
+  11419995), with `dnf --refresh upgrade` of the two packages.
 
 ## Versions and content pins
 

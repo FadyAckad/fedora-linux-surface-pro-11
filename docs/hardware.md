@@ -248,6 +248,9 @@ Windows. Sleep and its wake sources: `docs/sleep.md`. The 5G modem: `docs/modem.
   (its setup ended 1.2 s after this started)` and finished within 2 s of its start. `bluetoothctl show` names the
   controller with the address it had with 4.3, the two bonds stay valid, the keyboard connects before and after a
   deep sleep, and the wake does not run the service again.
+- On the device (support 4.8, 2026-12-02): the unit without its start limits and its five-minute timeout logged
+  `hci0: public address set (its setup ended 1.0 s after this started)`; the controller kept its address and the
+  keyboard connected with its bond.
 
 ## Wi-Fi address
 
@@ -479,6 +482,8 @@ Windows. Sleep and its wake sources: `docs/sleep.md`. The 5G modem: `docs/modem.
   into a start, it answered as before them (2026-11-24). On 2026-11-30 the login's measurement failed the same way
   (`Failed to create TPM2 context: State not recoverable`) 54 s into a start without a sleep, after the TPM had
   opened the root in it; the next start was clean.
+- On 2026-12-02 (support 4.8, systemd 262.2) it failed that way again: the login's measurement in the first half
+  minute of a start without a sleep, and the measurements of two later root sessions of that start.
 - The kernel's object interface to TrustZone (`qcomtee`) is up under Linux and reports its QTEE version at every
   start.
 

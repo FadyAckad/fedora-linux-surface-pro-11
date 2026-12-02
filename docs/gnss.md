@@ -63,6 +63,9 @@ it gives, and the support RPM's feed that passes them to GeoClue. The modem itse
   relabelled the feed and restarted its socket after an upgrade or a downgrade. 4.8 drops that: the feed is
   `sp11-surface-modem`'s since 4.5, every version of that package carries the module with the feed's types, and
   the incoming version's `%post` relabels after its files are written.
+- On the device (support 4.8, 2026-12-02): the feed read `sp11_gnss_exec_t` after the upgrade from 4.7 and after
+  a reinstall of the modem package, which runs 4.8's scripts alone. With GNOME Maps open it passed 787 fixes in
+  a session of 808 s, so the first came within 21 s; it paused for a sleep, resumed and stopped as before.
 - On the device (a first build of support 3.23, 2026-11-27): `%post` relabelled the script and restarted the
   socket; the feed ran in `sp11_gnss_t`, GeoClue connected and got 45 fixes; the one denial was `sendto` on the
   notify socket (`kernel_t`), so `READY=1` never arrived and systemd ended the start after its timeout. That build
@@ -104,3 +107,5 @@ it gives, and the support RPM's feed that passes them to GeoClue. The modem itse
   that arrives before START's answer (such a fix is dropped, the next follows a second later); `%postun` without
   the relabel. On the host, against a test location service on the local QRTR node, 4.7's and 4.8's feeds sent
   the same requests and sentences over two sessions with a pause between them and exited alike.
+- 2026-12-02: support 4.8 confirmed on the device: the label after an upgrade and a reinstall, 787 fixes in one
+  session.

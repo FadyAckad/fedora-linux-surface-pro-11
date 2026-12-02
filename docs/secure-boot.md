@@ -236,3 +236,5 @@ GRUB's behaviour under Secure Boot, what it protects, known issues. The build st
 - 2026-11-29: the first image signed by the kernel channel's job on GitHub, confirmed on the device.
 - 2026-12-01: GRUB 2.12-81 found without the `chainloader` command (QEMU), against this note's earlier line; the
   tool without its test mode (support 4.8), which nothing had used since the sandbox tests went.
+- 2026-12-02: support 4.8's tool on the device: the state lines 4.7's gave, before and after the upgrade, and a
+  start through its entries.
