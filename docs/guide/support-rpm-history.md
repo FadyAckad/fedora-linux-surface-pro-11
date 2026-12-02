@@ -144,3 +144,8 @@ in [`docs/verified.md`](../verified.md).
   checks a font the build has checked; the Windows entry's generator runs without GRUB's script library; the UCM
   expression lives in the matcher file alone. The first boot's initramfs rebuild stays, with its reason stated: it
   brings the package's dracut policy into an initramfs that was built before the package came.
+- 4.10: the compute DSP's firmware, its image and device-tree image, comes from Fedora's `qcom-firmware`, whose
+  copy for a Lenovo model is Windows' byte for byte, so dnf keeps it current; the audio DSP's and the GPU's still
+  come from Windows. `sp11-firmware-extract.service` runs `qcom-firmware-extract` on Windows' files but the compute
+  DSP's, and once more where the firmware package still holds them ([`docs/hardware.md`](../hardware.md),
+  Firmware).

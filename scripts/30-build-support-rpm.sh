@@ -12,7 +12,7 @@ require_cmd rpmbuild tar gzip
 # Bump with every change to the payload: the files under payload/ the spec installs, the spec template, the build
 # helpers and the sp11.conf values rendered into sp11.env and the spec. `dnf upgrade` acts on the version alone, so
 # the guard below refuses to rebuild the same version from other inputs.
-VERSION="4.9"
+VERSION="4.10"
 
 # What the packages are built from: every file directly under payload/ except the ISO templates and the kernel
 # config fragment, the spec, the font's cell helper, and the sp11.conf values that reach sp11.env, the audio topology

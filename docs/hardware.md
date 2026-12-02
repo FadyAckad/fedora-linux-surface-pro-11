@@ -28,15 +28,33 @@ Windows. Sleep and its wake sources: `docs/sleep.md`. The 5G modem: `docs/modem.
 
 ## Firmware
 
-- The ADSP, CDSP and GPU blobs are Windows' (DriverStore packages `surfacepro_ext_adsp8380*`,
-  `qcnspmcdm_ext_cdsp8380*`, `qcdx8380*`); Fedora's `qcom-firmware` has no Denali directory. The Denali tree
-  requests `qcadsp8380.mbn`, `adsp_dtb.mbn`, `qccdsp8380.mbn`, `cdsp_dtb.mbn`, the zap shader `qcdxkmsuc8380.mbn`
-  and the video codec's `qcvss8380.mbn` (in `qcdx8380*`).
-- Since support 4.0 Fedora's `qcom-firmware-extract` (21, Fedora 45) copies them on the device: it mounts Windows
-  read-only, installs a package it builds (`qcom-x1e-firmware-extracted-x1e80100-microsoft-denali`, 12 files under
+- The Denali tree requests `qcadsp8380.mbn`, `adsp_dtb.mbn`, `qccdsp8380.mbn`, `cdsp_dtb.mbn`, the zap shader
+  `qcdxkmsuc8380.mbn` and the video codec's `qcvss8380.mbn` under `qcom/x1e80100/microsoft/Denali/`, a directory
+  Fedora's `qcom-firmware` does not have. Windows carries them in the DriverStore packages
+  `surfacepro_ext_adsp8380*`, `qcnspmcdm_ext_cdsp8380*` and `qcdx8380*`.
+- The CDSP's image and device-tree image are in `qcom-firmware` 20261124 byte for byte, under `LENOVO/21N1` as
+  `qccdsp8380.mbn.xz` and `cdsp_dtbs.elf.xz`; from support 4.10 the CDSP takes them from there. Fedora has no
+  Microsoft-signed ADSP image, its zap shaders differ from Windows' and its video firmware is older (2026-12-02).
+  Fedora 45's release, `qcom-firmware` 20260916, carries another CDSP build, which a system runs until dnf brings
+  20261124 (a live session, a fresh installation before its update); not tried on the tested unit.
+- The support RPM's `Requires: qcom-firmware` names no version: each of the 22 firmware packages in the live root
+  requires `linux-firmware-whence` of its own version, so a versioned requirement would update all of them, 553 MiB.
+- Since support 4.0 Fedora's `qcom-firmware-extract` (21, Fedora 45) copies the rest on the device: it installs a
+  package it builds (`qcom-x1e-firmware-extracted-x1e80100-microsoft-denali`, under
   `/usr/lib/firmware/updates/qcom/x1e80100/microsoft/Denali/`, xz-compressed under Windows' names) and rebuilds
   every kernel's initramfs. The support RPM recommends the tool; `sp11-firmware-extract.service` runs it at a start
   while `qcadsp8380.mbn.xz` is missing. Up to 3.25 step 30 copied the six files into the support RPM.
+- From 4.10 the unit runs the support RPM's `/usr/libexec/sp11/sp11-firmware-extract`: it mounts Windows read-only
+  as the tool does (a BitLocker volume through `dislocker`, otherwise the NVMe disk's first NTFS partition), copies
+  the files the tool installs but the CDSP's two, with their times (the tool takes the newest copy of each), and
+  runs the tool with `-d` on the copy: 10 files where the package of 4.9 had 12. Under `-d` the tool mounts nothing
+  and skips a missing file, but it looks for a BitLocker or NTFS partition first and stops without one.
+- The kernel tries the plain name in every firmware directory before the `.xz` name, and `updates/` before the base
+  directory, so the CDSP's files in a package built up to 4.9 come before Fedora's. The unit therefore also runs
+  while `updates/` holds `qccdsp8380.mbn.xz`: after the update to 4.10 the next start rebuilds the package and the
+  initramfs images, and the start after that takes Fedora's files. Back on 4.9 its unit does not run (the ADSP's
+  image is there), and an initramfs built then has no CDSP image: `sudo qcom-firmware-extract` puts the 12 files
+  back and rebuilds the images.
 - A run on the tested unit takes about 2 minutes: the mount and the copy from Windows 8.5 s, about 30 s per
   initramfs image (2026-11-30). Under the unit dracut's output fills the journal: Fedora's dracut configuration
   logs at level 5 there.
@@ -51,10 +69,12 @@ Windows. Sleep and its wake sources: `docs/sleep.md`. The 5G modem: `docs/modem.
   (`timeout waiting for subsystem event response`, 5 s each), and the ADSP came up 10.9 s after its image. The live
   start of 2026-12-02 had one such timeout, the ADSP up 5.5 s after its image. No installed start has shown the
   line; not traced.
-- Windows names the DSPs' device-tree images `adsp_dtbs.elf` and `cdsp_dtbs.elf`, which the Denali tree, mainline's
-  included, does not request: the support RPM links `adsp_dtb.mbn.xz` and `cdsp_dtb.mbn.xz` to them, and
-  `90-sp11.conf` puts the directory into the initramfs. Without the tool's package dracut reports the two links as
-  dangling and the initramfs has no DSP firmware (host, 2026-11-30).
+- Windows names the DSPs' device-tree images `adsp_dtbs.elf` and `cdsp_dtbs.elf`, as `LENOVO/21N1` does, which the
+  Denali tree, mainline's included, does not request. The support RPM links `adsp_dtb.mbn.xz` to `adsp_dtbs.elf.xz`
+  in `updates/`, and from 4.10 `qccdsp8380.mbn.xz` and `cdsp_dtb.mbn.xz` in the base directory to
+  `../../LENOVO/21N1/`, outside the tool's `updates/` directory, so no path belongs to both packages. `90-sp11.conf`
+  puts both directories into the initramfs, the links with their targets. Without the tool's package the ADSP's
+  link dangles and the initramfs has no ADSP firmware (host, 2026-11-30).
 - The tool chooses the firmware directory by the device tree's exact `model` and knows only `Microsoft Surface Pro
   11th Edition (OLED)` and `(LCD)`: the 5G tree's own `(OLED, 5G)` stopped it with "Device is currently not
   supported" (host run, 2026-11-30). Since 7.3.6 revision 2 the 5G tree keeps the OLED tree's model (patch 0118).
@@ -501,7 +521,8 @@ Windows. Sleep and its wake sources: `docs/sleep.md`. The 5G modem: `docs/modem.
 
 - The live initramfs starts the ADSP as the installed one does, before the root is looked for (support 3.18): Fedora
   45's dracut module `qcom-adsp` modprobes `qcom_q6v5_pas` from a pre-udev hook, and the support RPM's dracut
-  drop-in installs the Denali firmware (from 4.0 the package step 32 builds). On 7.3.5 the stick is not found
+  drop-in installs the Denali firmware (from 4.0 the package step 32 builds, from 4.10 the CDSP's from the live
+  root's `qcom-firmware`, see Firmware). On 7.3.5 the stick is not found
   otherwise (USB-C data, above). On 2026-11-23 the ADSP was up 5.8 s into the live start, the stick enumerated at
   5000 Mb/s at 6.9 s and the live root was mounted at 10.9 s; sound and the battery level worked live. An ADSP
   restart resets USB-C, which the live system runs from.

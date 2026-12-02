@@ -10,8 +10,8 @@
 #   with 5G, sp11-surface-modem, each installed unless the root carries it; the new kernel's entry then follows
 #   that package as it goes and comes back (comes and goes on the other SKUs). The DSP firmware package goes in
 #   before it, the one Fedora's qcom-firmware-extract builds on a device: from support 4.0 on the initramfs takes
-#   the firmware from there. By default step 32's build of it; FIRMWARE_RPM=<rpm> names another (the verify job's
-#   stand-in).
+#   the firmware from there, from 4.10 on the CDSP's from qcom-firmware. By default step 32's build of it;
+#   FIRMWARE_RPM=<rpm> names another (the verify job's stand-in).
 # Then the way back: `rpm -e` of the new kernel removes its entry and leaves the previous kernel in place.
 # Runs in an overlay of the extracted live root with a real ext4 /boot (grub2-editenv cannot work on an overlay
 # root) and the grub2 stubs of 35-verify-support-rpm.sh. The live root must carry a *different* kernel than the one
@@ -179,6 +179,11 @@ if as_root test -s "$M/boot/initramfs-$KERNEL_ABI.img"; then
   # The ADSP's image from qcom-firmware-extract's package and the support RPM's link to its device-tree image.
   check grep -q 'firmware/updates/qcom/x1e80100/microsoft/Denali/qcadsp8380\.mbn\.xz$' "$T/lsinitrd.txt"
   check grep -q 'firmware/updates/qcom/x1e80100/microsoft/Denali/adsp_dtb\.mbn\.xz -> adsp_dtbs\.elf\.xz$' "$T/lsinitrd.txt"
+  # The CDSP's image and device-tree image: the support RPM's links to qcom-firmware's copies, and the copies.
+  check grep -q 'firmware/qcom/x1e80100/microsoft/Denali/qccdsp8380\.mbn\.xz -> \.\./\.\./LENOVO/21N1/qccdsp8380\.mbn\.xz$' "$T/lsinitrd.txt"
+  check grep -q 'firmware/qcom/x1e80100/microsoft/Denali/cdsp_dtb\.mbn\.xz -> \.\./\.\./LENOVO/21N1/cdsp_dtbs\.elf\.xz$' "$T/lsinitrd.txt"
+  check grep -q 'firmware/qcom/x1e80100/LENOVO/21N1/qccdsp8380\.mbn\.xz$' "$T/lsinitrd.txt"
+  check grep -q 'firmware/qcom/x1e80100/LENOVO/21N1/cdsp_dtbs\.elf\.xz$' "$T/lsinitrd.txt"
   # dracut's selinux module is not asserted: its check() returns 255 (included only as a dependency or when
   # added explicitly), the live media's initramfs does not carry it either, and the policy is loaded by systemd
   # in the real root. The module list is logged for the record.

@@ -15,13 +15,23 @@ check r test -s "$ROOTFS/usr/lib/modules/$KERNEL_ABI/vmlinuz"
 check r test -s "$ROOTFS/usr/lib/modules/$KERNEL_ABI/dtb/$SP11_DTB"
 check r test -s "$ROOTFS/usr/lib/modules/$KERNEL_ABI/modules.dep"
 check r test ! -e "$ROOTFS/etc/system-fips"
-# Every firmware file the device tree requests is in the DSP firmware package's directory, xz-compressed: the
-# package's file, or for the two DSP device-tree images the support RPM's link to it.
+# Every firmware file the device tree requests, xz-compressed and nowhere a plain file, which the kernel would take
+# first: in the DSP firmware package's directory (the package's file, or for the ADSP's device-tree image the
+# support RPM's link to it), and from support 4.10 the CDSP's two through the support RPM's links to
+# qcom-firmware's copies, which the kernel reaches only while updates/ has no file of that name.
 dt_fw=$(dtc -I dtb -O dts "$ROOTFS/usr/lib/modules/$KERNEL_ABI/dtb/$SP11_DTB" 2>/dev/null \
   | grep -o 'qcom/x1e80100/microsoft/Denali/[^"]*' | sort -u | tr '\n' ' ' || true)
 check test -n "$dt_fw"
-for f in $dt_fw; do check r test -s "$ROOTFS/usr/lib/firmware/updates/$f.xz"; done
-check r test ! -e "$ROOTFS/usr/lib/firmware/qcom/x1e80100/microsoft/Denali"
+for f in $dt_fw; do
+  case ${f##*/} in
+    qccdsp8380.mbn|cdsp_dtb.mbn)
+      check r test -s "$ROOTFS/usr/lib/firmware/$f.xz"
+      check r test ! -e "$ROOTFS/usr/lib/firmware/updates/$f.xz" ;;
+    *) check r test -s "$ROOTFS/usr/lib/firmware/updates/$f.xz" ;;
+  esac
+  check r test ! -e "$ROOTFS/usr/lib/firmware/updates/$f"
+  check r test ! -e "$ROOTFS/usr/lib/firmware/$f"
+done
 check r rpm --root "$ROOTFS" -q qcom-x1e-firmware-extracted-x1e80100-microsoft-denali
 # Fedora's audio topology, xz-compressed (qcom-firmware's, or the support RPM's copy of it), and no plain file,
 # which the kernel would take first.

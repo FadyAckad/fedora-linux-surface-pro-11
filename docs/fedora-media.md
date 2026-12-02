@@ -184,7 +184,9 @@ Installation order, from `modules/boss/installation.py`:
 - dracut `install_items` applies to `--no-hostonly` builds too: the support RPM's drop-in brings the Denali
   firmware into the live initramfs as well, which starts the ADSP. Up to support 3.25 the files were the support
   RPM's own; from 4.0 they are the package Fedora's `qcom-firmware-extract` builds, which step 32 builds on the
-  host with the same tool and step 50 installs into the live root, so an installation from the ISO has it.
+  host with the same tool and step 50 installs into the live root, so an installation from the ISO has it. From
+  4.10 the CDSP's two come from the live root's `qcom-firmware` through the support RPM's links, which dracut
+  installs with their targets (2026-12-02, step 50's dracut command in an overlay of the live root).
 - `rpm --noscripts` also skips triggers, so step 50 runs `sp11-ucm-apply` and, from support 4.7,
   `sp11-wifi-board` (the Wi-Fi board file from the live root's `atheros-firmware`) in the chroot itself; on a
   normal install

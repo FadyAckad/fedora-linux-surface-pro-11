@@ -29,7 +29,8 @@ Requires:       alsa-ucm
 # sp11-wifi-board copies the Wi-Fi board file out of this package's board-2.bin.
 Requires:       atheros-firmware
 Requires:       dracut
-# The dracut policy in 90-sp11.conf installs this package's Adreno microcode into the initramfs.
+# The dracut policy in 90-sp11.conf installs this package's Adreno microcode into the initramfs, and the CDSP's
+# image and device-tree image, which this package links to its LENOVO/21N1 copies.
 Requires:       qcom-firmware
 # The DSP firmware: sp11-firmware-extract.service runs Fedora's tool, which copies it from the Windows partition. A
 # weak dependency, as rpm alone (the pipeline's checks, the live root) installs no package from a repository.
@@ -49,8 +50,9 @@ Requires:       python3
 %description
 Device support for the Microsoft Surface Pro 11 (X1E80100, OLED), the same package for
 every SKU; the model with 5G takes sp11-surface-modem as well.
-- DSP firmware: a unit that runs Fedora's qcom-firmware-extract, and links that give
-  its files the names the Denali device tree requests
+- DSP firmware: a unit that runs Fedora's qcom-firmware-extract on Windows' files but
+  the CDSP's, links that give the CDSP the copies in Fedora's qcom-firmware, and a
+  link that gives the ADSP's device-tree image the name the Denali device tree requests
 - audio: the UCM profile for Fedora's topology with the amplifier gain held at
   mainline's limit, that topology for a system whose qcom-firmware predates it, the
   speakers' correction filter for PipeWire, a udev rule that holds the LPASS clock votes
@@ -107,11 +109,16 @@ xz --check=crc32 -c %{SOURCE1} > %{audio_topology}.xz
 R=%{buildroot}
 # DSP firmware (docs/hardware.md, Firmware): Fedora's qcom-firmware-extract copies it from the Windows partition
 # into /usr/lib/firmware/updates/qcom/x1e80100/microsoft/Denali/, xz-compressed under Windows' names. The Denali
-# tree requests the DSPs' device-tree images as adsp_dtb.mbn and cdsp_dtb.mbn, so two links give them those names.
-# A unit runs the tool at a start while the firmware is missing.
+# tree requests the DSPs' device-tree images as adsp_dtb.mbn and cdsp_dtb.mbn, so a link gives the ADSP's that name.
+# The CDSP's image and device-tree image are Fedora's: qcom-firmware's LENOVO/21N1 copies (in its 20261124 build the
+# files Windows carries), which two links outside updates/ name; sp11-firmware-extract leaves them out of the tool's
+# package, whose files in updates/ would come first. A unit runs the tool at a start while the firmware is missing.
 install -d $R/usr/lib/firmware/updates/qcom/x1e80100/microsoft/Denali $R/usr/lib/systemd/system/multi-user.target.wants
 ln -s adsp_dtbs.elf.xz $R/usr/lib/firmware/updates/qcom/x1e80100/microsoft/Denali/adsp_dtb.mbn.xz
-ln -s cdsp_dtbs.elf.xz $R/usr/lib/firmware/updates/qcom/x1e80100/microsoft/Denali/cdsp_dtb.mbn.xz
+install -d $R/usr/lib/firmware/qcom/x1e80100/microsoft/Denali
+ln -s ../../LENOVO/21N1/qccdsp8380.mbn.xz $R/usr/lib/firmware/qcom/x1e80100/microsoft/Denali/qccdsp8380.mbn.xz
+ln -s ../../LENOVO/21N1/cdsp_dtbs.elf.xz $R/usr/lib/firmware/qcom/x1e80100/microsoft/Denali/cdsp_dtb.mbn.xz
+install -D -m 0755 sp11-firmware-extract $R/usr/libexec/sp11/sp11-firmware-extract
 install -m 0644 sp11-firmware-extract.service $R/usr/lib/systemd/system/sp11-firmware-extract.service
 ln -s ../sp11-firmware-extract.service $R/usr/lib/systemd/system/multi-user.target.wants/sp11-firmware-extract.service
 # Audio (docs/hardware.md, Audio): the UCM profile, the matcher and the topology sp11-ucm-apply installs, the
@@ -175,7 +182,8 @@ install -D -m 0644 sp11-quick-suspend-resume.conf $R/usr/lib/systemd/system/Mode
 %check
 # `bash -n A B C` parses only A (B and C become positional parameters): every script on its own.
 for f in 15-sp11-surface.install 96-sp11-secureboot.install sp11-first-boot sp11-grub-modules sp11-grub-defaults \
-         sp11-bt-import-pairings sp11-diag sp11-bt-apply sp11-wifi-apply sp11-ucm-apply sp11-secureboot sp11-gnss-sleep; do
+         sp11-bt-import-pairings sp11-diag sp11-bt-apply sp11-wifi-apply sp11-ucm-apply sp11-secureboot sp11-gnss-sleep \
+         sp11-firmware-extract; do
   bash -n $f
 done
 for f in 29_sp11_windows 09_sp11_secureboot; do
@@ -231,6 +239,10 @@ fi
 if [ ! -e /usr/lib/firmware/updates/qcom/x1e80100/microsoft/Denali/qcadsp8380.mbn.xz ]; then
   echo "sp11-surface-support: no DSP firmware yet; sp11-firmware-extract.service copies it from Windows at the next start" >&2
 fi
+# Up to 4.9 the tool's package held the CDSP's image, which would come before qcom-firmware's.
+if [ -e /usr/lib/firmware/updates/qcom/x1e80100/microsoft/Denali/qccdsp8380.mbn.xz ]; then
+  echo "sp11-surface-support: the CDSP's firmware is qcom-firmware's now; sp11-firmware-extract.service rebuilds the firmware package without it at the next start" >&2
+fi
 # The model with 5G (the firmware's SKU, as SP11_SKU_5G_REGEX of sp11.conf reads it) takes sp11-surface-modem.
 if [ ! -e /etc/sp11/sp11-modem.env ]; then
   case "$(cat /sys/class/dmi/id/product_sku 2>/dev/null)" in
@@ -265,7 +277,10 @@ fi
 %files
 %defattr(-,root,root,-)
 /usr/lib/firmware/updates/qcom/x1e80100/microsoft/Denali/adsp_dtb.mbn.xz
-/usr/lib/firmware/updates/qcom/x1e80100/microsoft/Denali/cdsp_dtb.mbn.xz
+%dir /usr/lib/firmware/qcom/x1e80100/microsoft
+%dir /usr/lib/firmware/qcom/x1e80100/microsoft/Denali
+/usr/lib/firmware/qcom/x1e80100/microsoft/Denali/qccdsp8380.mbn.xz
+/usr/lib/firmware/qcom/x1e80100/microsoft/Denali/cdsp_dtb.mbn.xz
 # Written by sp11-wifi-board: kept across an upgrade, removed with the package, its content not verified.
 %ghost %attr(0644,root,root) /usr/lib/firmware/ath12k/WCN7850/hw2.0/board.bin
 /usr/share/alsa/ucm2/Qualcomm/x1e80100/SP11.conf

@@ -86,7 +86,12 @@ never touches the host.
 - From support 4.0 the initramfs takes the DSP firmware from the package `qcom-firmware-extract` builds, installed
   before the support RPM: by default step 32's build of it, or `FIRMWARE_RPM` (the verify job's stand-in). The
   check wants its `qcadsp8380.mbn.xz` and the support RPM's `adsp_dtb.mbn.xz` link in the initramfs; without the
-  package both fail (2026-11-30: 41 checks with it, the two failing without).
+  package both fail (2026-11-30: 41 checks with it, the two failing without). From 4.10 it also wants the CDSP's
+  two links outside `updates/` and their `LENOVO/21N1` targets from the live root's `qcom-firmware`.
+- The kernel's initramfs follows the support RPM in place before the kernel: a new support RPM's dracut policy is
+  checked with that RPM as `SUPPORT_PREVIOUS_RPM`, as the verify job passes it. On 2026-12-02 support 4.10 there
+  passed all 51 checks; 4.9 there, with step 32's package of 4.10 (a pair no device has), left dracut a dangling
+  `cdsp_dtb.mbn.xz` link and failed the four CDSP checks.
 - After an ISO build, pass the support RPM the live root carries as `SUPPORT_PREVIOUS_RPM`: its reinstall's
   `%posttrans` writes the menu an installed system has; `20-grub.install` regenerates it only when
   `/etc/kernel/cmdline` is older than `/etc/default/grub`, and the SP11 plugin rewrites that file first.
@@ -153,8 +158,10 @@ never touches the host.
 
 ### Step 60: the remastered root
 
-Optional, not in `build-all.sh`. Checks the remastered root step 50 leaves, the DSP firmware package with every
-file the Denali tree requests, and
+Optional, not in `build-all.sh`. Checks the remastered root step 50 leaves: every file the Denali tree requests,
+xz-compressed and nowhere a plain file, in the DSP firmware package's directory or, from support 4.10, the CDSP's
+two through the support RPM's links to `qcom-firmware`'s copies (a package built up to 4.9 fails on the CDSP's
+image, 2026-12-02). It also
 simulates the installed system's kernel-install hand-off in a chroot: the BLS entry must get the unit's Denali DTB
 and the SP11 arguments; on a 5G unit the GNSS feed's policy module, which step 50 loads, must be in the policy
 store.
@@ -228,8 +235,9 @@ The ISO keeps Fedora's libcamera; step 20 checks the kernel side: sensors, priva
   the DSP firmware.
 - The verify job's support RPM is step 30's, built from stand-ins (`.github/kernel-verify-standins.sh`): the 5G
   model's values and `0.0.0` for the firmware version. With them
-  comes a stand-in of the package `qcom-firmware-extract` builds: its six files as xz-compressed placeholder ELF
-  images, which step 36 installs first (`FIRMWARE_RPM`).
+  comes a stand-in of the package `qcom-firmware-extract` builds: its four Denali images (from 4.10 the CDSP's two
+  are the live root's `qcom-firmware`'s) as xz-compressed placeholder ELF images, which step 36 installs first
+  (`FIRMWARE_RPM`).
 - The job in a privileged fedora:45 container on the host, the workspace another owner's as on GitHub
   (2026-11-29): steps 36 and 26 passed with their 40 and 72 checks for 7.3.6 revision 1, in 7 minutes with the
   ISO cached. On GitHub it passes from support 3.25 on, in 7 minutes with the ISO's download (2026-11-29); the
@@ -447,11 +455,16 @@ step 12 (Download step).
 - Step 10 honours `FORCE=1` only for the dnf-downloaded cache `build/cache/rpm-deps/f<release>`; checksum-pinned
   downloads are never re-fetched.
 - Step 32 runs Fedora's `qcom-firmware-extract` (pinned in `sp11.conf` by URL and checksum) unmodified in
-  bubblewrap. It stands in for what only the device has: the model from the SP11 kernel's device tree, `lsblk`
-  with an NTFS partition, and `mount`, `umount`, `dislocker` and `dracut` as no-ops. The tool's `rpm` copies the
-  package out, and its `rpmbuild` gets `--target aarch64`. The package is versioned by its build date, as on a
-  device, and step 32 replaces the older one in `build/rpms/`. Its output equals the device's run line for line
-  (2026-11-30).
+  bubblewrap, from 4.10 through the support RPM's `sp11-firmware-extract`, which given the host's DriverStore as
+  its argument copies from there and mounts nothing. It stands in for what only the device has: the model from the
+  SP11 kernel's device tree, `lsblk` with an NTFS partition, and `mount`, `umount`, `dislocker` and `dracut` as
+  no-ops. The tool's `rpm` copies the package out, and its `rpmbuild` gets `--target aarch64`. The package is
+  versioned by its build date, as on a device, and step 32 replaces the older one in `build/rpms/`. The tool's
+  output equalled the device's run line for line (2026-11-30); from 4.10 the package has 10 files, the 12 of 4.9's
+  build less the CDSP's two, the others byte for byte (2026-12-02).
+- The helper copies with the files' times but not their modes: under WSL the DriverStore's directories show as
+  read-only, `cp -p` carried that into the copy, and a second file of the same directory could not be written
+  without root (2026-12-02).
 - Step 50 caches the extracted live image as `build/work/iso/live.erofs`, keyed to its source ISO by the
   `live.erofs.source` stamp, and asserts the root's `VERSION_ID` equals `FEDORA_RELEASE`.
 - `fetch()` in `lib.sh` resumes into `DEST.part` across attempts; curl's own `--retry` restarts from byte zero and

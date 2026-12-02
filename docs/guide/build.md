@@ -82,9 +82,10 @@ release.
    `sp11-kernel-secureboot`, versioned like the kernel, for an installed system; signing asks for the key's
    passphrase. The ISO does not carry it.
 7. `scripts/30-build-support-rpm.sh` builds `sp11-surface-support`: the unit that has Fedora's
-   `qcom-firmware-extract` copy the DSP firmware from Windows on the device, the audio profile, the Wi-Fi
-   board data, the Bluetooth address service, the boot policy (kernel-install plugin, dracut and module settings,
-   the dnf override that keeps stock kernels off the system), the Windows GRUB entry, the first-boot service,
+   `qcom-firmware-extract` copy the DSP firmware from Windows on the device (the compute DSP's comes from Fedora's
+   `qcom-firmware`), the audio profile, the Wi-Fi board data, the Bluetooth address service, the boot policy
+   (kernel-install plugin, dracut and module settings, the dnf override that keeps stock kernels off the system),
+   the Windows GRUB entry, the first-boot service,
    `sp11-bt-import-pairings`, `sp11-diag`, `sp11-secureboot` and the tool that draws the menu shown while Secure
    Boot is on. From the same spec it builds `sp11-surface-modem`, the package for the model with 5G: the file that
    selects the device tree with the modem, the modem's udev rule, ModemManager's drop-in and the GNSS feed. It
@@ -94,8 +95,9 @@ release.
    step rebuilds when its `VERSION=` or the target Fedora release changes, refuses to rebuild the same version from
    a changed payload (the downloaded package's version included: a payload of your own needs a new `VERSION=`),
    and then runs step 35 (see Checks) when a live root is there.
-8. `scripts/32-build-firmware-rpm.sh` builds the DSP and GPU firmware package from this host's Windows: Fedora's
-   `qcom-firmware-extract`, unmodified, builds the same package as on the device. The ISO carries it, and step 36
+8. `scripts/32-build-firmware-rpm.sh` builds the DSP and GPU firmware package from this host's Windows: the
+   support RPM's helper runs Fedora's `qcom-firmware-extract`, unmodified, on the files of Windows' driver store but
+   the compute DSP's, and the tool builds the same package as on the device. The ISO carries it, and step 36
    installs it first.
 9. `scripts/40-build-iptsd-rpm.sh` builds `sp11-iptsd`: pinned upstream iptsd with ooaklee's Surface Pro 11
    integration.

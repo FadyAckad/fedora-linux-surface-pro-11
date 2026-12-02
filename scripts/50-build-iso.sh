@@ -237,7 +237,7 @@ as_root install -m 0644 -o "$(id -u)" -g "$(id -g)" "$FONT_SP11_SRC" "$W/$GRUB_F
 ##    no data until the ADSP driver runs, so the stick the live system boots from appears only then
 ##    (docs/hardware.md, The DSP on the live media). Fedora 45's qcom-adsp module modprobes qcom_q6v5_pas from a
 ##    pre-udev hook, before the root is looked for; the support RPM's dracut drop-in brings the firmware package's
-##    Denali directory.
+##    Denali directory and the CDSP's links to qcom-firmware's copies.
 # devicetree-firmware stays omitted: the drop-in brings the Denali files. multipath is Fedora's own live omission.
 LIVE_DRACUT_OMIT="multipath devicetree-firmware"
 DRACUT_DROPIN="$ROOTFS/usr/lib/dracut/dracut.conf.d/90-sp11.conf"
@@ -279,6 +279,13 @@ lsinitrd "$W/initrd" | grep -E 'usr/lib/firmware/updates/qcom/x1e80100/microsoft
   || die "live initramfs lacks the ADSP firmware"
 lsinitrd "$W/initrd" | grep -E 'Denali/adsp_dtb\.mbn\.xz -> adsp_dtbs\.elf\.xz$' >/dev/null \
   || die "live initramfs lacks the ADSP's device-tree image link"
+# The CDSP's image and device-tree image: qcom-firmware's copies through the support RPM's links.
+for f in qccdsp8380.mbn:qccdsp8380.mbn cdsp_dtb.mbn:cdsp_dtbs.elf; do
+  lsinitrd "$W/initrd" | grep -E "Denali/${f%%:*}\.xz -> \.\./\.\./LENOVO/21N1/${f#*:}\.xz$" >/dev/null \
+    || die "live initramfs lacks the link of the CDSP's ${f%%:*}"
+  lsinitrd "$W/initrd" | grep -E "usr/lib/firmware/qcom/x1e80100/LENOVO/21N1/${f#*:}\.xz$" >/dev/null \
+    || die "live initramfs lacks qcom-firmware's ${f#*:}"
+done
 lsinitrd "$W/initrd" | grep -E 'hooks/pre-udev/[0-9]+-qcom-adsp-pre-udev\.sh$' >/dev/null || die "live initramfs lacks the qcom-adsp hook"
 lsinitrd "$W/initrd" | grep -E 'sp11-sensors|hexagonrpc' >/dev/null && die "live initramfs carries files of the sensors stack"
 as_root rm -f "$ROOTFS/boot/initramfs-$KERNEL_ABI.img"

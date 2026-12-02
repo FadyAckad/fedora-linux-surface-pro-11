@@ -66,9 +66,10 @@ version 3 or later (`LICENSE`). Everything third-party is downloaded and package
   source. libcamera is Fedora's package, unmodified.
 - Base media: Fedora Workstation or KDE Plasma Desktop live images, or a spin (`FEDORA_EDITION`). Bring-up notes:
   rjindael/fedora-surface-pro-11.
-- ADSP/CDSP/GPU firmware: proprietary Qualcomm and Microsoft files that Fedora's `qcom-firmware-extract` copies
+- ADSP and GPU firmware: proprietary Qualcomm and Microsoft files that Fedora's `qcom-firmware-extract` copies
   from your own Windows installation on the device. Never part of this repository or its packages; see
-  [Status and scope](../../README.md#status-and-scope).
+  [Status and scope](../../README.md#status-and-scope). The CDSP's firmware is Fedora's `qcom-firmware`: its copy
+  for the Lenovo ThinkPad T14s (`LENOVO/21N1`) is the same file as Windows'.
 
 Upstream files modified during the build, with changes that are not upstream:
 

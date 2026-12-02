@@ -1,0 +1,38 @@
+#!/usr/bin/bash
+# sp11-firmware-extract.service: Fedora's qcom-firmware-extract on Windows' DSP and GPU firmware, without the CDSP's
+# image and device-tree image, which this package links to their copies in Fedora's qcom-firmware (docs/hardware.md,
+# Firmware). Given a directory with -d, the tool takes its files from there and mounts nothing: this script mounts
+# Windows read-only as the tool does, copies the files the tool installs on this model but those two, with their
+# times (the tool takes the newest copy of each) but not Windows' read-only modes, and runs the tool on the copy.
+# With a directory as its argument (Windows' DriverStore\FileRepository, which step 32 of the build passes) it
+# copies from there and mounts nothing.
+set -eu
+t=$(mktemp -d /tmp/sp11-firmware.XXXXXXXX)
+cleanup() {
+  umount -q "$t/mnt" 2>/dev/null || :
+  umount -q "$t/dislocker" 2>/dev/null || :
+  rm -rf --one-file-system "$t"
+}
+trap cleanup EXIT
+mkdir "$t/files"
+store=${1:-}
+if [ -z "$store" ]; then
+  # The partition the tool picks on an NVMe disk: a BitLocker volume, otherwise the first NTFS partition.
+  mkdir "$t/mnt" "$t/dislocker"
+  part=$(lsblk -l -o NAME,FSTYPE | grep nvme0n1 | grep BitLocker | cut -d" " -f1)
+  if [ -n "$part" ]; then
+    dislocker --readonly "/dev/$part" -- "$t/dislocker"
+    mount -t ntfs-3g -o loop,ro "$t/dislocker/dislocker-file" "$t/mnt"
+  else
+    part=$(lsblk -l -o NAME,FSTYPE | grep -E -m 1 '^nvme[0-9]n[0-9]p[0-9]{1,2}\s+ntfs$' | cut -d" " -f1)
+    mount -t ntfs-3g -o ro "/dev/$part" "$t/mnt"
+  fi
+  store="$t/mnt/Windows/System32/DriverStore/FileRepository"
+fi
+cd "$store"
+find . -type f \( -name qcadsp8380.mbn -o -name adsp_dtbs.elf -o -name adspr.jsn -o -name adsps.jsn \
+  -o -name adspua.jsn -o -name battmgr.jsn -o -name cdspr.jsn -o -name qcdxkmsuc8380.mbn -o -name qcdxkmsucpurwa.mbn \
+  -o -name qcvss8380.mbn \) -exec cp --preserve=timestamps --no-preserve=mode --parents -t "$t/files" {} +
+cd /
+echo "sp11-firmware-extract: $(find "$t/files" -type f | wc -l) files from $store; the CDSP's two are qcom-firmware's"
+qcom-firmware-extract -d "$t/files"

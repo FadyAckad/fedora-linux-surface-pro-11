@@ -4,9 +4,9 @@
 #   - build/hardware.env with the 5G OLED model's own values (README.md, Status and scope) and a placeholder for the
 #     per-unit one, the firmware version;
 #   - a stand-in of the package Fedora's qcom-firmware-extract builds on a device from the Windows partition: its
-#     six Denali files, xz-compressed under Windows' names, as placeholder ELF images. Step 36 installs it before
-#     the support RPM, whose links and dracut policy put them into the initramfs; steps 36 and 26 never start a DSP
-#     or the GPU.
+#     four Denali files (the CDSP's two are qcom-firmware's), xz-compressed under Windows' names, as placeholder ELF
+#     images. Step 36 installs it before the support RPM, whose links and dracut policy put them into the initramfs;
+#     steps 36 and 26 never start a DSP or the GPU.
 # Prints the stand-in package's path. Refuses a hardware.env without this script's mark: that one belongs to a unit.
 set -euo pipefail
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
@@ -34,7 +34,7 @@ S="$ROOT/build/work/standin-firmware"
 P=usr/lib/firmware/updates/qcom/x1e80100/microsoft/Denali
 rm -rf "$S"
 mkdir -p "$S/root/$P" "$S/rpmbuild"
-for f in qcadsp8380.mbn adsp_dtbs.elf qccdsp8380.mbn cdsp_dtbs.elf qcdxkmsuc8380.mbn qcvss8380.mbn; do
+for f in qcadsp8380.mbn adsp_dtbs.elf qcdxkmsuc8380.mbn qcvss8380.mbn; do
   xz -C crc32 -c /usr/bin/true > "$S/root/$P/$f.xz"
 done
 cat > "$S/standin.spec" <<EOF

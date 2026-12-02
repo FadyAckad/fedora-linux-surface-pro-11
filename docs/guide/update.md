@@ -30,7 +30,9 @@ the ISO afterwards so new installations get the same version. What each version 
 From 4.0 on the DSP firmware (audio, battery, USB-C data) comes from Fedora's `qcom-firmware-extract`, which dnf
 installs with the package. Where its files are missing, `sp11-firmware-extract.service` copies them from Windows at
 the next start; the start after that one uses them. A restart while it runs waits for it, a few minutes at most.
-Check that it has run:
+From 4.10 the compute DSP's firmware comes from Fedora's `qcom-firmware` instead: after the update from an earlier
+version the service rebuilds the firmware package without it at the next start, and the start after that one uses
+Fedora's. Check that it has run:
 
 ```bash
 rpm -q qcom-x1e-firmware-extracted-x1e80100-microsoft-denali
