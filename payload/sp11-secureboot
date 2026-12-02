@@ -3,8 +3,7 @@
 #
 # With Secure Boot on, Fedora's own boot entries start no kernel on this firmware. GRUB's chainloader does start
 # one signed file per kernel (/usr/lib/modules/<version>/sp11-secureboot.efi, package sp11-kernel-secureboot of that
-# kernel's version; up to its release 1 sp11-kernel-secureboot-<version>): a stub that starts the kernel and reads the
-# initramfs from the ESP.
+# kernel's version): a stub that starts the kernel and reads the initramfs from the ESP.
 #
 #   sync     copy every ready kernel's image and initramfs to the ESP, write GRUB's entries for them
 #            (/boot/grub2/sp11-secureboot.cfg) and the menu shown with Secure Boot on, and delete what belongs to
@@ -14,44 +13,35 @@
 #
 # grub.cfg reads the entries only while GRUB runs locked down, its state with Secure Boot on
 # (/etc/grub.d/09_sp11_secureboot). Without a mounted ESP or a signed image every command does nothing.
-# Test mode: SP11_SB_ROOT=<sandbox directory> runs against a fake root with the commands found in PATH.
 set -euo pipefail
 
 die() { echo "sp11-secureboot: $*" >&2; exit 1; }
 note() { echo "sp11-secureboot: $*" >&2; }
 
-R=${SP11_SB_ROOT:-}
-if [ -n "${SP11_SB_ROOT+set}" ]; then
-  case "$R" in
-    ''|/) die "test mode needs a sandbox directory in SP11_SB_ROOT, not '$R'" ;;
-    /*) [ -d "$R" ] || die "sandbox directory $R does not exist" ;;
-    *) die "SP11_SB_ROOT must be an absolute path" ;;
-  esac
-  R=${R%/}
-elif [ "$(id -u)" -ne 0 ]; then
+if [ "$(id -u)" -ne 0 ]; then
   echo "sp11-secureboot: run it as root" >&2
   exit 2
 fi
 
-BOOT=$R/boot
+BOOT=/boot
 ESP=$BOOT/efi
-MODULES=$R/usr/lib/modules
+MODULES=/usr/lib/modules
 ENTRIES=$BOOT/loader/entries
 GRUBCFG=$BOOT/grub2/grub.cfg
 CFG=$BOOT/grub2/sp11-secureboot.cfg
 MENU=$BOOT/grub2/sp11-secureboot-menu.cfg
 THEME=$BOOT/grub2/themes/sp11-secureboot
-THEME_TOOL=$R/usr/libexec/sp11/sp11-secureboot-theme
-LOCK=$R/run/sp11-secureboot.lock
+THEME_TOOL=/usr/libexec/sp11/sp11-secureboot-theme
+LOCK=/run/sp11-secureboot.lock
 IMAGE=sp11-secureboot.efi
 # blscfg lists Fedora's entries from the directory blsdir names; this one, on GRUB's boot filesystem, holds none.
 NO_ENTRIES_DIR=/grub2/fonts
-env_value() { sed -n "s/^$1=\"\\(.*\\)\"\$/\\1/p" "$R/etc/sp11/sp11.env" 2>/dev/null | tail -n 1 || true; }
+env_value() { sed -n "s/^$1=\"\\(.*\\)\"\$/\\1/p" /etc/sp11/sp11.env 2>/dev/null | tail -n 1 || true; }
 ESP_SUBDIR=EFI/sp11sb FONT= SCREEN=
 v=$(env_value SP11_SB_ESP_DIR)
 if [[ "$v" =~ ^[A-Za-z0-9]+(/[A-Za-z0-9]+)*$ ]]; then ESP_SUBDIR=$v; fi
 v=$(env_value SP11_GRUB_FONT)
-if [[ "$v" =~ ^/[A-Za-z0-9._/-]+$ ]]; then FONT=$R$v; fi
+if [[ "$v" =~ ^/[A-Za-z0-9._/-]+$ ]]; then FONT=$v; fi
 v=$(env_value SP11_GRUB_GFXMODE); v=${v%%,*}
 if [[ "$v" =~ ^[0-9]{3,5}x[0-9]{3,5}$ ]]; then SCREEN=$v; fi
 ESP_DIR=$ESP/$ESP_SUBDIR
@@ -89,7 +79,7 @@ examine() {
   # The entry's options go to the kernel as GRUB would pass them; this tool's own words are dropped, and a word
   # GRUB would interpret is refused ($tuned_params, which Fedora's entries end in, is GRUB's to expand).
   read -r -a words <<< "$(sed -n 's/^options[[:space:]]\+//p' "$entry" | head -n 1)"
-  for word in ${words[@]+"${words[@]}"}; do
+  for word in "${words[@]}"; do
     case "$word" in
       sp11_initrd=*|sp11_stub=*|initrd=*) ;;
       '$tuned_params') options="$options $word" ;;
@@ -119,7 +109,7 @@ copy() {  # copy SOURCE TARGET: under a temporary name, compared, then renamed; 
   local tmp=${2%.*}.new
   if same "$1" "$2"; then return 0; fi
   if cp -f -- "$1" "$tmp" && sync "$tmp" && cmp -s "$1" "$tmp" && mv -f "$tmp" "$2"; then
-    echo "copied: ${2#"$R"}"; return 0
+    echo "copied: $2"; return 0
   fi
   rm -f "${tmp:?}"; return 1
 }
@@ -201,26 +191,24 @@ write_files() {  # write_files KERNEL...: the entries file and the menu; WRITTEN
     { echo "# Written by /usr/libexec/sp11/sp11-secureboot sync: the graphical menu, read by sp11-secureboot.cfg."
       printf '%s' "$MENU_TEXT"; } > "$MENU.new"
   fi
-  if command -v grub2-script-check > /dev/null 2>&1; then
-    if ! grub2-script-check "$CFG.new" > /dev/null 2>&1 \
-       || { [ "$theme" = 1 ] && ! grub2-script-check "$MENU.new" > /dev/null 2>&1; }; then
-      rm -f "${CFG:?}.new" "${MENU:?}.new"
-      return 1
-    fi
+  if ! grub2-script-check "$CFG.new" > /dev/null 2>&1 \
+     || { [ "$theme" = 1 ] && ! grub2-script-check "$MENU.new" > /dev/null 2>&1; }; then
+    rm -f "${CFG:?}.new" "${MENU:?}.new"
+    return 1
   fi
   if install_file "$CFG.new" "$CFG"; then WRITTEN=written; fi
   if [ "$theme" = 1 ]; then
     if install_file "$MENU.new" "$MENU"; then WRITTEN=written; fi
   else
     for f in "$MENU" "$THEME"; do
-      if [ -e "$f" ]; then rm -rf "${f:?}"; echo "removed: ${f#"$R"}"; WRITTEN=written; fi
+      if [ -e "$f" ]; then rm -rf "${f:?}"; echo "removed: $f"; WRITTEN=written; fi
     done
   fi
 }
 remove_entries() {  # the entries file, the menu's file and the theme
   local f
   for f in "$CFG" "$MENU" "$THEME"; do
-    if [ -e "$f" ]; then rm -rf "${f:?}"; echo "removed: ${f#"$R"}"; fi
+    if [ -e "$f" ]; then rm -rf "${f:?}"; echo "removed: $f"; fi
   done
 }
 prune_copies() {  # prune_copies ID...: delete this tool's copies on the ESP that belong to none of the IDs
@@ -230,7 +218,7 @@ prune_copies() {  # prune_copies ID...: delete this tool's copies on the ESP tha
     [ -e "$f" ] || continue
     keep=0
     for id in "$@"; do case "${f##*/}" in "$id.efi"|"$id.img") keep=1 ;; esac; done
-    if [ "$keep" = 0 ]; then rm -f "${f:?}"; echo "removed: ${f#"$R"}"; fi
+    if [ "$keep" = 0 ]; then rm -f "${f:?}"; echo "removed: $f"; fi
   done
   rmdir "${ESP_DIR:?}" 2> /dev/null || true
 }
@@ -246,7 +234,7 @@ cmd_sync() {
     echo "SYNC: nothing to do (no signed boot image is installed)"; return 0
   fi
   if ! esp_ok; then echo "SYNC: nothing done (no ESP mounted at /boot/efi)"; return 0; fi
-  for kver in ${KVERS[@]+"${KVERS[@]}"}; do
+  for kver in "${KVERS[@]}"; do
     id=$(id_of "$kver")
     if [ "${K_OK[$kver]}" != 1 ]; then
       # a kernel without a boot entry is on its way out: kernel-install removes the entry before the package
@@ -284,26 +272,26 @@ cmd_status() {
   scan
   sb=$(mokutil --sb-state 2>&1 | head -n 1 || true)
   case "$sb" in *"SecureBoot enabled"*) enabled=yes ;; esac
-  case " $(cat "$R/proc/cmdline" 2>/dev/null || true) " in *" sp11_initrd="*) signed=yes ;; esac
-  stub=$(tail -c +5 "$R/sys/firmware/efi/efivars/StubInfo-4a67b082-0a4c-41cf-b6c7-440b29bb8c4f" 2>/dev/null | tr -d '\0' || true)
+  case " $(cat /proc/cmdline 2>/dev/null || true) " in *" sp11_initrd="*) signed=yes ;; esac
+  stub=$(tail -c +5 /sys/firmware/efi/efivars/StubInfo-4a67b082-0a4c-41cf-b6c7-440b29bb8c4f 2>/dev/null | tr -d '\0' || true)
   echo "== sp11-secureboot status: $(date '+%Y-%m-%d %H:%M:%S') =="
   echo "Secure Boot:    ${sb:-no answer from mokutil}"
-  echo "lockdown:       $(cat "$R/sys/kernel/security/lockdown" 2>/dev/null || echo "not readable")"
+  echo "lockdown:       $(cat /sys/kernel/security/lockdown 2>/dev/null || echo "not readable")"
   if [ "$signed" = yes ]; then echo "this boot:      through a signed entry (stub: ${stub:-none})"
   else echo "this boot:      through Fedora's own entry"; fi
-  for kver in ${KVERS[@]+"${KVERS[@]}"}; do
+  for kver in "${KVERS[@]}"; do
     if [ -f "$MODULES/$kver/sp11-secureboot.der" ]; then cert=$MODULES/$kver/sp11-secureboot.der; break; fi
   done
   if [ -n "$cert" ]; then
     key=$(mokutil --test-key "$cert" 2>&1 | head -n 1 || true)
     case "$key" in
-      *"is already enrolled"*) echo "key:            enrolled (${cert#"$R"})" ;;
-      *) echo "key:            NOT enrolled (${cert#"$R"}): ${key:-no answer from mokutil}" ;;
+      *"is already enrolled"*) echo "key:            enrolled ($cert)" ;;
+      *) echo "key:            NOT enrolled ($cert): ${key:-no answer from mokutil}" ;;
     esac
   fi
   if [ -f "$MENU" ] && [ -s "$THEME/theme.txt" ]; then echo "menu:           graphical while Secure Boot is on"
   else echo "menu:           a text menu while Secure Boot is on"; fi
-  for kver in ${KVERS[@]+"${KVERS[@]}"}; do
+  for kver in "${KVERS[@]}"; do
     id=$(id_of "$kver")
     if [ "${K_OK[$kver]}" != 1 ]; then
       echo "kernel:         $kver: NOT offered: ${K_NOTE[$kver]}"

@@ -14,10 +14,12 @@ GRUB's behaviour under Secure Boot, what it protects, known issues. The build st
 - Fedora's own entries start no kernel with Secure Boot on. GRUB's `linux` command hands the image to shim's
   loader, and shim 16.1-7's `LoadImage()` does not return on this firmware (shim's loader). The screen stays as
   it is.
-- `chainloader` is built into Fedora's arm64 GRUB (2.12-81, 2.12-83). With Secure Boot on GRUB loads the image
-  itself: it has shim verify the file, copies it and jumps into it. shim reports no memory attribute protocol
-  and an executable heap on this firmware, and the jump works. With Secure Boot off the same command uses the
-  firmware's loader.
+- `chainloader` is built into Fedora's arm64 GRUB from 2.12-82 on. 2.12-81, which a fresh installation has until
+  its first GRUB update, lacks the command (`docs/hardware.md`, Windows in GRUB), and under Secure Boot GRUB
+  loads no module file: the route needs the updated GRUB and was confirmed with 2.12-83.
+- With Secure Boot on GRUB loads the image itself: it has shim verify the file, copies it and jumps into it. shim
+  reports no memory attribute protocol and an executable heap on this firmware, and the jump works. With Secure
+  Boot off the same command uses the firmware's loader.
 - The owner's certificate must be in shim's key list (`mokutil --import`, confirmed in shim's key manager at the
   next start; enrolled on the tested unit on 2026-11-20). Without it GRUB answers `bad shim signature` and waits
   for a key (QEMU).
@@ -232,3 +234,5 @@ GRUB's behaviour under Secure Boot, what it protects, known issues. The build st
 - 2026-11-25: the cause of shim's loader not returning (shim's loader), from five trace rounds on the device;
   the same after a firmware update; left without a local fix.
 - 2026-11-29: the first image signed by the kernel channel's job on GitHub, confirmed on the device.
+- 2026-12-01: GRUB 2.12-81 found without the `chainloader` command (QEMU), against this note's earlier line; the
+  tool without its test mode (support 4.8), which nothing had used since the sandbox tests went.

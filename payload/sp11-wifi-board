@@ -47,8 +47,6 @@ def entry(image, wanted):
 
 wanted = re.search(r'^SP11_WIFI_BOARD_ENTRY="(.+)"$', open('/etc/sp11/sp11.env').read(), re.M).group(1)
 image = lzma.decompress(open(f'{DIRECTORY}/board-2.bin.xz', 'rb').read())
-if not image.startswith(MAGIC):
-    sys.exit('sp11-wifi-board: board-2.bin.xz is not an ath12k board file; board.bin is left as it is')
 data = entry(image, wanted)
 with open(f'{DIRECTORY}/board.bin.new', 'wb') as new:
     new.write(data)

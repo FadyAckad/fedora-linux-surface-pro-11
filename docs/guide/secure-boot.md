@@ -62,10 +62,17 @@ scripts/26-verify-secureboot-rpms.sh
 
 ## 3. Install on the Surface
 
+The signed entries need Fedora's GRUB 2.12-82 or later: the 2.12-81 of a fresh installation has no `chainloader`
+command ([`docs/secure-boot.md`](../secure-boot.md)). Check the version, and update Fedora first when it is older:
+
+```bash
+rpm -q grub2-efi-aa64
+```
+
 Copy the support RPM (3.12 or later) and the image's RPM to Fedora and install them, with Secure Boot still off:
 
 ```bash
-sudo dnf install ./sp11-surface-support-4.7-1.fc45.aarch64.rpm ./sp11-kernel-secureboot-7.3.6-300.sp11.2.2.fc45.aarch64.rpm
+sudo dnf install ./sp11-surface-support-4.8-1.fc45.aarch64.rpm ./sp11-kernel-secureboot-7.3.6-300.sp11.2.2.fc45.aarch64.rpm
 ```
 
 ```bash

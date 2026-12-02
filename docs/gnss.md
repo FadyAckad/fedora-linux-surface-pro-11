@@ -59,8 +59,10 @@ it gives, and the support RPM's feed that passes them to GeoClue. The modem itse
   2.8.2 does not survive (Across a sleep, above).
 - rpm labels each package's files with the contexts loaded when its install starts (rpm 6.1, `selinux_psm_pre`):
   in a downgrade to 3.22 the older feed gets `sp11_gnss_exec_t`, which 3.22's module then removes, and on the
-  device the feed read as `unlabeled_t` (its socket still listened after a restart). From 3.23 `%postun` relabels
-  the feed and restarts its socket after an upgrade or a downgrade.
+  device the feed read as `unlabeled_t` (its socket still listened after a restart). From 3.23 to 4.7 `%postun`
+  relabelled the feed and restarted its socket after an upgrade or a downgrade. 4.8 drops that: the feed is
+  `sp11-surface-modem`'s since 4.5, every version of that package carries the module with the feed's types, and
+  the incoming version's `%post` relabels after its files are written.
 - On the device (a first build of support 3.23, 2026-11-27): `%post` relabelled the script and restarted the
   socket; the feed ran in `sp11_gnss_t`, GeoClue connected and got 45 fixes; the one denial was `sendto` on the
   notify socket (`kernel_t`), so `READY=1` never arrived and systemd ended the start after its timeout. That build
@@ -98,3 +100,7 @@ it gives, and the support RPM's feed that passes them to GeoClue. The modem itse
 - 2026-11-27: the feed in its own SELinux domain, GeoClue's access limited to it, the NFW retry of the registration
   and the restart after 120 s without a report removed (support 3.23); a first build timed out at the start (no
   notify rule for `kernel_t`), the second was confirmed on the device.
+- 2026-12-01: support 4.8: the feed without its two environment hooks for tests and without the buffer for a fix
+  that arrives before START's answer (such a fix is dropped, the next follows a second later); `%postun` without
+  the relabel. On the host, against a test location service on the local QRTR node, 4.7's and 4.8's feeds sent
+  the same requests and sentences over two sessions with a pause between them and exited alike.

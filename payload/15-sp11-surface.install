@@ -2,21 +2,21 @@
 # kernel-install plugin (runs before Fedora's 20-grub.install).
 # Enforces the Surface Pro 11 boot policy every time a kernel is added, including during Anaconda's
 # installation to internal storage, which rewrites /etc/default/grub:
-#   - GRUB_DEVICETREE: the BLS entry gets "devicetree /dtb-<version>/<Denali OLED dtb>"
-#   - low GRUB resolution via gfxterm
-#   - installed-system kernel arguments; live-only ADSP blacklist removed
+#   - GRUB_DEVICETREE: the BLS entry gets "devicetree /dtb-<version>/<the unit's Denali dtb>"
+#   - gfxterm at the panel's native mode
+#   - installed-system kernel arguments
 set -eu
 [ "${1:-}" = add ] || exit 0
 [ -n "${KERNEL_INSTALL_MACHINE_ID:-}" ] || exit 0
 . /etc/sp11/sp11.env
 
-# /etc/default/grub policy (GRUB_DEVICETREE, gfxterm resolution, timeout): one shared helper, also used by
+# /etc/default/grub policy (GRUB_DEVICETREE, gfxterm mode, timeout): one shared helper, also used by
 # sp11-first-boot and the ISO build.
 /usr/libexec/sp11/sp11-grub-defaults
 
 # 20-grub.install builds BLS "options" from /etc/kernel/cmdline, which Anaconda's first grub2-mkconfig creates
-# from its own boot arguments (never the live-only ones). Rewrite it after /etc/default/grub, so 20-grub.install
-# takes it as current.
+# from its own boot arguments, and runs grub2-mkconfig when that file is older than /etc/default/grub. Rewrite
+# it after /etc/default/grub, so 20-grub.install takes it as current.
 if [ -f /etc/kernel/cmdline ]; then
   new=""
   for a in $(tr '\n' ' ' < /etc/kernel/cmdline); do new="$new $a"; done
@@ -25,7 +25,4 @@ if [ -f /etc/kernel/cmdline ]; then
   done
   printf '%s\n' "${new# }" > /etc/kernel/cmdline
 fi
-
-# Anaconda persists modprobe.blacklist=<module> from the live command line; the ADSP must run on NVMe.
-rm -f /etc/modprobe.d/anaconda-denylist.conf
 exit 0

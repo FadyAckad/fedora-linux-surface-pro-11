@@ -494,17 +494,22 @@ Windows. Sleep and its wake sources: `docs/sleep.md`. The 5G modem: `docs/modem.
   17.4 s, after the two timeouts in Firmware, the stick enumerated at 13.1 s and the live root was mounted at
   13.9 s. Both DSPs ran, and the speaker protection and the battery reading worked live.
 - Media before support 3.18 booted with `modprobe.blacklist=qcom_q6v5_pas rd.driver.blacklist=qcom_q6v5_pas`;
-  Anaconda makes `/etc/modprobe.d/anaconda-denylist.conf` from the first argument, and the kernel-install plugin and
-  `sp11-first-boot.service` still remove that file and the arguments (`module_blacklist=` would avoid the file but
-  spams `pr_err`).
+  Anaconda makes `/etc/modprobe.d/anaconda-denylist.conf` from the first argument, and up to support 4.7 the
+  kernel-install plugin and `sp11-first-boot.service` removed that file and the arguments (`module_blacklist=`
+  would avoid the file but spams `pr_err`). From 4.8 nothing removes it: the media pass no such argument, and a
+  file from an argument typed at the installer's boot prompt stays.
 
 ## Windows in GRUB
 
 - `/etc/grub.d/29_sp11_windows` with `/usr/libexec/sp11/sp11-grub-modules`, which copies `chain.mod` and its
   dependency closure from `moddep.lst` into `/boot/grub2/arm64-efi` on every grub2-mkconfig and on an RPM trigger
   on `grub2-efi-aa64-modules`.
-- The `chainloader` command is built into Fedora's GRUB image 2.12-81 and 2.12-83 (`docs/secure-boot.md`); the
-  copied module serves an image without it and loads only with Secure Boot off.
+- Fedora's aarch64 GRUB image has the `chainloader` command built in from 2.12-82 on (the package's changelog,
+  2026-10-02). Fedora 45's release carries 2.12-81, so the live image and a fresh installation have that build
+  until the first GRUB update. In QEMU with Secure Boot off (2026-12-01) 2.12-81 looked for
+  `arm64-efi/chain.mod` at `insmod chain` and answered `chainloader` with `can't find command`; 2.12-83 read no
+  file and ran the command.
+- The copied module serves 2.12-81 and loads only with Secure Boot off (`docs/secure-boot.md`).
 
 ## Bluetooth pairings shared with Windows
 
