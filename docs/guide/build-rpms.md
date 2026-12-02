@@ -89,7 +89,8 @@ scripts/45-build-sensors-rpms.sh
 This builds `hexagonrpc` (from this project's fork, [`docs/guide/credits.md`](credits.md)), `libssc`,
 `iio-sensor-proxy` (Fedora's own source RPM with `-Dssc-support=enabled` and this project's sleep patch) and
 `sp11-sensors` in a mock buildroot of the target release (the first run takes a while), and verifies them in the
-extracted live root. `SENSORS_VERSION` in `sp11.conf` versions `sp11-sensors`; a changed payload at the same
+extracted live root. The first three come from the project's Copr repository when step 12 found them there; the
+step then only checks them. `SENSORS_VERSION` in `sp11.conf` versions `sp11-sensors`; a changed payload at the same
 version stops the step, as does a change in Fedora's iio-sensor-proxy spec until the template is refreshed.
 Installing them: [`docs/guide/sensors.md`](sensors.md).
 

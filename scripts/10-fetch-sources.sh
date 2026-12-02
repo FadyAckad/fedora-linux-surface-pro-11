@@ -3,6 +3,25 @@
 . "$(dirname "$0")/lib.sh"
 require_cmd curl sha256sum git python3 tar xz cpio rpm2cpio dnf
 
+## The packages of the packages channel (scripts/packages-channel.sh), built by steps 45 and 47:
+## hexagonrpc from the project's fork, the submodule hexagonrpc pinned by its gitlink (HEXAGONRPC_COMMIT); only that
+## commit is fetched, under the rules of linux-sp11 below (this step owns it, the generic submodule commands skip
+## it). Then libssc's pinned upstream checkout, Fedora's iio-sensor-proxy source RPM (pinned in sp11.conf, rebuilt
+## with its SSC drivers), and Fedora's libdisplay-info source RPM, rebuilt with upstream's DisplayID v2 CTA-861
+## support, with Fedora's own binary RPM of that build, the reference steps 47 and 48 compare the rebuild with.
+## The kernel channel's jobs (KERNEL_ONLY=1) skip them; the packages channel's (PACKAGES_ONLY=1) take only them.
+if [ "${KERNEL_ONLY:-0}" != 1 ]; then
+  submodule_pin hexagonrpc "$HEXAGONRPC_COMMIT"
+  git_pin "$LIBSSC_REPO" "$LIBSSC_COMMIT" "$CACHE_DIR/libssc"
+  fetch "$IIO_SENSOR_PROXY_SRPM_URL" "$CACHE_DIR/$IIO_SENSOR_PROXY_SRPM"
+  verify_sha256 "$CACHE_DIR/$IIO_SENSOR_PROXY_SRPM" "$IIO_SENSOR_PROXY_SRPM_SHA256"
+  fetch "$LIBDISPLAY_INFO_SRPM_URL" "$CACHE_DIR/$LIBDISPLAY_INFO_SRPM"
+  verify_sha256 "$CACHE_DIR/$LIBDISPLAY_INFO_SRPM" "$LIBDISPLAY_INFO_SRPM_SHA256"
+  fetch "$LIBDISPLAY_INFO_STOCK_URL" "$CACHE_DIR/$LIBDISPLAY_INFO_STOCK_RPM"
+  verify_sha256 "$CACHE_DIR/$LIBDISPLAY_INFO_STOCK_RPM" "$LIBDISPLAY_INFO_STOCK_SHA256"
+  if [ "${PACKAGES_ONLY:-0}" = 1 ]; then log "the packages channel's sources present under $CACHE_DIR"; exit 0; fi
+fi
+
 ## Kernel: Fedora's own kernel source RPM for the target release, checksum pinned in sp11.conf (Koji keeps every build)
 fetch "$KERNEL_SRPM_URL" "$CACHE_DIR/$KERNEL_SRPM"
 verify_sha256 "$CACHE_DIR/$KERNEL_SRPM" "$KERNEL_SRPM_SHA256"
@@ -87,15 +106,8 @@ for pkg in $LIVE_EXTRA_PKGS; do
     ( cd "$DEPS_DIR" && dnf -q download --releasever="$FEDORA_RELEASE" --arch=aarch64 "$pkg" ) || die "dnf download $pkg failed"
   fi
 done
-## Sensors stack (scripts/45): hexagonrpc from the project's fork, the submodule hexagonrpc pinned by its gitlink
-## (HEXAGONRPC_COMMIT); only that commit is fetched, under the rules of linux-sp11 above (this step owns it, the
-## generic submodule commands skip it). Then libssc's pinned upstream checkout, Fedora's iio-sensor-proxy source RPM
-## (pinned in sp11.conf, rebuilt with its SSC drivers), and the runtime dependencies the live root may lack (steps 50
-## and 46 add them).
-submodule_pin hexagonrpc "$HEXAGONRPC_COMMIT"
-git_pin "$LIBSSC_REPO" "$LIBSSC_COMMIT" "$CACHE_DIR/libssc"
-fetch "$IIO_SENSOR_PROXY_SRPM_URL" "$CACHE_DIR/$IIO_SENSOR_PROXY_SRPM"
-verify_sha256 "$CACHE_DIR/$IIO_SENSOR_PROXY_SRPM" "$IIO_SENSOR_PROXY_SRPM_SHA256"
+## Sensors stack (scripts/45, its sources above): the runtime dependencies the live root may lack (steps 50 and 46
+## add them).
 for pkg in $SENSORS_DEPS_PKGS; do
   if [ "${FORCE:-0}" = 1 ] || ! ls "$DEPS_DIR/$pkg"-[0-9]*.rpm >/dev/null 2>&1; then
     log "downloading $pkg (Fedora $FEDORA_RELEASE)"
@@ -103,11 +115,4 @@ for pkg in $SENSORS_DEPS_PKGS; do
     ( cd "$DEPS_DIR" && dnf -q download --releasever="$FEDORA_RELEASE" --arch=aarch64 "$pkg" ) || die "dnf download $pkg failed"
   fi
 done
-## libdisplay-info (scripts/47): Fedora's source RPM, rebuilt with upstream's DisplayID v2 CTA-861 support, and
-## Fedora's own binary RPM of that build, the reference steps 47 and 48 compare the rebuild with (both pinned in
-## sp11.conf)
-fetch "$LIBDISPLAY_INFO_SRPM_URL" "$CACHE_DIR/$LIBDISPLAY_INFO_SRPM"
-verify_sha256 "$CACHE_DIR/$LIBDISPLAY_INFO_SRPM" "$LIBDISPLAY_INFO_SRPM_SHA256"
-fetch "$LIBDISPLAY_INFO_STOCK_URL" "$CACHE_DIR/$LIBDISPLAY_INFO_STOCK_RPM"
-verify_sha256 "$CACHE_DIR/$LIBDISPLAY_INFO_STOCK_RPM" "$LIBDISPLAY_INFO_STOCK_SHA256"
 log "all sources present under $CACHE_DIR"

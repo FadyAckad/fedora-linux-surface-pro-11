@@ -12,9 +12,9 @@ What each file is, for a user: `docs/guide/layout.md`. What matters to the pipel
 - `rpm/*.spec.in`: the spec templates; `render()` fills their `@KEY@` placeholders, a leftover one fails the build.
 - `scripts/NN-*.sh`: the pipeline steps, idempotent; `FORCE=1` rebuilds. `build-all.sh` runs 00, 05, 10, 12, 20,
   25, 30, 32, 40, 45, 47 and 50, then steps 35, 46 and 48, which need step 50's live root (steps 30, 45 and 47 run
-  them when it exists). Step 12 takes from Copr the kernel, the support RPM and the signed image its projects hold
-  in the pinned versions, and steps 20, 25 and 30 then only check them (Download step). Step 25 builds only on a
-  host with a Secure Boot signing key (`docs/secure-boot.md`).
+  them when it exists). Step 12 takes from Copr the kernel, the support RPM, the signed image and the packages
+  channel's four packages its projects hold in the pinned versions, and steps 20, 25, 30, 45 and 47 then only check
+  them (Download step). Step 25 builds only on a host with a Secure Boot signing key (`docs/secure-boot.md`).
   Outside the pipeline: `70-export-bt-pairings.sh` (`docs/hardware.md`), `75-export-sensor-registry.sh`
   (`docs/sensors.md`), `sync-state-drivers.py`, step 20's check that the Denali device trees' rail and
   interconnect users all have a driver (`docs/kernel.md`), and `grub-font-cell.py`, step 30's fit of the GRUB
@@ -22,7 +22,9 @@ What each file is, for a user: `docs/guide/layout.md`. What matters to the pipel
   (`docs/fedora-media.md`). `kernel-channel.sh` and `.github/workflows/kernel.yml` build the kernel on Copr (Kernel
   channels); `.github/kernel-verify-standins.sh` gives the workflow's verify job its stand-ins.
   `support-channel.sh` and `.github/workflows/support.yml` build the support RPM in the same two projects (Support
-  channel); `copr-lib.sh` holds the Copr functions both channel scripts and step 12 read.
+  channel); `packages-channel.sh` and `.github/workflows/packages.yml` build libssc, hexagonrpc, iio-sensor-proxy
+  and libdisplay-info in a pair of projects of their own (Packages channel); `copr-lib.sh` holds the Copr
+  functions the three channel scripts and step 12 read.
 - `payload/`: the support RPM's payload, installed under `/usr/libexec/sp11`, `/etc/grub.d` and `/usr/lib/...`
   (the modem rule and GNSS feed go into `sp11-surface-modem`, the second package of its spec, `docs/modem.md`);
   `kernel-local`, a build input of step 20 and part of
@@ -120,9 +122,16 @@ never touches the host.
   spec applies the patches of `payload/sensors/libssc/` (a change there bumps `LIBSSC_RPM_RELEASE`),
   iio-sensor-proxy's those of `payload/sensors/iio-sensor-proxy/` (a change there bumps
   `IIO_SENSOR_PROXY_RPM_SUFFIX`); the step refuses a proxy without libssc or without the sleep pause.
+- The packages channel runs step 45 without the unit's data (`build/hardware.env`, the registry export, Windows'
+  driver store): `SENSORS_SRPM_ONLY=1` stops after the chain's three source RPMs, `SENSORS_CHAIN_ONLY=1` checks the
+  chain, or builds it, and stops before `sp11-sensors`. Mock is needed only for a build.
 - Step 46 installs the four RPMs with scriptlets and the runtime dependencies of `SENSORS_DEPS_PKGS`, matched by
   capability (F45 ships `protobuf-c` as `protobuf3-c`), and checks the installed stack, a write as `fastrpc` and
   the erase; `SENSORS_PREVIOUS_RPMS="<earlier RPMs>"` adds the in-place upgrade.
+- From `sp11-sensors` 1.16 step 46 asks the root's dnf for the repository overrides: Fedora's repositories exclude
+  the kernel packages and `iio-sensor-proxy`, a repository named as `dnf copr enable` names the packages
+  channel's projects excludes nothing, and an upgrade leaves no `[main]` exclusion behind. With 1.15 the first two
+  fail (2026-12-02: 156 checks with the upgrade from 1.15).
 
 ### Steps 47 and 48: libdisplay-info
 
@@ -130,6 +139,8 @@ never touches the host.
   `payload/display/libdisplay-info/` (`docs/display.md`); the spec applies them with git, because the second
   carries its test's EDID as a git binary patch. Upstream's tests run in the build (66 on 2026-11-12), and the
   step refuses a build in which the two tests of that panel did not pass.
+- `LIBDISPLAY_INFO_SRPM_ONLY=1` stops step 47 after the source RPM, for the packages channel; mock is needed only
+  for a build.
 - The step then compares the rebuild with Fedora's own binary RPM of the same build (`LIBDISPLAY_INFO_STOCK_RPM`):
   the same files and requirements, every library capability and every exported symbol of Fedora's, plus the
   three functions of the DisplayID 2.0 data blocks.
@@ -277,14 +288,54 @@ The ISO keeps Fedora's libcamera; step 20 checks the kernel side: sensors, priva
 - Support 4.8 (2026-12-02) was the first version the device took as an upgrade from the beta project (build
   11419995), with `dnf --refresh upgrade` of the two packages.
 
+## Packages channel
+
+- The sensors stack's three built packages (`libssc` with `libssc-devel`, `hexagonrpc`, `iio-sensor-proxy`) and
+  `libdisplay-info` are built in a pair of projects of their own in the account `COPR_OWNER`
+  (`COPR_PACKAGES_BETA` `sp11-packages-beta`, `COPR_PACKAGES_STABLE` `sp11-packages`, chroot `fedora-45-aarch64`),
+  not in the kernel's: two of them replace Fedora packages, and `libdisplay-info` is not on the ISO
+  (`docs/display.md`). `sp11-sensors` (this unit's registry and Windows' configuration) and `sp11-iptsd` stay host
+  builds (owner, 2026-12-02).
+- `scripts/packages-channel.sh` is built like the kernel's script; `copr-lib.sh` names the packages, the
+  version-release each has at Copr from `sp11.conf` and their files (`PACKAGES`, `PACKAGE_VR`, `PACKAGE_FILES`).
+- `build`: step 10 with `PACKAGES_ONLY=1`, steps 45 and 47 with `SENSORS_SRPM_ONLY=1` and
+  `LIBDISPLAY_INFO_SRPM_ONLY=1`, and the four source RPMs submitted in the order libssc, hexagonrpc,
+  iio-sensor-proxy, libdisplay-info. iio-sensor-proxy builds against `libssc-devel`, which only the project's own
+  repository has: it goes in with `--after-build-id` of libssc's build, unless that one has finished. Then the
+  packages into `build/rpms`, steps 45 (`SENSORS_CHAIN_ONLY=1`) and 47 check them as their own, and
+  libdisplay-info's `builder-live.log.gz` must show upstream's two tests of the panel passed and no failure. A set
+  the stable project has is not built again.
+- `promote` is one `copr-cli fork`, beta into stable, once every package's newest finished build in the beta
+  project is the pinned one: a fork copies each package's newest build. A stable project that has the pinned
+  versions is not forked again; the copies' files are compared with the beta project's. `fetch` takes the beta
+  project's packages into `build/rpms`; `status` prints each one's state.
+- `.github/workflows/packages.yml` runs `build` on a push to a branch `sp11-packages-*` and `promote` on a push to
+  `main`, when the push touches the packages' inputs: the `hexagonrpc` gitlink, `sp11.conf`, the four spec
+  templates, hexagonrpc's sysusers entry and udev rule, the libssc, iio-sensor-proxy and libdisplay-info patches,
+  steps 45 and 47, the channel's two scripts or the workflow. It has its own queue (`concurrency:
+  packages-channel`) and uses the Copr token of the other two workflows.
+- A device takes the packages with `dnf copr enable` of either project. `sp11-sensors` 1.16 keeps Fedora's
+  `iio-sensor-proxy` out of every repository but these two (`docs/fedora-media.md`, The dnf5 repository
+  override). `libdisplay-info` needs no override: Fedora's build of the same version sorts below the rebuild
+  (`2.fc45` against `2.sp11.1.fc45`), a later Fedora build replaces it (`docs/display.md`, Known issues).
+- A change to one of the four: the change on a branch `sp11-packages-<topic>`, pushed before the device round; the
+  round with dnf from the beta project; the record commit on the same branch, the merge, the promotion.
+- Before the first run (2026-12-02, host): mock builds of the five RPMs from the pins carried the files of the
+  tested ones (`rpm -qp --dump`: paths, sizes, digests, modes). Against a stand-in of Copr's API and `copr-cli`
+  both jobs passed in a fedora:45 container with the workflow's tool lists, from a clone without the submodule,
+  and refused a stable copy with another file, a beta project whose newest hexagonrpc was not the pinned one and a
+  libdisplay-info log without the panel's test. Copr answers 404 for a project that does not exist.
+
 ## Download step
 
 - Step 12 (`scripts/12-fetch-copr-rpms.sh`, in `build-all.sh` after step 10) takes into `build/rpms` what the beta
-  project holds as a finished build of the pinned versions: the kernel's five `KERNEL_PKGS` and the support RPM's
-  two packages. Steps 20 and 30 then find packages of their version and check them as they check their own.
+  projects hold as a finished build of the pinned versions: the kernel's five `KERNEL_PKGS` and the support RPM's
+  two packages from the kernel's, libssc with libssc-devel, hexagonrpc, iio-sensor-proxy and libdisplay-info from
+  the packages channel's. Steps 20, 30, 45 and 47 then find packages of their version and check them as they check
+  their own; step 45 builds the chain again when one of its three is missing.
 - It only reads, through Copr's public API and result URLs: no Copr account, no token, no `copr-cli`. A package
   `build/rpms` holds under the pinned version's file name stays; one Copr lacks is left to its step, which builds
-  it; with `FORCE=1`, which makes the steps rebuild, it takes nothing.
+  it; with `FORCE=1`, which makes the steps rebuild, it takes nothing. A project that does not exist stops it.
 - On a host with the Secure Boot key (`SECUREBOOT_KEY_DIR`) it also takes the beta project's stub into
   `build/secureboot` and the image from the image's beta project, the image only when its recorded `Inputs:`
   equal what step 25 would build from on this host (`secureboot_image_inputs` in `lib.sh`, which step 25 uses
@@ -356,8 +407,8 @@ The ISO keeps Fedora's libcamera; step 20 checks the kernel side: sensors, priva
 
 Cache checks: steps 20, 25, 30, 40, 45 and 47 skip when the cached RPM matches, so a bump or a release switch
 rebuilds; `build_rpm`, `mock_rebuild` and `mock_rebuild_family` delete older RPMs of the same name, so
-`build/rpms/` holds one release's set. For steps 20, 25 and 30 the cached RPM may be Copr's, put there by step 12
-(Download step).
+`build/rpms/` holds one release's set. For steps 20, 25, 30, 45 and 47 the cached RPM may be Copr's, put there by
+step 12 (Download step).
 
 | Step | The cached RPM matches on                                                                          |
 |------|----------------------------------------------------------------------------------------------------|
@@ -389,8 +440,8 @@ rebuilds; `build_rpm`, `mock_rebuild` and `mock_rebuild_family` delete older RPM
 
 - WSL2 Fedora 45 aarch64 on the Surface itself (12 cores, 11 GiB RAM), passwordless sudo, Windows at `/mnt/c`;
   `powershell.exe` interop serves the hardware detection and the registry export. The host's release matters only to
-  step 40: with host and target both 45, `IPTSD_BUILD_MODE=auto` builds `sp11-iptsd` on the host; the sensors chain
-  always builds in mock, and so does the kernel when step 12 found no build of it at Copr (Download step).
+  step 40: with host and target both 45, `IPTSD_BUILD_MODE=auto` builds `sp11-iptsd` on the host; the kernel, the
+  sensors chain and libdisplay-info build in mock when step 12 found no build of them at Copr (Download step).
 - No Docker: the kernel and the cross-release packages build in mock buildroots of the target release; the
   kernel's root needs about 40 GiB on the same disk, hence the 80 GiB check in step 00.
 - `00-setup-host.sh` installs every tool, even those the stock WSL image lacks; its checks before the install

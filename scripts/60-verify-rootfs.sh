@@ -74,7 +74,7 @@ if [ "$SP11_DTB" = "$SP11_DTB_5G" ]; then
 fi
 check r test -s "$ROOTFS/var/lib/sp11/hexagonrpc/sensors/persist/registry/sns_reg_config"
 check test "$(r stat -c %Y "$ROOTFS/var/lib/sp11/hexagonrpc/sensors/persist/registry/tdm_uid.bin")" = "$(r stat -c %Y "$ROOTFS$SENSORS_PAYLOAD_DIR/sensors/registry/tdm_uid.bin")"
-check r grep -q 'iio-sensor-proxy' "$ROOTFS/etc/dnf/libdnf5.conf.d/91-sp11-sensors.conf"
+check r grep -q 'iio-sensor-proxy' "$ROOTFS/usr/share/dnf5/repos.override.d/92-sp11-sensors.repo"
 check r test ! -e "$ROOTFS/usr/lib/dracut/modules.d/95sp11-sensors"
 check sh -c "! lsinitrd '$WORK_DIR/iso/initrd' | grep -qE 'sp11-sensors|hexagonrpc'"
 for rpmf in "$(rpm_of kernel-core)" "$(rpm_of qcom-x1e-firmware-extracted-x1e80100-microsoft-denali)" \

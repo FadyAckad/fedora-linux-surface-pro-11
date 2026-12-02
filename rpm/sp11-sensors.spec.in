@@ -43,8 +43,8 @@ platform data and calibration) and the platform identity files, under
 the ADSP comes up and hands the sensors to iio-sensor-proxy (auto-rotation,
 ambient light, compass), a SELinux module for iio-sensor-proxy's QRTR sockets, its
 logind sleep lock and GeoClue's use of the compass, a polkit rule that lets GeoClue
-claim the compass, a dnf exclusion that keeps the SSC-enabled iio-sensor-proxy, and
-sp11-sensors-check.
+claim the compass, a dnf repository override that keeps the SSC-enabled
+iio-sensor-proxy, and sp11-sensors-check.
 The configuration and registry files are Microsoft/Qualcomm proprietary and must
 not be redistributed. Reboot after installing: the framework reads the registry
 only when the ADSP boots.
@@ -108,10 +108,15 @@ fi
 /usr/lib/tmpfiles.d/sp11-sensors.conf
 /usr/share/selinux/packages/sp11-sensors.cil
 /usr/share/polkit-1/rules.d/80-sp11-sensors-geoclue.rules
-/etc/dnf/libdnf5.conf.d/91-sp11-sensors.conf
+/usr/share/dnf5/repos.override.d/92-sp11-sensors.repo
 
 %changelog
-* Sat Oct 24 2026 SP11 build <sp11@localhost> - @VERSION@-1
+* Wed Dec 02 2026 SP11 build <sp11@localhost> - @VERSION@-1
+- The dnf exclusion of iio-sensor-proxy moves from dnf's main configuration to a repository override
+  (/usr/share/dnf5/repos.override.d/92-sp11-sensors.repo): it keeps Fedora's build out of every configured
+  repository but the SP11 packages' Copr projects, which carry the SSC-enabled one, and no longer filters a local RPM
+
+* Sat Oct 24 2026 SP11 build <sp11@localhost> - 1.15-1
 - iio-sensor-proxy loads no GIO module (GIO_MODULE_DIR in a drop-in): gvfs's client module, loaded when libqmi
   builds a GFile, read /etc/passwd and tried /root/.cache at every start, five SELinux denials
 

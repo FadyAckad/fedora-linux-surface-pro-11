@@ -1,13 +1,15 @@
 # The Copr functions the channel scripts and the download step share (docs/pipeline.md, Kernel channels):
-# scripts/kernel-channel.sh, scripts/support-channel.sh and scripts/12-fetch-copr-rpms.sh read this after lib.sh.
-# The projects live in the account COPR_OWNER of sp11.conf: the kernel's pair, the beta project for a device round
-# and the stable project after it, and the signed boot image's pair. Reads go to Copr's public API and need no
-# token, which is all the download step does; the channels write through copr-cli with that account's API token.
+# scripts/kernel-channel.sh, scripts/support-channel.sh, scripts/packages-channel.sh and
+# scripts/12-fetch-copr-rpms.sh read this after lib.sh. The projects live in the account COPR_OWNER of sp11.conf:
+# the kernel's pair, the beta project for a device round and the stable project after it, the signed boot image's
+# pair and the packages channel's pair. Reads go to Copr's public API and need no token, which is all the download
+# step does; the channels write through copr-cli with that account's API token.
 require_cmd curl python3 rpm
 
 API="https://copr.fedorainfracloud.org/api_3"
 BETA="$COPR_OWNER/$COPR_BETA"; STABLE="$COPR_OWNER/$COPR_STABLE"
 IMAGE_BETA="$COPR_OWNER/$COPR_IMAGE_BETA"; IMAGE_STABLE="$COPR_OWNER/$COPR_IMAGE_STABLE"
+PACKAGES_BETA="$COPR_OWNER/$COPR_PACKAGES_BETA"; PACKAGES_STABLE="$COPR_OWNER/$COPR_PACKAGES_STABLE"
 ACTIVE='succeeded|forked|importing|pending|starting|running|waiting'  # a build that is done or on its way
 DONE='succeeded|forked'
 
@@ -44,10 +46,11 @@ wait_for() {
   done
 }
 
-# submit_to PROJECT SRPM — Copr builds SRPM in PROJECT (owner/name) for COPR_CHROOT; prints the build's id.
+# submit_to PROJECT SRPM [OPTION...] — Copr builds SRPM in PROJECT (owner/name) for COPR_CHROOT, with copr-cli
+# build's OPTIONs; prints the build's id.
 submit_to() {
   local out id
-  out=$(copr-cli build "$1" "$2" --nowait -r "$COPR_CHROOT" --timeout "$COPR_TIMEOUT") \
+  out=$(copr-cli build "$1" "$2" --nowait -r "$COPR_CHROOT" --timeout "$COPR_TIMEOUT" "${@:3}") \
     || die "copr-cli build failed for $(basename "$2"): $out"
   id=$(sed -n 's/^Created builds: \([0-9]*\)$/\1/p' <<<"$out")
   [ -n "$id" ] || die "copr-cli build printed no build id for $(basename "$2"): $out"
@@ -123,4 +126,30 @@ take_stub() {
 stub_pins() {
   fetch "$SECUREBOOT_STUB_SRPM_URL" "$CACHE_DIR/$SECUREBOOT_STUB_SRPM"
   secureboot_stub_pins
+}
+
+# The packages channel's four packages, in the order Copr builds them (iio-sensor-proxy against libssc-devel), with
+# the version-release at Copr (no dist) this checkout pins and the binary RPMs each build gives (PACKAGE_FILES, a
+# list). The Fedora-based two take their version and Fedora's release from the pinned source RPM's name.
+PACKAGES="libssc hexagonrpc iio-sensor-proxy libdisplay-info"
+declare -A PACKAGE_VR=(
+  [libssc]="$LIBSSC_VERSION-$LIBSSC_RPM_RELEASE"
+  [hexagonrpc]="$HEXAGONRPC_VERSION-$HEXAGONRPC_RPM_RELEASE"
+  [iio-sensor-proxy]="$(p=${IIO_SENSOR_PROXY_SRPM#iio-sensor-proxy-}; echo "${p%.fc*}.$IIO_SENSOR_PROXY_RPM_SUFFIX")"
+  [libdisplay-info]="$(p=${LIBDISPLAY_INFO_SRPM#libdisplay-info-}; echo "${p%.fc*}.$LIBDISPLAY_INFO_RPM_SUFFIX")"
+)
+declare -A PACKAGE_FILES=()
+for p in $PACKAGES; do PACKAGE_FILES[$p]="$p-${PACKAGE_VR[$p]}.fc$FEDORA_RELEASE.$FEDORA_ARCH.rpm"; done
+PACKAGE_FILES[libssc]+=" libssc-devel-${PACKAGE_VR[libssc]}.fc$FEDORA_RELEASE.$FEDORA_ARCH.rpm"
+
+# take_package PACKAGE ID — PACKAGE's binary RPMs of Copr build ID into build/rpms, in place of other builds of the
+# same names.
+take_package() {
+  local d="$WORK_DIR/copr-$2" f
+  # shellcheck disable=SC2086 # a list of file names
+  fetch_files "$2" "$d" ${PACKAGE_FILES[$1]}
+  for f in ${PACKAGE_FILES[$1]}; do
+    rm -f "$RPM_DIR/${f%%-[0-9]*}"-[0-9]*.rpm
+    install -m 0644 "$d/$f" "$RPM_DIR/"
+  done
 }

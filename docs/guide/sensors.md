@@ -28,11 +28,11 @@ Reboot after installing. The framework reads and writes its registry in a copy u
 the package, effective at the next boot. After an ADSP crash the daemon does not attach again in the same boot, so
 a failure costs one recoverable crash and a log rather than a loop; a reboot brings the stack back.
 
-`sp11-sensors` excludes `iio-sensor-proxy` from dnf updates, since a later Fedora build would replace the
-SSC-enabled one without a word. The exclusion also covers a local RPM of that package, hence
-`--setopt=disable_excludes='*'` in the command above, the same override as for the kernel packages; a plain
-`dnf upgrade` keeps the SP11 build. Never stop or restart the ADSP through `/sys/class/remoteproc` to "reset" the
-sensors: that resets the SoC.
+`sp11-sensors` keeps Fedora's `iio-sensor-proxy` out of dnf updates, since a later Fedora build would replace the
+SSC-enabled one without a word; a plain `dnf upgrade` keeps the SP11 build. Up to `sp11-sensors` 1.15 the
+exclusion also covers a local RPM of that package, hence `--setopt=disable_excludes='*'` in the command above, the
+same override as for the kernel packages; from 1.16 local RPMs install without it. Never stop or restart the ADSP
+through `/sys/class/remoteproc` to "reset" the sensors: that resets the SoC.
 
 ## Check
 

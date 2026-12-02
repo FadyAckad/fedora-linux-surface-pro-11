@@ -12,9 +12,13 @@
 # The first three are chain-built in a mock buildroot of the target release (iio-sensor-proxy needs libssc-devel,
 # which exists nowhere else); sp11-sensors is files only and built on the host. Idempotent: the chain is skipped
 # while the three RPMs match sp11.conf, sp11-sensors is rebuilt when its inputs are newer; FORCE=1 rebuilds all.
+# The first three are the packages channel's too (scripts/packages-channel.sh), which runs this step without the
+# unit's data: SENSORS_CHAIN_ONLY=1 builds or checks the chain and stops before sp11-sensors, SENSORS_SRPM_ONLY=1
+# stops after the chain's three source RPMs, which the channel hands to Copr.
 . "$(dirname "$0")/lib.sh"
-require_cmd git rpmbuild mock createrepo_c rpm2cpio cpio rpm cmp
-load_hardware
+require_cmd git rpmbuild rpm2cpio cpio rpm cmp
+CHAIN_ONLY=${SENSORS_CHAIN_ONLY:-0}; [ "${SENSORS_SRPM_ONLY:-0}" != 1 ] || CHAIN_ONLY=1
+[ "$CHAIN_ONLY" = 1 ] || load_hardware
 
 ISP_SRPM="$CACHE_DIR/$IIO_SENSOR_PROXY_SRPM"
 [ -s "$ISP_SRPM" ] || die "missing $ISP_SRPM (run scripts/10-fetch-sources.sh)"
@@ -35,9 +39,11 @@ chain_current() { have hexagonrpc "$EXPECT_HEX" && have libssc "$EXPECT_SSC" && 
 
 SDIR="$BUILD_DIR/sensors"; REG="$SDIR/registry"; OVR="$SDIR/config-overrides"; SRC="$SDIR/SOURCES"
 FR="$WINDOWS_ROOT/Windows/System32/DriverStore/FileRepository"
-[ -d "$FR" ] || die "Windows DriverStore not found at $FR"
-SNSCFG=$(find "$FR" -maxdepth 1 -type d -name "$SENSORS_SNSCFG_GLOB" -printf '%T@ %p\n' 2>/dev/null | sort -rn | head -1 | cut -d' ' -f2- || true)
-[ -n "$SNSCFG" ] || die "no $SENSORS_SNSCFG_GLOB package under $FR (the Windows sensor configuration)"
+if [ "$CHAIN_ONLY" != 1 ]; then
+  [ -d "$FR" ] || die "Windows DriverStore not found at $FR"
+  SNSCFG=$(find "$FR" -maxdepth 1 -type d -name "$SENSORS_SNSCFG_GLOB" -printf '%T@ %p\n' 2>/dev/null | sort -rn | head -1 | cut -d' ' -f2- || true)
+  [ -n "$SNSCFG" ] || die "no $SENSORS_SNSCFG_GLOB package under $FR (the Windows sensor configuration)"
+fi
 # What the sp11-sensors payload is built from: its files under payload/sensors/ (hexagonrpc's two files and the
 # unpackaged probe aside), the spec, this unit's registry export and the DriverStore package. Recorded in the RPM's
 # description; a same-version rebuild from other inputs is refused, because dnf would not install it.
@@ -48,7 +54,7 @@ sensors_inputs() {
     | inputs_sha256 "${in[@]}" $(find "$PAYLOAD_DIR/sensors" -maxdepth 1 -type f \
         ! -name hexagonrpc.sysusers.conf ! -name 60-hexagonrpc-fastrpc.rules ! -name sp11-sam-posture | sort)
 }
-INPUTS=""; [ -s "$REG/sns_reg_config" ] && INPUTS=$(sensors_inputs)
+INPUTS=""; [ "$CHAIN_ONLY" = 1 ] || [ ! -s "$REG/sns_reg_config" ] || INPUTS=$(sensors_inputs)
 recorded_inputs() { rpm -qp --qf '%{DESCRIPTION}' "$1" 2>/dev/null | sed -n 's/^Inputs: //p' | head -1 || true; }
 sensors_guard() {  # dies when the cached RPM of this version was built from other inputs, FORCE=1 or not
   local r rec; r=$(rpm_of sp11-sensors); have sp11-sensors "$EXPECT_SEN" || return 0
@@ -63,9 +69,11 @@ sensors_current() {
   warn "cached $(basename "$r") was built before the inputs guard; deciding by modification times"
   [ -z "$(find "$REG" "$PAYLOAD_DIR/sensors" "$SPEC_DIR/sp11-sensors.spec.in" "$SP11_ROOT/sp11.conf" -newer "$r" 2>/dev/null | head -1)" ]
 }
-sensors_guard
-if [ "${FORCE:-0}" != 1 ] && chain_current && sensors_current; then
-  log "sensors RPMs already built for Fedora $FEDORA_RELEASE (FORCE=1 to rebuild)"; exit 0
+if [ "$CHAIN_ONLY" != 1 ]; then
+  sensors_guard
+  if [ "${FORCE:-0}" != 1 ] && chain_current && sensors_current; then
+    log "sensors RPMs already built for Fedora $FEDORA_RELEASE (FORCE=1 to rebuild)"; exit 0
+  fi
 fi
 
 ## 1. Sources: the pinned commits (git archive; hexagonrpc from the submodule, the project's fork) plus this repo's
@@ -88,10 +96,14 @@ install -m 0644 "$PAYLOAD_DIR"/sensors/iio-sensor-proxy/*.patch "$SRC/"   # appl
 rm -f "$SRC/iio-sensor-proxy.spec"
 
 ## 2. hexagonrpc, libssc and iio-sensor-proxy, chained in the target release's buildroot
-if [ "${FORCE:-0}" = 1 ] || ! chain_current; then
+if [ "${FORCE:-0}" = 1 ] || [ "${SENSORS_SRPM_ONLY:-0}" = 1 ] || ! chain_current; then
   SRPM_SSC=$(build_srpm "$SPEC_DIR/libssc.spec.in" libssc "$SRC" COMMIT="$LIBSSC_COMMIT" VERSION="$LIBSSC_VERSION" RPMREL="$LIBSSC_RPM_RELEASE")
   SRPM_HEX=$(build_srpm "$SPEC_DIR/hexagonrpc.spec.in" hexagonrpc "$SRC" COMMIT="$HEXAGONRPC_COMMIT" VERSION="$HEXAGONRPC_VERSION" RPMREL="$HEXAGONRPC_RPM_RELEASE")
   SRPM_ISP=$(build_srpm "$SPEC_DIR/iio-sensor-proxy.spec.in" iio-sensor-proxy "$SRC" VERSION="$ISP_VERSION" BASEREL="$ISP_BASEREL" SUFFIX="$IIO_SENSOR_PROXY_RPM_SUFFIX")
+  if [ "${SENSORS_SRPM_ONLY:-0}" = 1 ]; then
+    log "source RPMs: $(basename "$SRPM_SSC") $(basename "$SRPM_HEX") $(basename "$SRPM_ISP")"; exit 0
+  fi
+  require_cmd mock createrepo_c
   mock_chain "$SRPM_SSC" "$SRPM_HEX" "$SRPM_ISP" >/dev/null
   chain_current || die "the chain build did not produce hexagonrpc $EXPECT_HEX, libssc $EXPECT_SSC and iio-sensor-proxy $EXPECT_ISP"
 else
@@ -109,6 +121,7 @@ rpm2cpio "$RPM_ISP" | cpio -i --quiet --to-stdout ./usr/libexec/iio-sensor-proxy
   || die "iio-sensor-proxy was built without the sleep pause (no PrepareForSleep in /usr/libexec/iio-sensor-proxy)"
 rpm -qpl "$RPM_ISP" | grep -x /usr/lib/udev/rules.d/80-iio-sensor-proxy.rules >/dev/null || die "iio-sensor-proxy RPM lacks its udev rule"
 log "chain RPMs: $(basename "$RPM_HEX") $(basename "$RPM_SSC") $(basename "$RPM_ISP")"
+[ "$CHAIN_ONLY" != 1 ] || exit 0
 
 ## 3. sp11-sensors payload. The JSON configuration and the registry are shipped as Windows has them. The three
 ##    kinds of control file the framework parses for *paths and values* (sns_reg_config, json.lst, the platform
@@ -202,7 +215,7 @@ render "$SD/sp11-sensors.tmpfiles.conf" "$STAGE/usr/lib/tmpfiles.d/sp11-sensors.
 for s in sp11-sensors-guard sp11-sensors-reset; do
   install -m 0755 "$SD/$s" "$STAGE/usr/libexec/sp11/$s"; bash -n "$STAGE/usr/libexec/sp11/$s" || die "shell syntax error in $s"
 done
-install -D -m 0644 "$SD/91-sp11-sensors-dnf.conf" "$STAGE/etc/dnf/libdnf5.conf.d/91-sp11-sensors.conf"
+install -D -m 0644 "$SD/92-sp11-sensors.repo" "$STAGE/usr/share/dnf5/repos.override.d/92-sp11-sensors.repo"
 grep -q "hexagonrpcd -R /var/lib/sp11/hexagonrpc " "$STAGE/usr/lib/systemd/system/hexagonrpcd-adsp-sensorspd.service.d/10-sp11.conf" || die "drop-in does not point hexagonrpcd at the working directory"
 grep -q "^C /var/lib/sp11/hexagonrpc/sensors/persist/registry .* $SENSORS_PAYLOAD_DIR/sensors/registry\$" "$STAGE/usr/lib/tmpfiles.d/sp11-sensors.conf" || die "tmpfiles does not copy the registry from $SENSORS_PAYLOAD_DIR into sensors/persist"
 grep -q "^d /var/lib/sp11/hexagonrpc/sensors/persist 0755 fastrpc fastrpc" "$STAGE/usr/lib/tmpfiles.d/sp11-sensors.conf" || die "tmpfiles does not give the fastrpc user the persist directory hexagonrpcd maps to /persist/sensors/registry"

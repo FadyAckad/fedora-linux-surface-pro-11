@@ -131,9 +131,10 @@ assert_payload() {
   local what=$1
   log "$what: payload"
   # The SP11 kernel's Copr projects may offer what the override hides from Fedora's repositories: asked of
-  # the root's own dnf, with a repository named as `dnf copr enable` names it.
+  # the root's own dnf, with a repository named as `dnf copr enable` names it. The sensors' override (sp11-sensors
+  # 1.16) may add iio-sensor-proxy there.
   as_root sh -c "printf '[copr:copr.fedorainfracloud.org:owner:sp11-kernel-beta]\nname=test\nbaseurl=file:///nonexistent\n' > '$M/etc/yum.repos.d/sp11-copr-test.repo'"
-  check as_root sh -c "chroot '$M' /usr/bin/dnf --dump-repo-config='copr:copr.fedorainfracloud.org:owner:sp11-kernel-beta' 2>/dev/null | grep -qE '^excludepkgs = *\$'"
+  check as_root sh -c "chroot '$M' /usr/bin/dnf --dump-repo-config='copr:copr.fedorainfracloud.org:owner:sp11-kernel-beta' 2>/dev/null | grep -E '^excludepkgs' | grep -qv 'kernel'"
   check as_root sh -c "chroot '$M' /usr/bin/dnf --dump-repo-config=fedora 2>/dev/null | grep -E '^excludepkgs' | grep -q 'kernel-core'"
   as_root rm -f "$M/etc/yum.repos.d/sp11-copr-test.repo"
   # The Wi-Fi address rule, as this root's udev reads it.

@@ -244,6 +244,14 @@ modules `devicetree-firmware` and `qcom-adsp`; its `os-release` says `VERSION_ID
   kernel packages: dnf5 5.4.7 applies the later file's value to the repositories the section names and 90's to every
   other one (`dnf --dump-repo-config`, host, 2026-11-25). On the device (2026-11-29) `dnf list` showed the beta
   project's `kernel-core` and image and no kernel of Fedora's repositories.
+- dnf5 reads the override files of `/usr/share/dnf5/repos.override.d` and `/etc/dnf/repos.override.d` in name
+  order; an `excludepkgs` there adds to what an earlier file set, an empty one clears the list. `sp11-sensors` 1.16
+  adds `92-sp11-sensors.repo`: `[*]` with `excludepkgs=iio-sensor-proxy`, then
+  `[copr:copr.fedorainfracloud.org:*:sp11-packages*]` with an empty one. In the live root with 1.16 (2026-12-02),
+  Fedora's repositories exclude the kernel packages and `iio-sensor-proxy`, the kernel's Copr projects
+  `iio-sensor-proxy`, the packages channel's nothing (`docs/pipeline.md`, Packages channel); a local
+  `iio-sensor-proxy` RPM reinstalls, which 1.15's `[main]` exclusion refused (`filtered out by exclude
+  filtering`).
 
 ### Rescue image and initramfs content
 
