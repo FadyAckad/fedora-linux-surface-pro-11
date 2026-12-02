@@ -251,7 +251,8 @@ modules `devicetree-firmware` and `qcom-adsp`; its `os-release` says `VERSION_ID
   Fedora's repositories exclude the kernel packages and `iio-sensor-proxy`, the kernel's Copr projects
   `iio-sensor-proxy`, the packages channel's nothing (`docs/pipeline.md`, Packages channel); a local
   `iio-sensor-proxy` RPM reinstalls, which 1.15's `[main]` exclusion refused (`filtered out by exclude
-  filtering`).
+  filtering`). The device with 1.16 (2026-12-02) gave the same dumps for the main configuration, `updates` and the
+  packages channel's beta project.
 
 ### Rescue image and initramfs content
 

@@ -29,10 +29,11 @@ for the Workstation or the KDE Plasma Desktop edition. How the pieces fit, and t
 ## What works
 
 The ✅ rows were confirmed under Workstation on the tested 5G SKU (`Surface_Pro_with_5G_11th_Edition_2077`); the
-current versions last passed their device rounds on 2026-12-02 (support 4.9), 2026-11-30 (kernel 7.3.6 revision
-2, with Secure Boot on and the root opened by the TPM) and 2026-11-28 (pen daemon 3.1.0-5). The KDE Plasma
-Desktop edition builds from the same RPMs, its rows last confirmed on 2026-10-08 with kernel revision 11 (7.2.9);
-the results by date are in [`docs/verified.md`](docs/verified.md).
+current versions last passed their device rounds on 2026-12-02 (support 4.9; sp11-sensors 1.16 with the sensor
+and HDR libraries from Copr), 2026-11-30 (kernel 7.3.6 revision 2, with Secure Boot on and the root opened by the
+TPM) and 2026-11-28 (pen daemon 3.1.0-5). The KDE Plasma Desktop edition builds from the same RPMs, its rows last
+confirmed on 2026-10-08 with kernel revision 11 (7.2.9); the results by date are in
+[`docs/verified.md`](docs/verified.md).
 
 | Feature | Fedora 45 Workstation, Fedora's 7.3.6-300 (sp11.2) |
 |---|:-:|

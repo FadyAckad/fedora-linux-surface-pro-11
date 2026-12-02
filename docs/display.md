@@ -132,3 +132,5 @@ agree on both halves (`src/backends/native/meta-output-kms.c`, `src/backends/met
 - 2026-11-13: the starts of revision 3 and 4 recorded: two mode sets before the login screen settles on
   revision 3, none on revision 4; its round passed. The GPU hang at login seen once more.
 - 2026-11-29: 7.3.6 revision 1 on the device: a new MX vote error at boot, without effect on the X1-85.
+- 2026-12-02: `0.3.0-2.sp11.1` built on Copr (`docs/pipeline.md`, Packages channel), with the panel's tests
+  passed; the device reinstalled it from the beta project, with the same files.
