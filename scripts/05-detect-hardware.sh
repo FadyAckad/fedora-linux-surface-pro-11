@@ -1,5 +1,5 @@
 #!/usr/bin/bash
-# Step 1: read this machine's identity from Windows (WSL interop) and validate it against the build's regexes.
+# Step 05: read this machine's identity from Windows (WSL interop) and validate it against the build's regexes.
 # Output: build/hardware.env. Re-run with FORCE=1 to re-detect.
 . "$(dirname "$0")/lib.sh"
 
@@ -30,7 +30,7 @@ self_test() {
            "Microsoft Corporation-Surface-Microsoft Surface Pro, 11th Edition"; do
     printf '%s\n' "$s" | grep -Eq "$UCM_SP11_REGEX" || { warn "UCM_SP11_REGEX does not match '$s'"; ok=0; }
   done
-  [ "$ok" = 1 ] || die "regex self-test failed; fix sp11.conf"
+  [ "$ok" = 1 ] || die "regex self-test failed; fix sp11.conf (the SKU) or payload/sp11-ucm-matcher.conf (the UCM matcher)"
   log "regex self-test passed (5G and non-5G SKUs)"
 }
 

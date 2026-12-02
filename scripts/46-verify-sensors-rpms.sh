@@ -1,5 +1,5 @@
 #!/usr/bin/bash
-# Step 4e: prove the sensors RPMs (scripts/45) install into the live root the way `dnf install` does on the installed
+# Step 46: prove the sensors RPMs (scripts/45) install into the live root the way `dnf install` does on the installed
 # system and hold together: dependencies, linkage against the target release's libraries, the units, udev rules,
 # the SELinux module, the fastrpc user, the merged dnf exclusions and the payload. Runs in an overlay of the
 # extracted live root (which carries the stack itself since step 50 installs it), so the cached root is never

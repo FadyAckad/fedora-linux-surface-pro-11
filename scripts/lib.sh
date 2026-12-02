@@ -15,6 +15,10 @@ RPM_DIR="$BUILD_DIR/rpms"
 OUT_DIR="$BUILD_DIR/out"
 HARDWARE_ENV="$BUILD_DIR/hardware.env"
 PAYLOAD_DIR="$SP11_ROOT/payload"
+# The ALSA UCM device matcher's expression (POSIX ERE, tested against
+# "<board_vendor>-<product_family>-<board_name>"), read from the file the support RPM installs: steps 05 and 60
+# check the unit and the root against it.
+UCM_SP11_REGEX=$(sed -n 's/^[[:space:]]*Regex "\(.*\)"$/\1/p' "$PAYLOAD_DIR/sp11-ucm-matcher.conf")
 SPEC_DIR="$SP11_ROOT/rpm"
 # The SP11 patch set: the kernel fork, the submodule linux-sp11. The pinned head is the gitlink in the index (what a
 # commit of this repository records), not whatever the submodule has checked out; step 10 fetches it, checks the

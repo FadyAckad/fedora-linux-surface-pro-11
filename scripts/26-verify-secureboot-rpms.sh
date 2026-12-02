@@ -1,5 +1,5 @@
 #!/usr/bin/bash
-# Step 2c: prove the Secure Boot add-on of step 25 and the support RPM's sp11-secureboot work together on an
+# Step 26: prove the Secure Boot add-on of step 25 and the support RPM's sp11-secureboot work together on an
 # installed system (docs/secure-boot.md), before either reaches the device: the support RPM, then the kernel
 # packages and the add-on in one transaction, as `dnf install` does (the kernel-install plugin copies the signed
 # image and the initramfs to the ESP and writes the entries and the menu); a changed initramfs carried over by

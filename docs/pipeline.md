@@ -53,24 +53,24 @@ never touches the host.
   upgrade is a reinstall with `--replacepkgs`; `SUPPORT_PREVIOUS_RPM=<rpm>` installs that build first.
 - The set under test is the one the unit of `build/hardware.env` takes: `sp11-surface-support` and, for the SKU
   with 5G, `sp11-surface-modem`. On the update path the modem package then goes and comes back (comes and goes on
-  the other SKUs), so every run checks both sets and both changes between them (2026-12-01: 231 checks from 4.4).
-- From 4.7 both paths plant a marker in the Wi-Fi board file's place before the install and want it replaced by
-  a verbatim piece of the root's own `board-2.bin`: by the package's trigger on the update path, by the helper's
-  run on the live path, as step 50 does (2026-12-01: 247 checks from 4.6; 244 from 4.7 to 4.8, whose modem
-  package no longer relabels in `%postun`).
+  the other SKUs), so every run checks both sets and both changes between them.
+- Both paths plant a marker in the Wi-Fi board file's place before the install and want it replaced by a verbatim
+  piece of the root's own `board-2.bin`: by the package's trigger on the update path, by the helper's run on the
+  live path, as step 50 does.
 - The update path first stages a wrong GRUB policy (`GRUB_GFXMODE=640x480`, an empty `GRUB_FONT`,
   `GRUB_TIMEOUT=99`, a stale font in `/boot`), so a package that installs without applying the `sp11.conf` policy
   to `/etc/default/grub` and the menu fails; both paths compare the font in `/boot` with the package's.
 - Its `/boot` image is 200 MB, which the source media's `/boot` (532 MB with the stock kernel and its rescue
   initramfs) overflows: the root must be past step 50's kernel swap.
-- Both paths check the 3.x payload (dnf override, `scmi-cpufreq`, no FIPS omission, no 2.x or 3.1 leftover); with
-  `sp11-surface-modem` its requirement, the 5G tree in `/etc/default/grub`, the modem's files and the GNSS feed's
-  policy module (loaded by hand on the live path, as step 50 does), without it the OLED tree and their absence;
-  the sleep hook's pause instead of a stop; `sp11-diag`'s denial search of the
-  whole journal; the feed's own domain (the script's file context, GeoClue's connect rule naming it and no
-  unconfined one, its notify rule, a start from the standard library alone).
-- From 3.24 both paths ask the root's own dnf about a repository named as `dnf copr enable` names the Copr
-  projects': it may offer kernel packages, Fedora's repository still may not.
+- From 4.9 the step checks effects only: the GRUB policy and the menu, the selector and the topology
+  `sp11-ucm-apply` places, the root's own dnf on the two repository overrides (a repository named as
+  `dnf copr enable` names the Copr projects' may offer kernel packages, Fedora's may not), its udev, systemd,
+  PipeWire and GRUB reading the package's rule, units, filter and generator block, the tools' own runs, and with
+  and without `sp11-surface-modem` the device tree in `/etc/default/grub` and the feed's policy module.
+- It no longer greps a shipped file for a line the payload holds, tests for files that versions before 4.3
+  removed, or repeats the spec's `%check` and step 30's checks of the two packages. One such check stays: the
+  amplifier gain of the two sequences, the speakers' only protection. 111 checks from 4.8 (2026-12-02), where the
+  step before made 244.
 
 ### Step 36: the kernel install
 
@@ -342,7 +342,7 @@ rebuilds; `build_rpm`, `mock_rebuild` and `mock_rebuild_family` delete older RPM
   step 40: with host and target both 45, `IPTSD_BUILD_MODE=auto` builds `sp11-iptsd` on the host; the kernel and the
   sensors chain always build in mock (the kernel also on Copr, Kernel channels).
 - No Docker: the kernel and the cross-release packages build in mock buildroots of the target release; the
-  kernel's root needs about 40 GiB on the same disk, hence the 80 GiB check in step 0.
+  kernel's root needs about 40 GiB on the same disk, hence the 80 GiB check in step 00.
 - `00-setup-host.sh` installs every tool, even those the stock WSL image lacks; its checks before the install
   use none of them (the stock Fedora 45 WSL image has no gawk, 2026-11-04).
 - A long build must outlive the Claude Code session that starts it: run it under `setsid nohup`, watch its log.

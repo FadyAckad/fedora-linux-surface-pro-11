@@ -1,5 +1,5 @@
 #!/usr/bin/bash
-# Step 0: install build dependencies on the aarch64 Fedora (WSL) host and sanity-check the environment.
+# Step 00: install build dependencies on the aarch64 Fedora (WSL) host and sanity-check the environment.
 . "$(dirname "$0")/lib.sh"
 
 [ "$(uname -m)" = aarch64 ] || die "this build must run on an aarch64 host (native mock builds of the kernel and the aarch64 RPMs)"

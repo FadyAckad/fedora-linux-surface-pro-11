@@ -1,5 +1,5 @@
 #!/usr/bin/bash
-# Step 5: build the sp11-iptsd RPM (pinned upstream iptsd + ooaklee's SP11 udev/systemd integration).
+# Step 40: build the sp11-iptsd RPM (pinned upstream iptsd + ooaklee's SP11 udev/systemd integration).
 . "$(dirname "$0")/lib.sh"
 require_cmd git rpmbuild meson ninja g++
 

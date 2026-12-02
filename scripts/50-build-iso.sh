@@ -1,5 +1,5 @@
 #!/usr/bin/bash
-# Step 6: remaster the Fedora live ISO (FEDORA_EDITION: Workstation, KDE Plasma Desktop or a spin) for the Surface Pro 11.
+# Step 50: remaster the Fedora live ISO (FEDORA_EDITION: Workstation, KDE Plasma Desktop or a spin) for the Surface Pro 11.
 #   - extract the LZMA EROFS live root, replace Fedora's stock kernel packages with the SP11 build of the same packages
 #     (scripts/20), install sp11-surface-support, the DSP firmware package (scripts/32), sp11-iptsd and the sensors
 #     stack (hexagonrpc, libssc, iio-sensor-proxy, sp11-sensors; inert on the live media, see below)

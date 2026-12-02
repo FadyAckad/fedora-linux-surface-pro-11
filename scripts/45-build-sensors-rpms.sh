@@ -1,5 +1,5 @@
 #!/usr/bin/bash
-# Step 4d: build the sensors stack, which step 50 installs into the live root for the installed system (inert on the
+# Step 45: build the sensors stack, which step 50 installs into the live root for the installed system (inert on the
 # live media, which runs without the ADSP). The accelerometer, gyroscope, magnetometer and light sensor of the
 # Surface Pro 11 sit behind the ADSP's Snapdragon Sensor Core, so nothing here touches the kernel. Four RPMs:
 #   hexagonrpc        hexagonrpcd from the project's fork (the submodule hexagonrpc): serves the DSP's sensor framework its

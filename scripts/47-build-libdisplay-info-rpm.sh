@@ -1,5 +1,5 @@
 #!/usr/bin/bash
-# Step 4f: build libdisplay-info with upstream's DisplayID v2 CTA-861 support. GNOME shows its HDR switch for the
+# Step 47: build libdisplay-info with upstream's DisplayID v2 CTA-861 support. GNOME shows its HDR switch for the
 # built-in panel only when the kernel's connector properties and the panel's EDID agree, and mutter reads the EDID
 # through this library. The panel announces its BT.2020 colorimetry and its HDR static metadata in a CTA-861 data
 # block inside its DisplayID v2 extension, which Fedora's 0.3.0 does not read (docs/display.md).

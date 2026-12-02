@@ -3,7 +3,6 @@
 %global grub_font_size @GRUB_FONT_SIZE@
 %global grub_font_name @GRUB_FONT_NAME@
 %global audio_topology @AUDIO_TOPOLOGY_FILE@
-%global ucm_regex @UCM_SP11_REGEX@
 # The packages hold no binary: without this rpm stops at an empty list of debug sources.
 %global debug_package %{nil}
 
@@ -185,7 +184,6 @@ done
 for f in sp11-bt-set-addr sp11-secureboot-theme sp11-gnss sp11-wifi-board; do
   python3 -I -c 'import ast, sys; ast.parse(open(sys.argv[1]).read())' $f
 done
-grep -qF 'Regex "%{ucm_regex}"' sp11-ucm-matcher.conf
 
 # The GNSS feed's policy module (sp11-gnss.cil): the feed's own domain and GeoClue's access to its socket. rpm
 # labels the feed before the module is loaded, so it is relabelled here. The socket takes the feed's domain when it

@@ -13,7 +13,9 @@ grubby --update-kernel=ALL --args="$SP11_ARGS_INSTALLED" || :
 /usr/libexec/sp11/sp11-grub-modules || :
 grub2-mkconfig -o /boot/grub2/grub.cfg >/dev/null 2>&1 || :
 
-# Rebuild the running kernel's initramfs, which Anaconda built inside the installer.
+# Rebuild the running kernel's initramfs with this package's dracut policy (90-sp11.conf). An installation from
+# the SP11 media built it with that policy already; a system that got the package afterwards did not, and only
+# a run of Fedora's firmware tool or the next kernel would rebuild it.
 kver=$(uname -r)
 if [ -f "/boot/initramfs-$kver.img" ]; then
   dracut -f "/boot/initramfs-$kver.img" "$kver" >/dev/null 2>&1 || :

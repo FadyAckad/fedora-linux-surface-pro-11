@@ -1,5 +1,5 @@
 #!/usr/bin/bash
-# Step 4c (standalone, for kernel RPMs handed to an installed system): prove the freshly built SP11 kernel packages
+# Step 36 (standalone, for kernel RPMs handed to an installed system): prove the freshly built SP11 kernel packages
 # install the way `dnf install ./kernel-*.rpm` does on a running Fedora — next to the kernel that is already there
 # (install-only packages, so `rpm -i` with scriptlets, in one transaction) — and that the system ends up set to boot it:
 #   kernel-core's %posttrans runs `kernel-install add`; the SP11 plugin and Fedora's 20-grub.install write the BLS

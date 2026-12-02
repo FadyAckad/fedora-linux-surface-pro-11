@@ -6,13 +6,6 @@
 # loads the `chain` module from /boot/grub2/arm64-efi (kept in sync by /usr/libexec/sp11/sp11-grub-modules).
 set -e
 
-prefix="/usr"
-exec_prefix="/usr"
-datarootdir="/usr/share"
-export TEXTDOMAIN=grub
-export TEXTDOMAINDIR="${datarootdir}/locale"
-. "$pkgdatadir/grub-mkconfig_lib"
-
 /usr/libexec/sp11/sp11-grub-modules || :
 [ -f /boot/grub2/arm64-efi/chain.mod ] || exit 0
 
@@ -45,7 +38,7 @@ done
 
 uuid=$(blkid -c /dev/null -s UUID -o value "$found_dev")
 [ -n "$uuid" ] || exit 0
-gettext_printf "Adding boot menu entry for Windows Boot Manager on %s ...\n" "$found_dev" >&2
+echo "Adding boot menu entry for Windows Boot Manager on $found_dev ..." >&2
 
 # --unrestricted, as Fedora's own entries: with a GRUB password (grub2-setpassword) Windows starts without it, and
 # the password guards editing and GRUB's command line.
