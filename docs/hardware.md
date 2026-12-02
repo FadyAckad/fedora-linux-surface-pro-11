@@ -11,12 +11,14 @@ Windows. Sleep and its wake sources: `docs/sleep.md`. The 5G modem: `docs/modem.
   step 70's pairing export.
 - Device tree: `qcom/x1e80100-microsoft-denali-oled.dtb`; the 5G SKU boots
   `qcom/x1e80100-microsoft-denali-oled-5g.dtb`, the same tree plus its modem. On an installed system the package
-  `sp11-surface-modem` selects it (`docs/modem.md`, The package). In the pipeline `dtb_for_sku` in
-  `scripts/lib.sh` picks the tree by SKU (`SP11_SKU_5G_REGEX`), for the ISO's menu, the signed boot image and the
-  packages the ISO gets; the SKUs without a modem keep the OLED tree. The X1P LCD variant
-  (`x1p64100-microsoft-denali.dtb`) is a different machine.
+  `sp11-surface-modem` selects it (`docs/modem.md`, The package). In the pipeline `dtb_for_hardware` in
+  `scripts/lib.sh` picks the tree by chip and panel maker, then by SKU (`SP11_SKU_5G_REGEX`), for the ISO's menu,
+  the signed boot image and the packages the ISO gets; the OLED SKUs without a modem keep the OLED tree. The LCD
+  model, an X1P64100 with an `LGD` panel under the non-5G SKU's strings, takes `qcom/x1p64100-microsoft-denali.dtb`
+  and `sp11-surface-lcd` (`docs/lcd.md`).
 - Upstream regexes match only the non-5G SKU (`Microsoft Surface Pro, 11th Edition`, `_2076`) and need
-  `( with 5G)?` / `(_with_5G)?`; step 05 self-tests every regex, and which SKU takes which tree, against both SKUs.
+  `( with 5G)?` / `(_with_5G)?`; step 05 self-tests every regex, and which unit takes which tree, against both OLED
+  SKUs and the LCD model.
 - DTB loader: stubble's `x1e80100-microsoft-denali.json` (Fedora's `kernel-uki-dtbloader` hardware-ID table) matches
   this SKU only by its EDID-based `ext1` ID, `ca2ff828-b404-5253-9e0e-579c93bfb059` in `systemd-analyze chid`, which
   the SP11 build's `.hwids` section maps to `microsoft,denali-oled`. Whether the stub gets the panel's EDID at boot
@@ -60,7 +62,8 @@ Windows. Sleep and its wake sources: `docs/sleep.md`. The 5G modem: `docs/modem.
   supported" (host run, 2026-11-30). Since 7.3.6 revision 2 the 5G tree keeps the OLED tree's model (patch 0118).
 - On the device with revision 2 (2026-11-30) it ran through and the next boot came up as before. Its dependencies
   took 58 packages and 44 MiB (rpm-build, dislocker, Ruby). It also installs `*.jsn` files, which the in-kernel
-  pd-mapper (`CONFIG_QCOM_PD_MAPPER=m`) does not read, and `qcdxkmsucpurwa.mbn`, the X1P zap shader.
+  pd-mapper (`CONFIG_QCOM_PD_MAPPER=m`) does not read, and `qcdxkmsucpurwa.mbn`, the purwa zap shader, which no
+  Denali tree requests. On the LCD model Windows has no 8380 shader or video image: `docs/lcd.md`.
 
 ## Audio
 

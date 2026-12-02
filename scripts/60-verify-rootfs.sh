@@ -16,12 +16,21 @@ check r test -s "$ROOTFS/usr/lib/modules/$KERNEL_ABI/dtb/$SP11_DTB"
 check r test -s "$ROOTFS/usr/lib/modules/$KERNEL_ABI/modules.dep"
 check r test ! -e "$ROOTFS/etc/system-fips"
 # Every firmware file the device tree requests is in the DSP firmware package's directory, xz-compressed: the
-# package's file, or for the two DSP device-tree images the support RPM's link to it.
+# package's file, or for the two DSP device-tree images the support RPM's link to it. On the LCD model the zap
+# shader and the video image are sp11-surface-lcd's links outside updates/ to qcom-firmware's files, which the kernel
+# reaches only while updates/ has none of those names; on the other models nothing is there.
 dt_fw=$(dtc -I dtb -O dts "$ROOTFS/usr/lib/modules/$KERNEL_ABI/dtb/$SP11_DTB" 2>/dev/null \
   | grep -o 'qcom/x1e80100/microsoft/Denali/[^"]*' | sort -u | tr '\n' ' ' || true)
 check test -n "$dt_fw"
-for f in $dt_fw; do check r test -s "$ROOTFS/usr/lib/firmware/updates/$f.xz"; done
-check r test ! -e "$ROOTFS/usr/lib/firmware/qcom/x1e80100/microsoft/Denali"
+for f in $dt_fw; do
+  case "$SP11_DTB:${f##*/}" in
+    "$SP11_DTB_LCD:qcdxkmsuc8380.mbn"|"$SP11_DTB_LCD:qcvss8380.mbn")
+      check r test -s "$ROOTFS/usr/lib/firmware/$f.xz"
+      check r test ! -e "$ROOTFS/usr/lib/firmware/updates/$f.xz" ;;
+    *) check r test -s "$ROOTFS/usr/lib/firmware/updates/$f.xz" ;;
+  esac
+done
+[ "$SP11_DTB" = "$SP11_DTB_LCD" ] || check r test ! -e "$ROOTFS/usr/lib/firmware/qcom/x1e80100/microsoft/Denali"
 check r rpm --root "$ROOTFS" -q qcom-x1e-firmware-extracted-x1e80100-microsoft-denali
 # Fedora's audio topology, xz-compressed (qcom-firmware's, or the support RPM's copy of it), and no plain file,
 # which the kernel would take first.
@@ -71,6 +80,13 @@ if [ "$SP11_DTB" = "$SP11_DTB_5G" ]; then
   check r rpm --root "$ROOTFS" -q sp11-surface-modem
   check r rpm --root "$ROOTFS" "${RPM_VERIFY[@]}" -U --test --replacepkgs "$(rpm_of sp11-surface-modem)"
   check r sh -c "chroot '$ROOTFS' /usr/sbin/semodule -l | grep -qx sp11-gnss"
+fi
+if [ "$SP11_DTB" = "$SP11_DTB_LCD" ]; then
+  # The LCD model: sp11-surface-lcd, whose file selects the device tree checked below, and its backlight drivers in
+  # the live initramfs.
+  check r rpm --root "$ROOTFS" -q sp11-surface-lcd
+  check r rpm --root "$ROOTFS" "${RPM_VERIFY[@]}" -U --test --replacepkgs "$(rpm_of sp11-surface-lcd)"
+  for d in leds-qcom-lpg pwm_bl panel-edp; do check sh -c "lsinitrd '$WORK_DIR/iso/initrd' | grep -q '/$d.ko'"; done
 fi
 check r test -s "$ROOTFS/var/lib/sp11/hexagonrpc/sensors/persist/registry/sns_reg_config"
 check test "$(r stat -c %Y "$ROOTFS/var/lib/sp11/hexagonrpc/sensors/persist/registry/tdm_uid.bin")" = "$(r stat -c %Y "$ROOTFS$SENSORS_PAYLOAD_DIR/sensors/registry/tdm_uid.bin")"

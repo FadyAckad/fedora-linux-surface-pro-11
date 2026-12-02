@@ -5,12 +5,12 @@
 # ones the round tested. .github/workflows/support.yml runs the actions on GitHub; they run as well on a host with
 # copr-cli and the projects' owner's API token in ~/.config/copr. Each action can be run again: it takes over what
 # Copr already has.
-#   build    Copr builds step 30's source RPM in the beta project; its two packages must carry the files, scriptlets
+#   build    Copr builds step 30's source RPM in the beta project; its three packages must carry the files, scriptlets
 #            and dependencies of this checkout's own build
 #   promote  Copr builds the same source RPM in the stable project, once the beta project has a finished build of
 #            the version; the stable project's packages must equal the beta project's. Not a copy by copr fork,
 #            which would copy the kernel's builds along (scripts/kernel-channel.sh, promote)
-#   fetch    the beta project's two packages of the version into build/rpms, for steps 35 and 36 on this host
+#   fetch    the beta project's three packages of the version into build/rpms, for steps 35 and 36 on this host
 #   status   support=<state> of the version's build in the beta project (missing: none)
 . "$(dirname "$0")/lib.sh"
 require_cmd copr-cli
@@ -18,7 +18,8 @@ require_cmd copr-cli
 
 PKG=sp11-surface-support
 SVR=$(support_vr)                                                     # the version-release at Copr (no dist)
-FILES=("$PKG-$SVR.fc$FEDORA_RELEASE.$FEDORA_ARCH.rpm" "sp11-surface-modem-$SVR.fc$FEDORA_RELEASE.$FEDORA_ARCH.rpm")
+FILES=("$PKG-$SVR.fc$FEDORA_RELEASE.$FEDORA_ARCH.rpm" "sp11-surface-modem-$SVR.fc$FEDORA_RELEASE.$FEDORA_ARCH.rpm"
+       "sp11-surface-lcd-$SVR.fc$FEDORA_RELEASE.$FEDORA_ARCH.rpm")
 
 # inputs — what step 30 needs beyond the checkout: the audio topology (step 30 verifies its checksum).
 inputs() { fetch "$AUDIO_TOPOLOGY_URL" "$CACHE_DIR/$AUDIO_TOPOLOGY_FILE"; }
@@ -79,7 +80,7 @@ fetch_action() {
   find_build "$BETA" "$PKG" "$SVR" succeeded
   [ ${#BUILD[@]} -gt 0 ] || die "the beta project has no finished build of support $SVR"
   fetch_files "${BUILD[0]}" "$WORK_DIR/copr-${BUILD[0]}" "${FILES[@]}"
-  rm -f "$RPM_DIR/$PKG"-[0-9]*.rpm "$RPM_DIR"/sp11-surface-modem-[0-9]*.rpm
+  rm -f "$RPM_DIR/$PKG"-[0-9]*.rpm "$RPM_DIR"/sp11-surface-modem-[0-9]*.rpm "$RPM_DIR"/sp11-surface-lcd-[0-9]*.rpm
   for f in "${FILES[@]}"; do install -m 0644 "$WORK_DIR/copr-${BUILD[0]}/$f" "$RPM_DIR/"; done
   log "support $SVR of the beta project (build ${BUILD[0]}) in $RPM_DIR"
 }

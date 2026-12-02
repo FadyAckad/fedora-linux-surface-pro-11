@@ -83,9 +83,10 @@ in `docs/kernel-patches.md`. Before 2026-09-23 the project built ooaklee's v23 k
 
 ## Checks on the result
 
-Step 20 checks the built packages: every `KERNEL_PKGS` package at the configured uname; `vmlinuz` and the Denali
-OLED DTB in `kernel-core`, with the camera sensors (`sony,imx681`, `ovti,ov13858`, `st,vd55g0`) and the `privacy`
-LED; PCIe 5 enabled in the 5G tree and disabled in the OLED tree; a driver for every enabled user of the RPMh power
+Step 20 checks the built packages: every `KERNEL_PKGS` package at the configured uname; `vmlinuz` and the three
+Denali DTBs in `kernel-core` (OLED, 5G and LCD, `docs/lcd.md`), each with its compatible, the 8380 zap shader, the
+camera sensors (`sony,imx681`, `ovti,ov13858`, `st,vd55g0`) and the `privacy` LED; PCIe 5 enabled in the 5G tree
+and disabled in the others; a driver for every enabled user of the RPMh power
 domains and the interconnect (`scripts/sync-state-drivers.py`); the configuration equal to the pinned stock
 `kernel-core` (`KERNEL_STOCK_CORE_RPM`; the source RPM's `kernel-aarch64-fedora.config` is only Kconfig's input)
 plus the `kernel-local` lines; the patch set's modules and parameters.

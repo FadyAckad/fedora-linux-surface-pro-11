@@ -1,11 +1,12 @@
 # CLAUDE.md — Fedora live ISO for Surface Pro 11 (5G, X1E80100, OLED)
 
 Working notes for future sessions, kept by topic under `docs/` and indexed in `docs/README.md`: read that index
-first, then the note it names for the area being worked on. Everything in the notes was verified on the tested
-unit described in `docs/hardware.md`; re-verify anything that depends on a newer Fedora, Fedora kernel, GRUB or
-Anaconda release. The guides under `docs/guide/` are for users: they state results and procedures and link the
-note that holds the evidence. The notes are the source of truth: a new fact goes into its note first, and a guide
-says only what concretely works. Update the guide whose procedure or result changes.
+first, then the note it names for the area being worked on. Everything in the notes was verified on the tested unit
+described in `docs/hardware.md` or on the host, but for what `docs/lcd.md` marks as reported by owners of the LCD
+model; re-verify anything that depends on a newer Fedora, Fedora kernel, GRUB or Anaconda release. The guides under
+`docs/guide/` are for users: they state results and procedures and link the note that holds the evidence. The notes
+are the source of truth: a new fact goes into its note first, and a guide says only what concretely works. Update
+the guide whose procedure or result changes.
 
 ## Layout
 

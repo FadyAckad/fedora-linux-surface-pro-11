@@ -57,9 +57,11 @@ release.
 ## Steps
 
 1. `scripts/00-setup-host.sh` installs the build dependencies and checks the host.
-2. `scripts/05-detect-hardware.sh` reads SKU, panel and Bluetooth address from Windows, checks them against the
-   supported models and writes `build/hardware.env`. The SKU decides the device tree of the ISO's menu and of the
-   signed boot image (the 5G SKU's carries its modem) and whether the ISO gets `sp11-surface-modem`.
+2. `scripts/05-detect-hardware.sh` reads SKU, chip, panel and Bluetooth address from Windows, checks them against
+   the supported models and writes `build/hardware.env`. The chip and the panel tell the OLED models from the LCD
+   model, which reports the same SKU, and the SKU tells the 5G model from the others: together they decide the
+   device tree of the ISO's menu and of the signed boot image and whether the ISO gets `sp11-surface-modem` or
+   `sp11-surface-lcd`.
 3. `scripts/10-fetch-sources.sh` downloads and verifies the sources: the Fedora ISO, Fedora's kernel,
    iio-sensor-proxy and libdisplay-info source RPMs (checksums pinned in `sp11.conf`), the audio topology, the
    SP11 patch set (the kernel fork's pinned commit, fetched into the submodule `linux-sp11` without the fork's
@@ -82,21 +84,23 @@ release.
    `sp11-kernel-secureboot`, versioned like the kernel, for an installed system; signing asks for the key's
    passphrase. The ISO does not carry it.
 7. `scripts/30-build-support-rpm.sh` builds `sp11-surface-support`: the unit that has Fedora's
-   `qcom-firmware-extract` copy the DSP firmware from Windows on the device, the audio profile, the Wi-Fi
-   board data, the Bluetooth address service, the boot policy (kernel-install plugin, dracut and module settings,
-   the dnf override that keeps stock kernels off the system), the Windows GRUB entry, the first-boot service,
+   `qcom-firmware-extract` copy the DSP firmware from Windows on the device, the audio profile, the Wi-Fi board
+   data, the Bluetooth address service, the boot policy (kernel-install plugin, dracut and module settings, the dnf
+   override that keeps stock kernels off the system), the Windows GRUB entry, the first-boot service,
    `sp11-bt-import-pairings`, `sp11-diag`, `sp11-secureboot` and the tool that draws the menu shown while Secure
    Boot is on. From the same spec it builds `sp11-surface-modem`, the package for the model with 5G: the file that
-   selects the device tree with the modem, the modem's udev rule, ModemManager's drop-in and the GNSS feed. It
-   requires `sp11-surface-support`, and both come out of every build. The step packs the payload into a source
-   RPM and rebuilds that in a mock buildroot of the target release, where the GRUB font and
-   the compressed audio topology are generated; it reads none of the unit's data. The
-   step rebuilds when its `VERSION=` or the target Fedora release changes, refuses to rebuild the same version from
-   a changed payload (the downloaded package's version included: a payload of your own needs a new `VERSION=`),
-   and then runs step 35 (see Checks) when a live root is there.
+   selects the device tree with the modem, the modem's udev rule, ModemManager's drop-in and the GNSS feed; and
+   `sp11-surface-lcd`, the package for the LCD model: the file that selects its device tree, links to Fedora's GPU
+   shader and video firmware, which that model's Windows lacks, and the backlight drivers in the initramfs
+   ([`docs/lcd.md`](../lcd.md)). Both require `sp11-surface-support`, and all three come out of every build. The
+   step packs the payload into a source RPM and rebuilds that in a mock buildroot of the target release, where the
+   GRUB font and the compressed audio topology are generated; it reads none of the unit's data. The step rebuilds
+   when its `VERSION=` or the target Fedora release changes, refuses to rebuild the same version from a changed
+   payload (the downloaded package's version included: a payload of your own needs a new `VERSION=`), and then runs
+   step 35 (see Checks) when a live root is there.
 8. `scripts/32-build-firmware-rpm.sh` builds the DSP and GPU firmware package from this host's Windows: Fedora's
    `qcom-firmware-extract`, unmodified, builds the same package as on the device. The ISO carries it, and step 36
-   installs it first.
+   installs it first. On the LCD model it holds no GPU shader or video firmware: `sp11-surface-lcd` supplies them.
 9. `scripts/40-build-iptsd-rpm.sh` builds `sp11-iptsd`: pinned upstream iptsd with ooaklee's Surface Pro 11
    integration.
 10. `scripts/45-build-sensors-rpms.sh` builds the sensors stack: `hexagonrpc`, `libssc` and the SSC-enabled

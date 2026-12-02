@@ -138,6 +138,9 @@ the dated history is at the end. Tablet mode and auto-rotation: `docs/tablet-mod
   DT without `-R` (`/usr/share/qcom/<qcom,SOC>/<first word of model>/<device>`): the DriverStore package with its
   control files converted to LF, the unit's registry of 343 entries, the two parent-directory files and the 6
   calibration overrides (Inputs from Windows).
+- The LCD model's package uses the same directory. The daemon runs with `-R /var/lib/sp11/hexagonrpc`, whose links
+  the package renders at build time, so the name is never looked up; from the LCD tree the daemon would derive
+  `/usr/share/qcom/x1p64100/Microsoft/denali-lcd`, its first `qcom,` compatible naming the chip.
 - The files keep Windows' modification times (`install -p`, `source_date_epoch_from_changelog 0` and
   `clamp_mtime_to_source_date_epoch 0` in the spec; the JSONs 1747743181 to 1747743185, the Surface overrides
   1789827151); step 46 compares two of them.

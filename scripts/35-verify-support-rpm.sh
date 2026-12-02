@@ -10,9 +10,10 @@
 #            upgrade from the last handed-over build.
 #   live   — `rpm -U --noscripts` plus the explicit helper runs, what 50-build-iso.sh does (plus sp11-grub-modules,
 #            which step 50 leaves to the installed system's Windows generator).
-# The unit of hardware.env decides the set under test: sp11-surface-support alone or, for the SKU with 5G, with
-# sp11-surface-modem. On the update path the modem package then goes and comes back (comes and goes on the other
-# SKUs), so both sets and both changes between them are checked in every run.
+# The unit of hardware.env decides the set under test: sp11-surface-support alone or with its add-on,
+# sp11-surface-modem for the SKU with 5G, sp11-surface-lcd for the LCD model. On the update path the unit's add-on
+# then goes, the other comes and goes, and the unit's comes back, so every set and every change between them is
+# checked in every run.
 # Both run in an overlay of the extracted live root, so the cached root is never modified. grub2 tooling
 # needs a real filesystem at /boot (an ext4 loop; mkfs.ext4 comes from the root, the host has no e2fsprogs)
 # and a grub2-probe/grub2-mkrelpath stub for the overlay root, which the real ones cannot canonicalise.
@@ -22,11 +23,14 @@ load_hardware
 
 SRPM=$(rpm_of sp11-surface-support)
 [ -n "$SRPM" ] || die "no sp11-surface-support RPM in $RPM_DIR (run scripts/30-build-support-rpm.sh)"
-MRPM=$(rpm_of sp11-surface-modem)
-[ -n "$MRPM" ] || die "no sp11-surface-modem RPM in $RPM_DIR (run scripts/30-build-support-rpm.sh)"
-if [ "$SP11_DTB" = "$SP11_DTB_5G" ]; then UNIT_MODEM=present; else UNIT_MODEM=absent; fi
+declare -A ADDON_RPM
+for n in sp11-surface-modem sp11-surface-lcd; do
+  ADDON_RPM[$n]=$(rpm_of "$n")
+  [ -n "${ADDON_RPM[$n]}" ] || die "no $n RPM in $RPM_DIR (run scripts/30-build-support-rpm.sh)"
+done
+UNIT_ADDON=$(support_addon)
 # The set under test as the chroot sees it.
-SET=("/tmp/${SRPM##*/}"); [ "$UNIT_MODEM" = absent ] || SET+=("/tmp/${MRPM##*/}")
+SET=("/tmp/${SRPM##*/}"); [ -z "$UNIT_ADDON" ] || SET+=("/tmp/${ADDON_RPM[$UNIT_ADDON]##*/}")
 BASE="$WORK_DIR/iso/rootfs"
 as_root test -d "$BASE/usr/lib/modules" \
   || die "no extracted live root at $BASE (run scripts/50-build-iso.sh first, then rerun this step)"
@@ -79,10 +83,10 @@ out=$(/usr/bin/grub2-mkrelpath.real "$@" 2>/dev/null) && { printf '%s\n' "$out";
 p=${1:-/}; printf '%s\n' "${p#/boot}"
 STUB
   as_root chmod 0755 "$M/usr/bin/grub2-probe" "$M/usr/bin/grub2-mkrelpath"
-  as_root cp "$SRPM" "$MRPM" "$M/tmp/"
+  as_root cp "$SRPM" "${ADDON_RPM[@]}" "$M/tmp/"
 }
 
-# The GRUB policy values (mode, terminal, timeout, font, os-prober; the device tree is assert_modem's) have to arrive
+# The GRUB policy values (mode, terminal, timeout, font, os-prober; the device tree is assert_addon's) have to arrive
 # in /etc/default/grub and, on the update path, through grub2-mkconfig in the generated menu (the live root has no
 # menu; the installer writes it). Asserting both ends is what catches a policy change that installs but never applies.
 assert_policy() {
@@ -159,21 +163,31 @@ assert_payload() {
   check as_root test ! -e "$M/boot/efi/$SECUREBOOT_ESP_DIR"
 }
 
-# The modem of the model with 5G, by sp11-surface-modem being installed (present) or not (absent). Absent: the device
-# tree without the modem, the policy module not loaded. Present: the device tree with the modem, and the GNSS feed
-# with its policy module loaded (the package's %post on the update path, by hand on the live path, as step 50
-# does). Which package holds which file, and the requirement between the two, are step 30's checks.
-assert_modem() {
-  local state=$1
-  log "sp11-surface-modem $state"
-  if [ "$state" = absent ]; then
+# The add-on installed: none, sp11-surface-modem (the model with 5G) or sp11-surface-lcd (the LCD model). The device
+# tree follows it. Without the modem package the policy module is not loaded; with it the GNSS feed runs with its
+# policy module loaded (the package's %post on the update path, by hand on the live path, as step 50 does). With the
+# LCD package its two firmware links reach qcom-firmware's files in this root. Which package holds which file, and
+# the requirement on the support package, are step 30's checks.
+assert_addon() {
+  local addon=$1 dtb=$SP11_DTB_OLED
+  log "add-on: ${addon:-none}"
+  case "$addon" in sp11-surface-modem) dtb=$SP11_DTB_5G ;; sp11-surface-lcd) dtb=$SP11_DTB_LCD ;; esac
+  check as_root grep -qx "GRUB_DEVICETREE=\"$dtb\"" "$M/etc/default/grub"
+  if [ "$addon" = sp11-surface-lcd ]; then
+    check as_root sh -c "[ \"\$(chroot '$M' /usr/bin/rpm -q --qf '%{VERSION}-%{RELEASE}' sp11-surface-lcd)\" = \"\$(chroot '$M' /usr/bin/rpm -q --qf '%{VERSION}-%{RELEASE}' sp11-surface-support)\" ]"
+    for f in qcdxkmsuc8380.mbn qcvss8380.mbn; do
+      check as_root chroot "$M" /usr/bin/test -s "/usr/lib/firmware/qcom/x1e80100/microsoft/Denali/$f.xz"
+    done
+  else
+    check as_root sh -c "! chroot '$M' /usr/bin/rpm -q sp11-surface-lcd"
+    check as_root test ! -L "$M/usr/lib/firmware/qcom/x1e80100/microsoft/Denali/qcdxkmsuc8380.mbn.xz"
+  fi
+  if [ "$addon" != sp11-surface-modem ]; then
     check as_root sh -c "! chroot '$M' /usr/bin/rpm -q sp11-surface-modem"
-    check as_root grep -qx "GRUB_DEVICETREE=\"$SP11_DTB_OLED\"" "$M/etc/default/grub"
     check as_root sh -c "! chroot '$M' /usr/sbin/semodule -l | grep -qx sp11-gnss"
     return 0
   fi
   check as_root sh -c "[ \"\$(chroot '$M' /usr/bin/rpm -q --qf '%{VERSION}-%{RELEASE}' sp11-surface-modem)\" = \"\$(chroot '$M' /usr/bin/rpm -q --qf '%{VERSION}-%{RELEASE}' sp11-surface-support)\" ]"
-  check as_root grep -qx "GRUB_DEVICETREE=\"$SP11_DTB_5G\"" "$M/etc/default/grub"
   # systemd runs a sleep hook only if it is executable, and nothing on the host runs this one.
   check as_root test -x "$M/usr/lib/systemd/system-sleep/sp11-gnss"
   # GeoClue is told the socket the unit listens on.
@@ -270,21 +284,26 @@ assert_policy update
 assert_ucm update
 assert_payload update
 assert_wifi_board update
-assert_modem "$UNIT_MODEM"
-# The other set and the way back, as on an installed system that gains or loses sp11-surface-modem.
-modem_change() {
-  if [ "$1" = present ]; then
-    log "--- update path: rpm -U ${MRPM##*/}"
-    as_root chroot "$M" /usr/bin/rpm -U --define '_pkgverify_level none' "/tmp/${MRPM##*/}" \
-      || die "rpm -U of ${MRPM##*/} failed in the chroot"
+assert_addon "$UNIT_ADDON"
+# The other sets and the way back, as on an installed system that gains or loses an add-on: the unit's goes, the
+# other comes and goes (the two conflict), and the unit's comes back.
+addon_change() {  # NAME present|absent
+  if [ "$2" = present ]; then
+    log "--- update path: rpm -U ${ADDON_RPM[$1]##*/}"
+    as_root chroot "$M" /usr/bin/rpm -U --define '_pkgverify_level none' "/tmp/${ADDON_RPM[$1]##*/}" \
+      || die "rpm -U of ${ADDON_RPM[$1]##*/} failed in the chroot"
+    assert_addon "$1"
   else
-    log "--- update path: rpm -e sp11-surface-modem"
-    as_root chroot "$M" /usr/bin/rpm -e sp11-surface-modem || die "rpm -e sp11-surface-modem failed in the chroot"
+    log "--- update path: rpm -e $1"
+    as_root chroot "$M" /usr/bin/rpm -e "$1" || die "rpm -e $1 failed in the chroot"
+    assert_addon ""
   fi
-  assert_modem "$1"
 }
-if [ "$UNIT_MODEM" = present ]; then modem_change absent; modem_change present
-else modem_change present; modem_change absent; fi
+[ -z "$UNIT_ADDON" ] || addon_change "$UNIT_ADDON" absent
+for n in sp11-surface-modem sp11-surface-lcd; do
+  [ "$n" = "$UNIT_ADDON" ] || { addon_change "$n" present; addon_change "$n" absent; }
+done
+[ -z "$UNIT_ADDON" ] || addon_change "$UNIT_ADDON" present
 
 ## 2. Live path: what 50-build-iso.sh does to the live root — install without scriptlets, then run the
 ##    helpers explicitly (sp11-grub-modules as well, which step 50 leaves to the installed system). Catches a
@@ -306,7 +325,7 @@ assert_policy live
 assert_ucm live
 assert_payload live
 assert_wifi_board live
-assert_modem "$UNIT_MODEM"
+assert_addon "$UNIT_ADDON"
 assert_dnf_override
 log "live path: GRUB's generator block and the chain module"
 # The live path runs no grub2-mkconfig: the Secure Boot generator's block, checked by GRUB's own parser.

@@ -52,9 +52,12 @@ bwrap --dev-bind / / --tmpfs /proc --dir /proc/device-tree --ro-bind "$S/model" 
 F=$(ls "$S/out"/qcom-x1e-firmware-extracted-*.rpm 2>/dev/null | head -1 || true)
 [ -n "$F" ] || { cat "$S/tool.log" >&2; die "qcom-firmware-extract built no package"; }
 
-# The files the Denali tree requests, under Windows' names: the support RPM links the two device-tree images.
+# The files the Denali tree requests, under Windows' names: the support RPM links the two device-tree images. The LCD
+# model's Windows has no 8380 zap shader or video image; sp11-surface-lcd links qcom-firmware's (docs/lcd.md).
 P=/usr/lib/firmware/updates/qcom/x1e80100/microsoft/Denali
-for f in qcadsp8380.mbn adsp_dtbs.elf qccdsp8380.mbn cdsp_dtbs.elf qcdxkmsuc8380.mbn qcvss8380.mbn; do
+WANT="qcadsp8380.mbn adsp_dtbs.elf qccdsp8380.mbn cdsp_dtbs.elf"
+[ "$SP11_DTB" = "$SP11_DTB_LCD" ] || WANT="$WANT qcdxkmsuc8380.mbn qcvss8380.mbn"
+for f in $WANT; do
   rpm -qlp "$F" | grep -x "$P/$f.xz" >/dev/null || die "${F##*/} lacks $P/$f.xz"
 done
 rm -f "$RPM_DIR"/qcom-x1e-firmware-extracted-*.rpm
