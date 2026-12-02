@@ -1,12 +1,13 @@
-# The Copr functions the channel scripts share (docs/pipeline.md, Kernel channels): scripts/kernel-channel.sh and
-# scripts/support-channel.sh read this after lib.sh. Both write to the same two projects of the API token's
-# account, the beta project for a device round and the stable project after it. Reads go to Copr's public API,
-# writes through copr-cli.
-require_cmd copr-cli curl python3 rpm
+# The Copr functions the channel scripts and the download step share (docs/pipeline.md, Kernel channels):
+# scripts/kernel-channel.sh, scripts/support-channel.sh and scripts/12-fetch-copr-rpms.sh read this after lib.sh.
+# The projects live in the account COPR_OWNER of sp11.conf: the kernel's pair, the beta project for a device round
+# and the stable project after it, and the signed boot image's pair. Reads go to Copr's public API and need no
+# token, which is all the download step does; the channels write through copr-cli with that account's API token.
+require_cmd curl python3 rpm
 
 API="https://copr.fedorainfracloud.org/api_3"
-OWNER=$(copr-cli whoami) || die "copr-cli found no valid API token in ~/.config/copr"
-BETA="$OWNER/$COPR_BETA"; STABLE="$OWNER/$COPR_STABLE"
+BETA="$COPR_OWNER/$COPR_BETA"; STABLE="$COPR_OWNER/$COPR_STABLE"
+IMAGE_BETA="$COPR_OWNER/$COPR_IMAGE_BETA"; IMAGE_STABLE="$COPR_OWNER/$COPR_IMAGE_STABLE"
 ACTIVE='succeeded|forked|importing|pending|starting|running|waiting'  # a build that is done or on its way
 DONE='succeeded|forked'
 
@@ -90,4 +91,36 @@ support_vr() {
   v=$(sed -n 's/^VERSION="\(.*\)"$/\1/p' "$SP11_ROOT/scripts/30-build-support-rpm.sh")
   [ -n "$v" ] || die "no VERSION in scripts/30-build-support-rpm.sh"
   printf '%s-1\n' "$v"
+}
+
+KVR="$KERNEL_FEDORA_VERSION-$KERNEL_FEDORA_RELEASE$KERNEL_BUILDID"     # the kernel's version-release at Copr (no dist)
+IVR="$KERNEL_FEDORA_VERSION-$SECUREBOOT_IMAGE_RPM_RELEASE"            # the image's
+IMAGE_RPM="sp11-kernel-secureboot-$SECUREBOOT_IMAGE_EVR.$FEDORA_ARCH.rpm"
+
+KERNEL_FILES=()
+for p in $KERNEL_PKGS; do KERNEL_FILES+=("$p-$KERNEL_ABI.rpm"); done
+
+# take_kernel ID — the KERNEL_PKGS of Copr build ID into build/rpms, in place of other builds of the same names.
+take_kernel() {
+  local d="$WORK_DIR/copr-$1" p
+  fetch_files "$1" "$d" "${KERNEL_FILES[@]}"
+  for p in $KERNEL_PKGS; do
+    rm -f "$RPM_DIR/$p"-[0-9]*.rpm
+    install -m 0644 "$d/$p-$KERNEL_ABI.rpm" "$RPM_DIR/"
+  done
+}
+
+# take_stub ID — the stub package of Copr build ID into build/secureboot, where step 25 takes it from.
+take_stub() {
+  local d="$WORK_DIR/copr-$1" f="sp11-secureboot-stub-$STUB_EXPECT.$FEDORA_ARCH.rpm"
+  fetch_files "$1" "$d" "$f"
+  mkdir -p "$BUILD_DIR/secureboot"
+  rm -f "$BUILD_DIR"/secureboot/sp11-secureboot-stub-*.rpm
+  install -m 0644 "$d/$f" "$BUILD_DIR/secureboot/"
+}
+
+# The stub's pins need Fedora's systemd source RPM (step 10 fetches it with the kernel's inputs).
+stub_pins() {
+  fetch "$SECUREBOOT_STUB_SRPM_URL" "$CACHE_DIR/$SECUREBOOT_STUB_SRPM"
+  secureboot_stub_pins
 }

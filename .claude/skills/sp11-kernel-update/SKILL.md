@@ -120,7 +120,7 @@ objects. No error, no warning; about two minutes on the 12-core WSL host.
    maintainer signs and pushes the fork branch first (handoff.md, the fork steps), the session pins the pushed
    head (section 8, items 1 and 2), the maintainer commits and pushes the branch `sp11-kernel-<new>`, and the
    build job builds in the beta project and runs step 20's checks; the signing job follows the maintainer's
-   approval, and the verify job runs steps 36 and 26 on the beta project's packages; the host runs neither.
+   approval, and the verify job runs steps 36 and 26 on the beta projects' packages; the host runs neither.
 
 ## 6. Documents now
 
@@ -144,7 +144,7 @@ the device steps, the fork steps, the series as a tarball,
 [handoff.md](handoff.md). Expected log lines come from the previous device round (the maintainer's returned
 `sp11-diag` output), not from reading the code.
 With the kernel channel the folder holds no kernel packages: the device steps take the revision and its image
-from the beta project, and their dnf lines come from the same commands run in an overlay of the live root
+from the beta projects, and their dnf lines come from the same commands run in an overlay of the live root
 (reference.md, section 8).
 
 ## 8. After the device test and the push

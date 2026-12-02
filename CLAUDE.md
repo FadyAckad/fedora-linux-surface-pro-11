@@ -14,7 +14,8 @@ says only what concretely works. Update the guide whose procedure or result chan
   (spec templates); `scripts/kernel-channel.sh` and `.github/workflows/kernel.yml`, the kernel's Copr channels, with
   `.github/kernel-verify-standins.sh` for its verify job (`docs/pipeline.md`, Kernel channels);
   `scripts/support-channel.sh` and `.github/workflows/support.yml`, the support RPM's channel in the same projects,
-  with `scripts/copr-lib.sh` for both (`docs/pipeline.md`, Support channel).
+  with `scripts/copr-lib.sh` for both (`docs/pipeline.md`, Support channel); step 12 downloads the channels'
+  packages for the pipeline (`docs/pipeline.md`, Download step).
 - `payload/`: payload of the support RPM (`payload/15-sp11-surface.install` is the kernel-install plugin), the
   kernel's `payload/kernel-local`, `payload/sensors/` (the sensors stack's packaged files, the libssc and
   iio-sensor-proxy patches and the unpackaged posture probe), `payload/camera/` (the unpackaged raw-capture
@@ -41,6 +42,8 @@ says only what concretely works. Update the guide whose procedure or result chan
   `build/hardware.env`, `build/bt-pairings/`, `build/sensors/` and, inside the built `sp11-sensors` RPM, its
   registry. Check before staging:
   `git grep -nE '([0-9A-Fa-f]{2}:){5}[0-9A-Fa-f]{2}'` must show only the `AA:BB:CC:DD:EE:FF` placeholders.
+  `COPR_OWNER` in `sp11.conf` names the Copr account of the channels' projects, by the owner's decision: it is
+  their public address, as the forks' in `.gitmodules`. Other files write `<owner>` for it.
 - The Secure Boot signing key lives in `sp11-secureboot/` of the checkout (`SECUREBOOT_KEY_DIR` in `sp11.conf`),
   which `.gitignore` keeps out of git; never stage it, never `git add -f` anything there. The private key enters no
   tracked file, no RPM, no mock root and nothing under `build/`; on the host only step 25's `sbsign` reads it
