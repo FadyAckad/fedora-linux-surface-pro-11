@@ -509,3 +509,18 @@ One entry per round; the facts each established live in the topic notes.
   own domains (`alsa_t` at `alsa-state`'s start, `xdm_t` at the login); and systemd's "changed on disk" note in
   the status of the sensors' units: Fedora's `livesys` disables services at run time, which marks every unit file
   outdated (systemd 262, `manager_unit_files_changed()`).
+
+## Support 4.10: the LCD model's package (2026-12-02)
+
+- Installed: `sp11-surface-support` and `sp11-surface-modem` 4.10 over 4.9 with `dnf --refresh upgrade` from the
+  beta project (Copr build 11423675), under kernel 7.3.6 revision 2 with Secure Boot on. The project offered
+  `sp11-surface-lcd` 4.10 next to them.
+- Confirmed: both packages with the repository's signature, `rpm -V` silent. The upgrade ran the changed
+  `sp11-grub-defaults`: `grub.cfg`, the Secure Boot tool's entries file and menu file kept their checksums, and
+  `GRUB_DEVICETREE` and the three boot entries kept the 5G tree (`docs/lcd.md`).
+- `dnf install sp11-surface-lcd` failed to resolve: the installed modem package conflicts with it.
+- `sp11-secureboot status` gave the same key, menu, kernel and result lines before the upgrade, after it and after
+  the next start, which came through a signed entry (three kernels ready).
+- The diagnostics against 4.9's: 458 bound devices, 222 modules, both DSPs running, the journal's error lines of
+  the kinds 4.9's start had, the digitizer's section once; no SELinux denial in that start. Wi-Fi and mobile data
+  connected.
