@@ -46,6 +46,8 @@ fact marked "reported" comes from those owners (issue 2, pull request 4) and was
 - `sp11-sensors` keeps its payload in the OLED models' directory (`docs/sensors.md`, sp11-sensors); the LCD's
   digitizer is `045E:0C80`, which `sp11-iptsd`'s rule and `sp11-diag` take (`docs/hardware.md`, Pen).
 - No signed boot image: Copr's image carries the 5G tree, and step 12 takes it only for the tree it was built with.
+- On the tested 5G unit (2026-12-02): the upgrade from 4.9 to 4.10 left `GRUB_DEVICETREE`, every boot entry's tree
+  and `grub.cfg` as they were, and dnf refused `sp11-surface-lcd` next to `sp11-surface-modem`.
 
 ## On the host
 
@@ -76,4 +78,4 @@ fact marked "reported" comes from those owners (issue 2, pull request 4) and was
 ## History
 
 - 2026-12-02: the LCD model in the build and `sp11-surface-lcd` (support 4.10), from pull request 4 and its
-  follow-up.
+  follow-up. Its round on the tested 5G unit: that unit's tree kept, the LCD package refused.
