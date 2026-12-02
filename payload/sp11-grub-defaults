@@ -5,7 +5,6 @@
 # Single source of truth for the kernel-install plugin (also inside Anaconda), sp11-first-boot, the support
 # RPM's %posttrans (so `dnf upgrade` applies a changed policy), sp11-surface-modem's scriptlets and the ISO build.
 set -eu
-[ -f /etc/sp11/sp11.env ] || exit 0
 . /etc/sp11/sp11.env
 # sp11-surface-modem, the package for the model with 5G, names the device tree that carries the modem.
 if [ -f /etc/sp11/sp11-modem.env ]; then . /etc/sp11/sp11-modem.env; fi
@@ -21,16 +20,14 @@ grub_set() {
   fi
 }
 # GRUB can only read /boot (on a LUKS install the root filesystem is not reachable from the bootloader),
-# so the console font is copied out of /usr/share. Same cmp-guarded idiom as sp11-grub-modules.
+# so the console font is copied out of /usr/share, when the copy there differs.
 font=""
-if [ -n "${SP11_GRUB_FONT_BOOT:-}" ] && [ -d /boot/grub2 ]; then
+if [ -d /boot/grub2 ]; then
   install -d -m 0755 "$(dirname "$SP11_GRUB_FONT_BOOT")"
-  if [ -s "${SP11_GRUB_FONT:-}" ]; then
-    cmp -s "$SP11_GRUB_FONT" "$SP11_GRUB_FONT_BOOT" || install -m 0644 "$SP11_GRUB_FONT" "$SP11_GRUB_FONT_BOOT"
-  fi
-  if [ -s "$SP11_GRUB_FONT_BOOT" ]; then font="$SP11_GRUB_FONT_BOOT"; fi
+  cmp -s "$SP11_GRUB_FONT" "$SP11_GRUB_FONT_BOOT" || install -m 0644 "$SP11_GRUB_FONT" "$SP11_GRUB_FONT_BOOT"
+  font="$SP11_GRUB_FONT_BOOT"
 fi
-# An empty GRUB_FONT is the safe opt-out: 00_header then runs its own unicode/unifont/ascii search. A
+# Without /boot/grub2 GRUB_FONT stays empty: 00_header then runs its own unicode/unifont/ascii search. A
 # GRUB_FONT naming a missing file makes it call grub2-probe on that path, and grub2-mkconfig fails outright.
 grub_set GRUB_FONT "${font:+\"$font\"}"
 

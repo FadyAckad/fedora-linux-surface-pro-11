@@ -2,7 +2,7 @@
 ;; systemd labels a socket unit's listening socket with the domain its service runs in, so GeoClue's one connect
 ;; rule names the feed alone. The blocks follow Fedora's interfaces (named in each comment) with what the feed uses:
 ;; Python from the standard library, QMI over QRTR, the socket systemd passes in, sd_notify. Installed by
-;; sp11-surface-support (semodule -i); removed with it.
+;; sp11-surface-modem (semodule -i); removed with it.
 
 ;; init_daemon_domain, init_nnp_daemon_domain: systemd starts the feed in sp11_gnss_t (the unit sets
 ;; NoNewPrivileges=).

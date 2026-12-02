@@ -1,6 +1,6 @@
 #!/usr/bin/bash
-# sp11-bluetooth-address@hciN.service: give controller N its public address (raw HCI management, no btmgmt): the one
-# in /etc/sp11/bluetooth-address when that file exists, set by hand, otherwise the address Windows gives Bluetooth,
+# sp11-bluetooth-address@hciN.service: give controller N its public address through sp11-bt-set-addr: the one in
+# /etc/sp11/bluetooth-address when that file exists, set by hand, otherwise the address Windows gives Bluetooth,
 # one below the firmware variable MacAddressEmulationAddress (docs/hardware.md, Bluetooth address). The helper
 # validates both arguments.
 set -euo pipefail

@@ -37,9 +37,9 @@ live root repack, chroot and RPM pitfalls, and the Fedora 45 differences.
 ## GRUB image, font and modules
 
 - Fedora's aarch64 GRUB image lacks `efi_uga`, `video_bochs` and `video_cirrus`; the `chainloader` command is
-  built in (2.12-81, 2.12-83: `docs/secure-boot.md`). `insmod NAME` resolves `$prefix/arm64-efi/NAME.mod` and
-  loads a module file with Secure Boot disabled only; `grub2-efi-aa64-modules` provides
-  `/usr/lib/grub/arm64-efi/*.mod`.
+  built in from 2.12-82 on, not in the 45 1.4 image's 2.12-81 (`docs/hardware.md`, Windows in GRUB).
+  `insmod NAME` resolves `$prefix/arm64-efi/NAME.mod` and loads a module file with Secure Boot disabled only;
+  `grub2-efi-aa64-modules` provides `/usr/lib/grub/arm64-efi/*.mod`.
 - GRUB has no text-scale setting (`gfxterm` sizes its cell from the loaded PF2 font), so only a large font keeps
   the menu legible at the panel's native mode. Step 30 builds `sp11-console.pf2` with
   `grub2-mkfont -s "$GRUB_FONT_SIZE"` from DejaVu Sans Mono; at size 32 (pixels per em, support 3.10) the cell is
@@ -129,8 +129,8 @@ Installation order, from `modules/boss/installation.py`:
 3. Configuration: `RecreateInitrdsTask` runs `dracut -f`.
 4. On a BTRFS root (Fedora's default layout) `FixBTRFSBootloaderTask` repeats step 2 after step 3, so every
    entry's options and `/etc/kernel/cmdline` are rewritten from Anaconda's arguments after the kernel-install
-   plugin ran; the `devicetree` line, the initramfs and the removed denylist survive, the GRUB settings and the
-   SP11-only arguments do not.
+   plugin ran; the `devicetree` line and the initramfs survive, the GRUB settings and the SP11-only arguments do
+   not.
 
 ### The Web UI viewer
 
@@ -157,9 +157,10 @@ Installation order, from `modules/boss/installation.py`:
   quits and `/etc/kernel/devicetree` is never read.
 - `15-sp11-surface.install` runs before `20-grub.install`: `sp11-grub-defaults` (the single writer of the
   `/etc/default/grub` policy, also run by `sp11-first-boot`, the support RPM's `%posttrans` and step 50), then the
-  SP11 arguments appended to `/etc/kernel/cmdline` (now the newer file, so 20-grub does not rerun mkconfig), then
-  the Anaconda denylist removed before the initramfs rebuild. Live-only arguments are not filtered; step 60 checks
-  that no Anaconda config mentions them.
+  SP11 arguments appended to `/etc/kernel/cmdline` (now the newer file, so 20-grub does not rerun mkconfig).
+  Live-only arguments are not filtered; step 60 checks that no Anaconda config mentions them.
+- Up to support 4.7 the plugin also removed the Anaconda denylist of step 1, which media before support 3.18
+  caused (`docs/hardware.md`, The DSP on the live media).
 - Anaconda's last grub2-mkconfig still strips the SP11-only arguments (the soundwire argument; on 44 also
   `systemd.tpm2_wait=0`) and on BTRFS the GRUB settings, so the first boot runs without them; `sp11-first-boot`
   fixes both for the second boot with `grubby --update-kernel=ALL --args` (which also updates

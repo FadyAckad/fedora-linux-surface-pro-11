@@ -4,11 +4,8 @@
 %global grub_font_name @GRUB_FONT_NAME@
 %global audio_topology @AUDIO_TOPOLOGY_FILE@
 %global ucm_regex @UCM_SP11_REGEX@
+# The packages hold no binary: without this rpm stops at an empty list of debug sources.
 %global debug_package %{nil}
-%global __os_install_post %{nil}
-%global __strip /bin/true
-%global _build_id_links none
-%undefine _missing_build_ids_terminate_build
 
 Name:           sp11-surface-support
 Version:        @VERSION@
@@ -42,36 +39,35 @@ Requires:       systemd
 Requires:       systemd-udev
 Requires:       grub2-tools-minimal
 Requires:       grub2-tools
+# sp11-grub-modules copies the `chain` module out of it, for a GRUB image without the chainloader command.
 Requires:       grub2-efi-aa64-modules
 Requires:       util-linux
 Requires:       kmod
 Requires:       iproute
-# sp11-secureboot-theme, which draws the menu shown while Secure Boot is on, is Python; so is the GNSS feed of
-# sp11-surface-modem.
+# sp11-secureboot-theme, sp11-bt-set-addr and sp11-wifi-board are Python; so is the GNSS feed of sp11-surface-modem.
 Requires:       python3
 
 %description
-Device support for Microsoft Surface Pro 11 (X1E80100, OLED), the same package for
-every SKU; the model with 5G takes sp11-surface-modem as well:
-a unit that runs Fedora's qcom-firmware-extract, which copies the DSP firmware from
-Windows, and links that give that firmware the names the Denali device tree requests,
-an ALSA UCM profile (alsa-ucm-conf's, with the amplifier gain held at mainline's
-limit) for Fedora's AudioReach topology and that topology for a system whose
-qcom-firmware predates it, a correction filter for the speakers that PipeWire
-runs in their sink, a udev rule that
-holds the LPASS clock votes of the speakers' bus, WCN7850 Wi-Fi board
-data, Wi-Fi address rule, Bluetooth public-address service, kernel-install boot policy plugin
-(Denali DTB, GRUB resolution, kernel arguments), dracut policy, scmi-cpufreq loading,
-a GRUB menu entry that chainloads the Windows Boot Manager, the tool, kernel-install plugin
-and GRUB block that start a kernel's signed boot image while Secure Boot is on (the
-sp11-kernel-secureboot packages carry the images), a dnf repository override
-that keeps Fedora's stock kernel packages (which lack the SP11 patch set) off the
-system and lets the SP11 kernel's Copr projects offer theirs, and the first-boot finalizer.
+Device support for the Microsoft Surface Pro 11 (X1E80100, OLED), the same package for
+every SKU; the model with 5G takes sp11-surface-modem as well.
+- DSP firmware: a unit that runs Fedora's qcom-firmware-extract, and links that give
+  its files the names the Denali device tree requests
+- audio: the UCM profile for Fedora's topology with the amplifier gain held at
+  mainline's limit, that topology for a system whose qcom-firmware predates it, the
+  speakers' correction filter for PipeWire, a udev rule that holds the LPASS clock votes
+- Wi-Fi and Bluetooth: the helper that writes the WCN7850 board file from Fedora's
+  firmware, and the addresses the firmware holds for both
+- boot: the kernel-install plugin (Denali DTB, GRUB mode and font, kernel arguments),
+  dracut policy, scmi-cpufreq loading, the Windows Boot Manager entry, the first-boot
+  finalizer
+- Secure Boot: the tool, plugin and GRUB block that start a kernel's signed boot image
+  (the sp11-kernel-secureboot packages carry the images)
+- dnf: Fedora's stock kernel packages kept off the system, the SP11 kernel's Copr
+  projects allowed to offer theirs
 Inputs: @INPUTS@
 
 %package -n sp11-surface-modem
-# The model with 5G: its files are no part of the package every SKU takes (up to 4.4 step 30 built one package per
-# SKU under one name). The name stays clear of sp11-surface-support-*, which the pipeline's lookups match.
+# The name stays clear of sp11-surface-support-*, which the pipeline's lookups match.
 Summary:        Surface Pro 11 with 5G: the modem's device tree, ModemManager policy and GNSS feed
 License:        GPL-3.0-or-later
 AutoReqProv:    no
@@ -110,19 +106,17 @@ xz --check=crc32 -c %{SOURCE1} > %{audio_topology}.xz
 
 %install
 R=%{buildroot}
-# Qualcomm platform firmware: Fedora's qcom-firmware-extract copies it from the Windows partition into
-# /usr/lib/firmware/updates/qcom/x1e80100/microsoft/Denali/, xz-compressed under Windows' names. The Denali tree
-# requests the DSPs' device-tree images as adsp_dtb.mbn and cdsp_dtb.mbn, so two links give them those names. A
-# unit runs the tool at a start while the firmware is missing.
+# DSP firmware (docs/hardware.md, Firmware): Fedora's qcom-firmware-extract copies it from the Windows partition
+# into /usr/lib/firmware/updates/qcom/x1e80100/microsoft/Denali/, xz-compressed under Windows' names. The Denali
+# tree requests the DSPs' device-tree images as adsp_dtb.mbn and cdsp_dtb.mbn, so two links give them those names.
+# A unit runs the tool at a start while the firmware is missing.
 install -d $R/usr/lib/firmware/updates/qcom/x1e80100/microsoft/Denali $R/usr/lib/systemd/system/multi-user.target.wants
 ln -s adsp_dtbs.elf.xz $R/usr/lib/firmware/updates/qcom/x1e80100/microsoft/Denali/adsp_dtb.mbn.xz
 ln -s cdsp_dtbs.elf.xz $R/usr/lib/firmware/updates/qcom/x1e80100/microsoft/Denali/cdsp_dtb.mbn.xz
 install -m 0644 sp11-firmware-extract.service $R/usr/lib/systemd/system/sp11-firmware-extract.service
 ln -s ../sp11-firmware-extract.service $R/usr/lib/systemd/system/multi-user.target.wants/sp11-firmware-extract.service
-# Audio: upstream's Surface Pro 11 UCM profile for Fedora's topology, with the amplifier gain held at mainline's
-# limit (Fedora's topology has no speaker protection, the SP11 kernel no limit), the matcher that selects it, and
-# the topology itself (sp11-ucm-apply; docs/hardware.md, Audio); the speakers' correction filter, which PipeWire
-# runs inside their sink; the rule that holds the LPASS core clock votes of the speakers' SoundWire bus.
+# Audio (docs/hardware.md, Audio): the UCM profile, the matcher and the topology sp11-ucm-apply installs, the
+# speakers' correction filter and the rule that holds the LPASS clock votes.
 for f in SP11 SP11-HiFi SP11-SpeakerSeq SP11-DefaultEnableSeq; do
   install -D -m 0644 sp11-ucm-$f.conf $R/usr/share/alsa/ucm2/Qualcomm/x1e80100/$f.conf
 done
@@ -130,24 +124,20 @@ install -D -m 0644 sp11-ucm-matcher.conf $R/usr/share/sp11/ucm/x1e80100.conf
 install -D -m 0644 %{audio_topology}.xz $R/usr/share/sp11/audio/%{audio_topology}.xz
 install -D -m 0644 sp11-wireplumber-speakers.conf $R/usr/share/wireplumber/wireplumber.conf.d/51-sp11-speakers.conf
 install -D -m 0644 78-sp11-speakers.rules $R/usr/lib/udev/rules.d/78-sp11-speakers.rules
-# Wi-Fi: the helper that writes the board file on the device from Fedora's board-2.bin, which has no entry for
-# this device (the trigger below runs it; up to 4.6 the package shipped the file; docs/hardware.md, Wi-Fi), and
-# the interface's address: the chip reports a placeholder that changes at every start, and udev gives the
-# interface the address the firmware holds (docs/hardware.md, Wi-Fi address).
+# Wi-Fi (docs/hardware.md, Wi-Fi): the helper that writes the board file, which the trigger below runs, and the
+# rule and helper that give the interface its address.
 install -D -m 0755 sp11-wifi-board $R/usr/libexec/sp11/sp11-wifi-board
 install -m 0755 sp11-wifi-apply $R/usr/libexec/sp11/sp11-wifi-apply
 install -D -m 0644 99-sp11-wifi-address.rules $R/usr/lib/udev/rules.d/99-sp11-wifi-address.rules
-# Bluetooth public address: the helper that sends the kernel's management command once the controller's setup has
-# ended, and the udev-triggered service that calls it with the address (docs/hardware.md, Bluetooth address).
+# Bluetooth (docs/hardware.md, Bluetooth address): the helper that sets the public address, and the udev-triggered
+# service that calls it.
 install -m 0755 sp11-bt-set-addr sp11-bt-apply $R/usr/libexec/sp11/
 install -D -m 0644 sp11-bluetooth-address@.service $R/usr/lib/systemd/system/sp11-bluetooth-address@.service
 install -D -m 0644 99-sp11-bluetooth-address.rules $R/usr/lib/udev/rules.d/99-sp11-bluetooth-address.rules
+# Boot policy (docs/fedora-media.md): the GRUB font and defaults, the kernel-install plugin, the first-boot
+# finalizer, the Windows entry with the helper that copies GRUB's `chain` module, the dracut policy; the dnf
+# overrides for the kernel packages; and the tools sp11-diag and sp11-bt-import-pairings.
 install -D -m 0644 %{grub_font_file} $R/usr/share/sp11/fonts/%{grub_font_file}
-# Boot policy: kernel-install plugin, first-boot finalizer, dracut policy, UCM apply helper. Fedora's stock kernels
-# lack the SP11 patch set: no configured repository may offer them (local SP11 kernel RPMs stay installable, which
-# a global excludepkgs would block too), but for the SP11 kernel's own Copr projects (3.24). Anaconda's BTRFS
-# bootloader fix rewrites /etc/default/grub and every boot entry's options after the kernel-install plugin has
-# run; the first boot puts the policy back.
 install -m 0755 sp11-ucm-apply sp11-grub-modules sp11-grub-defaults sp11-first-boot sp11-bt-import-pairings sp11-diag \
   $R/usr/libexec/sp11/
 install -D -m 0644 90-sp11-kernel.repo $R/usr/share/dnf5/repos.override.d/90-sp11-kernel.repo
@@ -156,10 +146,13 @@ install -D -m 0755 29_sp11_windows $R/etc/grub.d/29_sp11_windows
 install -m 0644 sp11-first-boot.service $R/usr/lib/systemd/system/sp11-first-boot.service
 ln -s ../sp11-first-boot.service $R/usr/lib/systemd/system/multi-user.target.wants/sp11-first-boot.service
 install -D -m 0755 15-sp11-surface.install $R/usr/lib/kernel/install.d/15-sp11-surface.install
-# Secure Boot (docs/secure-boot.md): the tool that keeps the signed boot images' copies on the ESP and their GRUB
-# entries, the tool that draws the menu shown then, the kernel-install plugin and the unit that run the first, and
-# the generator whose block makes grub.cfg read those entries while Secure Boot is on. Without a signed boot image
-# (scripts/25-build-secureboot-rpms.sh) none of it does anything; with Secure Boot off the menu is Fedora's.
+install -D -m 0644 90-sp11.conf $R/usr/lib/dracut/dracut.conf.d/90-sp11.conf
+install -D -m 0644 sp11-scmi-cpufreq.conf $R/usr/lib/modules-load.d/sp11-scmi-cpufreq.conf
+install -D -m 0644 sp11.env $R/etc/sp11/sp11.env
+# Secure Boot (docs/secure-boot.md): the tool that keeps the signed boot images' copies and entries and the tool
+# that draws its menu, the kernel-install plugin and the unit that run it, the GRUB block that reads its entries.
+# Without a signed boot image none of it does anything. And three drop-ins for systemd's TPM units
+# (docs/hardware.md, TPM).
 install -m 0755 sp11-secureboot sp11-secureboot-theme $R/usr/libexec/sp11/
 install -D -m 0755 96-sp11-secureboot.install $R/usr/lib/kernel/install.d/96-sp11-secureboot.install
 install -D -m 0755 09_sp11_secureboot $R/etc/grub.d/09_sp11_secureboot
@@ -168,16 +161,9 @@ ln -s ../sp11-secureboot.service $R/usr/lib/systemd/system/multi-user.target.wan
 install -D -m 0644 sp11-tpm2-setup-early.conf $R/usr/lib/systemd/system/systemd-tpm2-setup-early.service.d/sp11-initrd-only.conf
 install -D -m 0644 sp11-pcrphase-shutdown.conf $R/usr/lib/systemd/system/systemd-pcrphase.service.d/sp11-shutdown-measurement.conf
 install -D -m 0644 sp11-pcrphase-final.conf $R/usr/lib/systemd/system/systemd-pcrphase-sysinit.service.d/sp11-final-measurement.conf
-install -D -m 0644 90-sp11.conf $R/usr/lib/dracut/dracut.conf.d/90-sp11.conf
-install -D -m 0644 sp11-scmi-cpufreq.conf $R/usr/lib/modules-load.d/sp11-scmi-cpufreq.conf
-install -D -m 0644 sp11.env $R/etc/sp11/sp11.env
-# The modem of the model with 5G, the files of sp11-surface-modem (docs/modem.md): the file that selects the device
-# tree with the modem (sp11-grub-defaults reads it after sp11.env); ModemManager kept off the modem's QMI port,
-# which never answers (a request queued there blocks suspend; ModemManager's probe of it costs 45 s at start and at
-# shutdown), and the GNSS feed for GeoClue: the service, its socket (started by the rule when the modem appears),
-# the sleep hook, GeoClue's drop-in and the policy module that runs the feed in its own domain and lets GeoClue
-# connect to it; and ModemManager's quick suspend/resume, which keeps the modem across a sleep (the kernel keeps
-# it powered from 7.2.11 revision 9).
+# sp11-surface-modem (docs/modem.md and docs/gnss.md): the file that selects the device tree with the modem, which
+# sp11-grub-defaults reads after sp11.env, the ModemManager rule and drop-in, and the GNSS feed with its socket,
+# sleep hook, GeoClue drop-in and policy module.
 install -m 0644 sp11-modem.env $R/etc/sp11/sp11-modem.env
 install -D -m 0644 77-sp11-modem.rules $R/usr/lib/udev/rules.d/77-sp11-modem.rules
 install -m 0755 sp11-gnss $R/usr/libexec/sp11/sp11-gnss
@@ -220,23 +206,15 @@ if [ -f /boot/grub2/grub.cfg ]; then
 fi
 
 %postun -n sp11-surface-modem
-# After an upgrade or a downgrade rpm labelled the other version's feed with this module's contexts. An older
-# module lacks the feed's types (3.22's does): after a downgrade to 3.22 the feed read as unlabeled_t. Relabel the
-# feed and restart its socket as after an install. On erase the module goes, and with sp11-modem.env gone the
-# system returns to the device tree without the modem.
+# On erase the policy module goes, and with sp11-modem.env gone the system returns to the device tree without the
+# modem.
 if [ $1 -eq 0 ]; then
   [ -x /usr/sbin/semodule ] && /usr/sbin/semodule -r sp11-gnss >/dev/null 2>&1 || :
   if [ -f /boot/grub2/grub.cfg ] && [ -x /usr/libexec/sp11/sp11-grub-defaults ]; then
     /usr/libexec/sp11/sp11-grub-defaults || :
   fi
-else
-  [ -x /usr/sbin/restorecon ] && /usr/sbin/restorecon /usr/libexec/sp11/sp11-gnss >/dev/null 2>&1 || :
-  systemctl -q is-active sp11-gnss.service 2>/dev/null \
-    || systemctl try-restart sp11-gnss.socket >/dev/null 2>&1 || :
 fi
 
-# systemd's RPM file triggers reload units and udev rules; both triggers below also
-# run when this package is installed while their target is present.
 %posttrans
 # Apply the /etc/default/grub policy and regenerate the GRUB menu on an installed system (the live root has
 # no grub.cfg), so an upgrade that changes the policy takes effect without a reboot. Without the helper an
@@ -274,6 +252,8 @@ if [ $1 -eq 0 ]; then
   /usr/libexec/sp11/sp11-secureboot remove >/dev/null 2>&1 || :
 fi
 
+# No scriptlet reloads units or udev rules: systemd's RPM file triggers do. A trigger below also runs when this
+# package is installed while its target is present.
 %triggerin -- alsa-ucm
 /usr/libexec/sp11/sp11-ucm-apply || :
 

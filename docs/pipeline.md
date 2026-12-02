@@ -56,7 +56,8 @@ never touches the host.
   the other SKUs), so every run checks both sets and both changes between them (2026-12-01: 231 checks from 4.4).
 - From 4.7 both paths plant a marker in the Wi-Fi board file's place before the install and want it replaced by
   a verbatim piece of the root's own `board-2.bin`: by the package's trigger on the update path, by the helper's
-  run on the live path, as step 50 does (2026-12-01: 247 checks from 4.6).
+  run on the live path, as step 50 does (2026-12-01: 247 checks from 4.6; 244 from 4.7 to 4.8, whose modem
+  package no longer relabels in `%postun`).
 - The update path first stages a wrong GRUB policy (`GRUB_GFXMODE=640x480`, an empty `GRUB_FONT`,
   `GRUB_TIMEOUT=99`, a stale font in `/boot`), so a package that installs without applying the `sp11.conf` policy
   to `/etc/default/grub` and the menu fails; both paths compare the font in `/boot` with the package's.
@@ -67,7 +68,7 @@ never touches the host.
   policy module (loaded by hand on the live path, as step 50 does), without it the OLED tree and their absence;
   the sleep hook's pause instead of a stop; `sp11-diag`'s denial search of the
   whole journal; the feed's own domain (the script's file context, GeoClue's connect rule naming it and no
-  unconfined one, its notify rule, the relabel after a downgrade, a start from the standard library alone).
+  unconfined one, its notify rule, a start from the standard library alone).
 - From 3.24 both paths ask the root's own dnf about a repository named as `dnf copr enable` names the Copr
   projects': it may offer kernel packages, Fedora's repository still may not.
 

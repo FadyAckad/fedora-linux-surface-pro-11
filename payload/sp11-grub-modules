@@ -1,10 +1,10 @@
 #!/usr/bin/bash
-# Make the GRUB module `chain` (the chainloader command) loadable at boot, for a GRUB image that lacks it.
-# Fedora ships the version-matched module in grub2-efi-aa64-modules. GRUB resolves `insmod NAME` as
-# $prefix/arm64-efi/NAME.mod and $prefix is /boot/grub2 on installed Fedora, so copy the module and its
-# dependencies there. Fedora's aarch64 images 2.12-81 and 2.12-83 have the command built in: `insmod chain`
-# does nothing there. With Secure Boot on, an `insmod` of a module file prints nothing (2.12-83) and the
-# built-in command is the one that runs.
+# Make the GRUB module `chain` (the chainloader command) loadable at boot, for a GRUB image that lacks it:
+# Fedora 45's release image carries grub2 2.12-81, and the aarch64 image has the command built in only from
+# 2.12-82 on (there `insmod chain` reads no file). Fedora ships the version-matched module in
+# grub2-efi-aa64-modules. GRUB resolves `insmod NAME` as $prefix/arm64-efi/NAME.mod and $prefix is /boot/grub2 on
+# installed Fedora, so copy the module and its dependencies there. With Secure Boot on GRUB loads no module
+# file, and an `insmod` of one prints nothing (2.12-83): only a built-in command runs then.
 set -eu
 src=/usr/lib/grub/arm64-efi
 dst=/boot/grub2/arm64-efi

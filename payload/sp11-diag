@@ -11,7 +11,7 @@ run() { printf '\n$ %s\n' "$*"; "$@" 2>&1 | head -n "${LINES_MAX:-200}"; }
 sec "system"; run uname -r; run uptime; run sh -c "rpm -qa 'kernel*' sp11-surface-support sp11-surface-modem sp11-iptsd bluez | sort"
 run cat /proc/cmdline
 run sh -c "tr '\\0' ' ' < /sys/firmware/devicetree/base/compatible; echo"
-# The Wi-Fi board file sp11-wifi-board writes from Fedora's firmware package (from support 4.7).
+# The Wi-Fi board file sp11-wifi-board writes from Fedora's firmware package.
 run sh -c "rpm -q atheros-firmware; cd /usr/lib/firmware/ath12k/WCN7850/hw2.0 && ls -l --time-style=long-iso board.bin board-2.bin.xz && sha256sum board.bin"
 # Hardware IDs (from SMBIOS and the panel's EDID) that Fedora's automatic device-tree selection matches against.
 run systemd-analyze chid

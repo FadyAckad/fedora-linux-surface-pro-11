@@ -132,3 +132,10 @@ in [`docs/verified.md`](../verified.md).
   file Fedora's `atheros-firmware` installs, when the support RPM is installed or updated and whenever Fedora
   updates that package. Up to 4.6 the package shipped the file; its content is the same
   ([`docs/hardware.md`](../hardware.md), Wi-Fi).
+- 4.8: a cleanup, nothing new on the device. Gone: the handling of the audio DSP blacklist that media before
+  3.18 passed (the kernel-install plugin and the first-boot service no longer delete Anaconda's denylist file),
+  the Secure Boot tool's test mode, the start limits of the Bluetooth address unit (its helper ends on its own
+  within 30 s), a relabel in the modem package's `%postun` that its `%post` already does, and checks of values
+  the package generates itself. The GNSS feed drops a fix that arrives before its session is confirmed instead of
+  passing it on late. Comments and the package description say what the files do now
+  ([`docs/hardware.md`](../hardware.md), Windows in GRUB, for the corrected GRUB versions).

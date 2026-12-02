@@ -50,9 +50,9 @@ bullet is in the working note it names.
   Windows still starts without it), which the Secure Boot menu copies. The support RPM switches os-prober off: from
   1.81-13, an update newer than the live image, it finds Windows on aarch64 as well and would add a second entry of
   the same name, without `--unrestricted` ([`docs/fedora-media.md`](../fedora-media.md)). The `chainloader`
-  command is built into Fedora's current GRUB image; for an image without it the `chain` module is copied from
-  `grub2-efi-aa64-modules` to `/boot/grub2/arm64-efi/`, loadable while Secure Boot is off.
-  [`docs/hardware.md`](../hardware.md).
+  command is built into Fedora's GRUB image from 2.12-82 on; a fresh installation has 2.12-81 until its first
+  update, so the `chain` module is copied from `grub2-efi-aa64-modules` to `/boot/grub2/arm64-efi/`, loadable
+  while Secure Boot is off. [`docs/hardware.md`](../hardware.md), Windows in GRUB.
 - Secure Boot, optional: Fedora's own boot entries start no kernel on this firmware while Secure Boot is on,
   because shim's loader does not return: the firmware overwrites a field of shim's record of the image, and
   shim's measurement of the image then never ends. GRUB's `chainloader` does start an image, so each kernel
