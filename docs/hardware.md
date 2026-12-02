@@ -48,8 +48,9 @@ Windows. Sleep and its wake sources: `docs/sleep.md`. The 5G modem: `docs/modem.
 - The kernel unpacks the ADSP's image (22 MB from 8 MB of xz) before it boots it, so the ADSP starts about 0.74 s
   after the CDSP, whose image is small; with the plain files both started within 16 ms (2026-11-23 and 30). In the
   live start of 2026-11-30 the CDSP, up by then, did not answer the two notifications of the ADSP's start
-  (`timeout waiting for subsystem event response`, 5 s each), and the ADSP came up 10.9 s after its image. No
-  installed start has shown the line; not traced.
+  (`timeout waiting for subsystem event response`, 5 s each), and the ADSP came up 10.9 s after its image. The live
+  start of 2026-12-02 had one such timeout, the ADSP up 5.5 s after its image. No installed start has shown the
+  line; not traced.
 - Windows names the DSPs' device-tree images `adsp_dtbs.elf` and `cdsp_dtbs.elf`, which the Denali tree, mainline's
   included, does not request: the support RPM links `adsp_dtb.mbn.xz` and `cdsp_dtb.mbn.xz` to them, and
   `90-sp11.conf` puts the directory into the initramfs. Without the tool's package dracut reports the two links as
@@ -111,6 +112,10 @@ Windows. Sleep and its wake sources: `docs/sleep.md`. The 5G modem: `docs/modem.
 - The machine driver limits `WSA_RX0/RX1 Digital Volume` to 81 (-3 dB), as mainline's does; both read 81 with
   either profile. `lpass-wsa-macro.c` writes the interpolator's digital volume again once its clock runs (upstream
   `b2047b8cadad`, in 7.2.11), so the value applies at playback start.
+- The profile's `BootSequence`, alsa-ucm-conf's `wsa-macro/init.conf`, sets `WSA_RX0 Digital Volume` to 84: this
+  card names the control `WSA WSA_RX0 Digital Volume`, and 84 is above the limit. Where it runs, at a start
+  without saved mixer state, `alsa-state` logs `Unable to execute boot sequence`; in the live session of
+  2026-12-02 the gain was at 6 before the first sound, and both speakers played.
 - After the last sound (the sources of 7.3.3 revision 4, not timed on the device): WirePlumber closes the
   playback device after 5 s, its default, and 3 s later the two WSA8845 amplifiers and their SoundWire controller
   `6b10000.soundwire` suspend at run time, which stops the bus clock. The next device open starts it again. The
@@ -177,7 +182,8 @@ Windows. Sleep and its wake sources: `docs/sleep.md`. The 5G modem: `docs/modem.
   names, out of the installed `atheros-firmware`'s `board-2.bin.xz` to `board.bin` beside it. The package's rpm
   trigger on `atheros-firmware` runs it when either package is installed or updated, and step 50 runs it in the
   live root. The package lists the file as one it creates (`%ghost`): an upgrade keeps it, an erase removes it.
-  Without the entry the helper fails with a message and leaves an existing file as it is.
+  Without the entry the helper fails with a message and leaves an existing file as it is. In the live start of
+  2026-12-02 Wi-Fi connected with the file step 50 wrote.
 - Up to 4.6 the package shipped the file, copied at its build (`ath12k-bdencoder` up to 4.5). The firmware's
   licence allows redistribution "in binary form, without modification", so the package that Copr would publish
   holds no piece of it. The entry is the same in `atheros-firmware` 20260916, 20261019 and 20261124.
@@ -502,6 +508,8 @@ Windows. Sleep and its wake sources: `docs/sleep.md`. The 5G modem: `docs/modem.
 - With support 4.0 (2026-11-30) the live start took the firmware package's compressed images: the ADSP was up at
   17.4 s, after the two timeouts in Firmware, the stick enumerated at 13.1 s and the live root was mounted at
   13.9 s. Both DSPs ran, and the speaker protection and the battery reading worked live.
+- With support 4.9 and `sp11-sensors` 1.16 (2026-12-02) the ADSP was up 11.7 s into the live start. Both DSPs
+  ran; the Bluetooth and Wi-Fi addresses, Wi-Fi, mobile data, both speakers and the sensors worked live.
 - Media before support 3.18 booted with `modprobe.blacklist=qcom_q6v5_pas rd.driver.blacklist=qcom_q6v5_pas`;
   Anaconda makes `/etc/modprobe.d/anaconda-denylist.conf` from the first argument, and up to support 4.7 the
   kernel-install plugin and `sp11-first-boot.service` removed that file and the arguments (`module_blacklist=`

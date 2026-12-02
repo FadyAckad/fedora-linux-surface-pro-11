@@ -19,7 +19,11 @@ no revision 2 without it. With three kernels installed, the oldest goes first by
 dnf's limit of three removes nothing else (`build/handoff/sp11-kernel-7.3.6-rev2-copr-2026-11-30/`).
 From 2026-12-02 the image is built in a project of its own, `<owner>/sp11-kernel-5g-secureboot-beta`
 (`docs/pipeline.md`, Kernel channels): a unit with Secure Boot on enables it once as well, before the list, and
-the image's row then comes from it. No round has run this yet, so its expected lines come from the first one.
+the image's row then comes from it. Its first round (`build/handoff/sp11-image-repository-2026-12-02/`) enabled it
+under the two installed 7.3.6 images: Copr's notice and question, then `dnf list` with both installed and offered
+as `.aarch64` and `.src` rows. Install the new image by name: `dnf upgrade sp11-kernel-secureboot` offers to
+reinstall an installed image the project holds as a rebuild (revision 1's there; `docs/pipeline.md`, Kernel
+channels).
 
 The folder, `README.txt` and the steps files follow the hand-off standard
 ([sp11-handoff](../sp11-handoff/SKILL.md)): a `#` title with topic, version and date; an intro (what changed, what
