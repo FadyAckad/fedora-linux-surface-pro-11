@@ -189,7 +189,8 @@ the dated history is at the end. Tablet mode and auto-rotation: `docs/tablet-mod
   repository but the packages channel's Copr projects (`docs/pipeline.md`, Packages channel), which carry the
   SSC-enabled build; step 46 checks both overrides. A local RPM of the package installs. Up to 1.15 a `[main]`
   exclusion (`91-sp11-sensors.conf` in `libdnf5.conf.d`) did it and filtered local RPMs too, so a later SP11 build
-  of the proxy needed `--setopt=disable_excludes='*'`.
+  of the proxy needed `--setopt=disable_excludes='*'`. On the device (2026-12-02), with all its repositories,
+  `dnf list` showed the proxy as installed and from the beta project, from no other repository.
 
 ## In the ISO
 
@@ -309,7 +310,8 @@ the dated history is at the end. Tablet mode and auto-rotation: `docs/tablet-mod
 - 2026-10-24: the proxy's five denials at every start traced to gvfs's GIO module; 1.15 loads no GIO module.
 - 2026-11-04: the hexagonrpc fork became the submodule `hexagonrpc`; its gitlink is the pin, step 10 fetches only
   that commit and step 45 archives it (the release string is unchanged).
-- 2026-12-02: the chain's three packages built on Copr as well (`docs/pipeline.md`, Packages channel); 1.16 turns
-  the dnf exclusion into a repository override that lets those projects through (host).
 - 2026-11-19: 7.3.5 revision 1: FastRPC's assignment of the ADSP's remote heap at its channel's probe, new with
   7.3.4, passes on the device; the five sensors read as before.
+- 2026-12-02: the chain's three packages built on Copr as well (`docs/pipeline.md`, Packages channel); 1.16 turns
+  the dnf exclusion into a repository override that lets those projects through. On the device the beta project's
+  packages carried the installed files, and dnf offered the proxy from that project only.

@@ -325,6 +325,14 @@ The ISO keeps Fedora's libcamera; step 20 checks the kernel side: sensors, priva
   both jobs passed in a fedora:45 container with the workflow's tool lists, from a clone without the submodule,
   and refused a stable copy with another file, a beta project whose newest hexagonrpc was not the pinned one and a
   libdisplay-info log without the panel's test. Copr answers 404 for a project that does not exist.
+- The first run (2026-12-02): the push of the branch started the build job, which took 5 min; Copr built the four
+  in the beta project (builds 11421875 to 11421878, key `4b98b42e6d6ab996`). iio-sensor-proxy, queued with
+  `--after-build-id`, started after libssc's build and took `libssc-devel` from the project's own repository
+  (`copr_base` in its log). libdisplay-info's log showed the panel's two tests among 66 passed, none failed. The
+  five files carry the tested ones' files, dependencies, scriptlets and recorded inputs.
+- On the device (2026-12-02, `docs/verified.md`): `sp11-sensors` 1.16, the beta project enabled, `libssc` and
+  `libdisplay-info` reinstalled from it; `rpm -Vp --nomtime` of the four packages it offers against the installed
+  ones printed nothing.
 
 ## Download step
 

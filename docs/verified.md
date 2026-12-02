@@ -469,3 +469,18 @@ One entry per round; the facts each established live in the topic notes.
 - The diagnostics against 4.8's: the two packages differ and nothing else; 458 bound devices, 222 modules, both
   DSPs running; no SELinux denial in that start.
 - After the restart (owner): GRUB's menu looked as before; Wi-Fi and mobile data connected.
+
+## sp11-sensors 1.16 and the packages from Copr (2026-12-02)
+
+- Installed: `sp11-sensors` 1.16 over 1.15 from its file with `dnf install`, under kernel 7.3.6 revision 2 and
+  support 4.9; the packages channel's beta project enabled with `dnf copr enable`; `libssc` and `libdisplay-info`
+  reinstalled from it (Copr builds 11421875 and 11421878), which imported the project's key `4b98b42e6d6ab996`.
+- Confirmed: the installed 1.15 had the host's files (`rpm -Vp --nomtime` silent). With 1.16 dnf's main
+  configuration excludes nothing, `updates` the kernel packages and `iio-sensor-proxy`, the beta project nothing.
+  `dnf list` over all the device's repositories, third-party ones included, showed `iio-sensor-proxy` installed and
+  from the beta project only, and `libdisplay-info` from Fedora at `0.3.0-2.fc45` beside the beta project's
+  `0.3.0-2.sp11.1`.
+- The beta project's four packages (hexagonrpc, libssc, iio-sensor-proxy, libdisplay-info), downloaded with
+  `dnf download`, against the installed ones with `rpm -Vp --nomtime`: silent for all four. The two reinstalled
+  packages carry the project's signature; `iio-sensor-proxy` and `hexagonrpcd-adsp-sensorspd` stayed active
+  without a restart.
