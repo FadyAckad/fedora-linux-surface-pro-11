@@ -15,8 +15,8 @@ short dated history at its end. A guide states only what a note holds the eviden
 Read the note named below before working on its area.
 
 - `docs/pipeline.md`: the repository's files and the build tree, the verification steps 26, 35, 36, 46, 48 and 60,
-  the kernel channels and the support channel on Copr, the version and content-pin rules, the WSL host, shell
-  pitfalls. Read before touching
+  the kernel channels and the support channel on Copr, the step that downloads their packages, the version and
+  content-pin rules, the WSL host, shell pitfalls. Read before touching
   `sp11.conf`, `scripts/`, `rpm/`, `payload/` or `.github/`.
 - `docs/hardware.md`: the tested unit and how the build identifies it, firmware, audio, Wi-Fi, Bluetooth, pen,
   power supplies, video codec, USB-C, the TPM, the DSP on the live media, the Windows GRUB entry, the Bluetooth

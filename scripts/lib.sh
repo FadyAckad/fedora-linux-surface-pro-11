@@ -229,6 +229,17 @@ secureboot_stub_srpm() {
     VERSION="$STUB_VERSION" RELEASE="$SECUREBOOT_STUB_RELEASE" VERSION_TAG="$STUB_TAG" INPUTS="$STUB_INPUTS"
 }
 
+# secureboot_image_inputs KCORE CRT — what the signed boot image of the kernel package KCORE is built from, as its
+# package records it: the stub's inputs (secureboot_stub_pins), the kernel package, the unit's device tree
+# (load_hardware), the certificate CRT and the spec template. The signature is not part of it (sbsign records the
+# signing time, so two builds of the same inputs differ there and nowhere else), and neither is the private key.
+# Step 25 builds and checks by it; step 12 takes Copr's image only when it records the same.
+secureboot_image_inputs() {
+  printf '%s\n' "STUB_INPUTS=$STUB_INPUTS" "KERNEL_CORE_SHA256=$(sha256_of "$1")" "SP11_DTB=$SP11_DTB" \
+    "CERT_SHA256=$(openssl x509 -in "$2" -outform DER | sha256sum | cut -d' ' -f1)" \
+    | inputs_sha256 "$SPEC_DIR/sp11-kernel-secureboot.spec.in"
+}
+
 # mock_tail RESULTDIR — print the most informative log tail mock left behind.
 mock_tail() {
   local f

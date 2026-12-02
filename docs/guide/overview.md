@@ -18,7 +18,9 @@ The build runs in WSL on the Surface itself and is a chain of numbered scripts u
    checksum.
 3. Build the kernel. Step 20 rebuilds Fedora's own kernel package with the patch set and a few extra configuration
    lines, in a clean build root of the target Fedora release, so the result installs, boots and updates like
-   Fedora's kernel. Each change to the patches is a new revision of the kernel.
+   Fedora's kernel. Each change to the patches is a new revision of the kernel. For the revision the repository
+   pins, that build has already run on Copr, Fedora's public build service: step 12 downloads its packages, and
+   step 20 only checks them. The support RPM of the next item comes the same way.
 4. Build the device packages. Step 30 packs the support RPM: the service that copies the firmware for the audio,
    compute and graphics processors from Windows' driver store with Fedora's `qcom-firmware-extract`, the audio
    profile, the Wi-Fi board data, the Wi-Fi and Bluetooth address setup, GRUB's settings and the Windows boot

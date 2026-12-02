@@ -5,7 +5,9 @@
 This repository builds a Fedora 45 installer for the Microsoft Surface Pro, 11th Edition with the OLED panel, the
 Snapdragon X Elite tablet, including its 5G model. It is for owners of that tablet who want Fedora next to Windows.
 There is no ISO to download: the image contains firmware and sensor files copied from your own Windows
-installation, so you build it yourself, on the Surface, in WSL; the kernel alone takes about an hour.
+installation, so you build it yourself, on the Surface, in WSL. The build downloads the kernel, built from this
+repository's sources on Fedora's Copr service; a kernel revision of your own builds on the Surface in about an
+hour.
 
 What you get: Fedora's own kernel rebuilt with the community's Surface Pro 11 patches, a support package with the
 device's firmware and settings, the pen daemon, the sensor stack, and Fedora's live ISO remastered with all of it,
@@ -101,8 +103,9 @@ the results by date are in [`docs/verified.md`](docs/verified.md).
   (`Surface_Pro_11th_Edition_2076`, `Surface_Pro_11th_Edition_For_Business_2085`), which share the firmware; the
   build gives them the OLED device tree without the modem and leaves the modem's files out of their support RPM.
   No build from one has been reported. The X1P64100 LCD variant uses a different device tree and is rejected.
-- Secure Boot must be disabled for the installer: the kernel is a local build of Fedora's kernel package and is
-  not signed. An installed system can run with it enabled once you sign a boot image with a key of your own
+- Secure Boot must be disabled for the installer: the kernel is a rebuild of Fedora's kernel package and carries
+  no Secure Boot signature. An installed system can run with it enabled once you sign a boot image with a key of
+  your own
   ([`docs/guide/secure-boot.md`](docs/guide/secure-boot.md)).
 - Windows must stay on the device: the build reads the hardware identity, the built-in radio's Bluetooth address,
   the ADSP/CDSP/GPU/video firmware and the sensor configuration and registry from it. Without the firmware an
@@ -123,7 +126,7 @@ Once per unit, export its sensor registry from Windows (one UAC prompt):
 scripts/75-export-sensor-registry.sh
 ```
 
-Then build. The kernel takes about an hour after the downloads; keep WSL running meanwhile:
+Then build. Keep WSL running meanwhile; a kernel that has to be built on the Surface takes about an hour:
 
 ```bash
 scripts/build-all.sh

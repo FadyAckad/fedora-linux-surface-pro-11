@@ -95,6 +95,10 @@ GRUB's behaviour under Secure Boot, what it protects, known issues. The build st
   The first image signed there (7.3.6 revision 1, 2026-11-29) started through shim on the device, and the TPM
   opened the root as under the images signed on the host: PCR 7 records the certificate that verified the image,
   and that is the same.
+- The channel publishes the image in Copr projects of its own, apart from the kernel's (`docs/pipeline.md`, Kernel
+  channels): it fits one certificate and the 5G model's device tree. The pipeline's step 12 takes that image only
+  on a host whose step 25 would build from the same inputs, this certificate and device tree among them
+  (`docs/pipeline.md`, Download step); on any other host step 25 signs one of its own.
 - The private key is kept encrypted with its owner's passphrase (PKCS#8, scrypt). `sbsign` asks for the passphrase
   on the terminal; step 25 stops with a message when it has to sign without one, so a session without a terminal
   hands that step to the owner.
@@ -243,4 +247,5 @@ GRUB's behaviour under Secure Boot, what it protects, known issues. The build st
 - 2026-12-02: support 4.8's tool on the device: the state lines 4.7's gave, before and after the upgrade, and a
   start through its entries. Support 4.9: the tool reads `sp11.env` as the other scripts do and asks once for the
   filesystem mounted at `/boot/efi`; the menu's tool without checks of a font the build has checked. On the
-  device 4.9 left the entries, the menu and the theme byte for byte as 4.8 had written them.
+  device 4.9 left the entries, the menu and the theme byte for byte as 4.8 had written them. The image's own Copr
+  projects, and the pipeline's download of an image this host's key signed.

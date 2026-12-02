@@ -4,7 +4,7 @@
 # linux-kernel-test.patch) and configuration additions (payload/$KERNEL_CONFIG_FRAGMENT, kernel.spec's kernel-local),
 # under buildid .sp11.<KERNEL_SP11_REV>. The result is Fedora's kernel package family, built in a mock buildroot of
 # the target release; nothing else about Fedora's kernel changes. Packages of this uname already in build/rpms (a
-# local build, or Copr's that scripts/kernel-channel.sh downloaded) are checked, not rebuilt. With KERNEL_SRPM_ONLY=1
+# local build, or Copr's that step 12 or scripts/kernel-channel.sh downloaded) are checked, not rebuilt. With KERNEL_SRPM_ONLY=1
 # the step stops at the source RPM, which scripts/kernel-channel.sh hands to Copr.
 . "$(dirname "$0")/lib.sh"
 require_cmd rpm rpm2cpio cpio fdtget dtc modinfo depmod python3 zstd sha256sum

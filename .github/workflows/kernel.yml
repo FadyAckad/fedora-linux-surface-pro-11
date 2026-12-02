@@ -1,7 +1,8 @@
 # The SP11 kernel's channels on Copr (docs/pipeline.md, Kernel channels). A push to a kernel branch (sp11-kernel-*)
 # has Copr build the pinned kernel in the beta project; once the maintainer approves the run in the environment
-# kernel-signing, its boot image is signed and built there too, and the beta project's packages go through steps 36
-# and 26 in Fedora's live root. A push to main copies beta's builds of the kernel main pins into the stable project.
+# kernel-signing, its boot image is signed and built in the image's own beta project, and the beta projects'
+# packages go through steps 36 and 26 in Fedora's live root. A push to main copies the beta projects' builds of the
+# kernel main pins and of its image into the stable projects.
 # The steps are the pipeline's own scripts; the only action used is GitHub's checkout.
 name: kernel
 
@@ -52,7 +53,7 @@ jobs:
         run: install -D -m 0600 /dev/null "$HOME/.config/copr" && printf '%s\n' "$COPR_CONFIG" > "$HOME/.config/copr"
       - name: Kernel in the beta project
         run: scripts/kernel-channel.sh build
-      - name: Builds in the beta project
+      - name: Builds in the beta projects
         id: status
         run: scripts/kernel-channel.sh status | tee -a "$GITHUB_OUTPUT"
 
@@ -71,7 +72,7 @@ jobs:
         env:
           COPR_CONFIG: ${{ secrets.COPR_CONFIG }}
         run: install -D -m 0600 /dev/null "$HOME/.config/copr" && printf '%s\n' "$COPR_CONFIG" > "$HOME/.config/copr"
-      - name: Signed image in the beta project
+      - name: Signed image in the image's beta project
         env:
           SP11_MOK_KEY: ${{ secrets.SP11_MOK_KEY }}
           SP11_MOK_PASSPHRASE: ${{ secrets.SP11_MOK_PASSPHRASE }}
@@ -86,7 +87,7 @@ jobs:
           mkdir -p build && printf 'SP11_SKU="%s"\n' "$SP11_SKU" > build/hardware.env
           SECUREBOOT_KEY_DIR=$K scripts/kernel-channel.sh sign
 
-  # The beta project's kernel and image installed as on a device, in Fedora's live root from the pinned ISO (steps 36
+  # The beta projects' kernel and image installed as on a device, in Fedora's live root from the pinned ISO (steps 36
   # and 26), with a support RPM built from stand-ins for the unit's data (.github/kernel-verify-standins.sh). The
   # container is privileged for the steps' loop and overlay mounts; also after a skipped signing job.
   verify:
@@ -115,7 +116,7 @@ jobs:
         run: scripts/10-fetch-sources.sh
       - name: Support RPM from the stand-ins
         run: scripts/30-build-support-rpm.sh
-      - name: The beta project's packages
+      - name: The beta projects' packages
         run: scripts/kernel-channel.sh fetch
       - name: Fedora's live root
         run: |
@@ -142,5 +143,5 @@ jobs:
         env:
           COPR_CONFIG: ${{ secrets.COPR_CONFIG }}
         run: install -D -m 0600 /dev/null "$HOME/.config/copr" && printf '%s\n' "$COPR_CONFIG" > "$HOME/.config/copr"
-      - name: Copies in the stable project
+      - name: Copies in the stable projects
         run: scripts/kernel-channel.sh promote

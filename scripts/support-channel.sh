@@ -13,6 +13,7 @@
 #   fetch    the beta project's two packages of the version into build/rpms, for steps 35 and 36 on this host
 #   status   support=<state> of the version's build in the beta project (missing: none)
 . "$(dirname "$0")/lib.sh"
+require_cmd copr-cli
 . "$(dirname "$0")/copr-lib.sh"
 
 PKG=sp11-surface-support

@@ -31,7 +31,9 @@ scripts/build-all.sh
 ```
 
 Steps 00 to 45 skip finished work, and `FORCE=1` rebuilds one of them. Step 50 and the checks always run. The
-kernel build takes about an hour after the downloads; WSL has to keep running meanwhile, or the build stops and
+kernel and the support RPM are downloaded: the project has Copr, Fedora's public build service, build them from
+the sources this repository pins. A kernel revision Copr does not have, one of your own for example, is built on
+the Surface instead; that takes about an hour, and WSL has to keep running meanwhile, or the build stops and
 starts over on the next run. Two settings in `sp11.conf`, also accepted from the environment, select the source
 media:
 
@@ -64,16 +66,21 @@ release.
    history: about 290 MB, once; a plain `git clone` of this repository is enough), the hexagonrpc fork's pinned
    commit into the submodule `hexagonrpc` the same way and the pinned checkouts (iptsd, OE, libssc), plus the
    runtime packages the live root and the sensors stack need, with dnf.
-4. `scripts/20-build-kernel.sh` rebuilds Fedora's kernel source RPM into Fedora's kernel packages, in a mock
-   buildroot of the target release, with the patch set, `payload/kernel-local` and the buildid `.sp11.<revision>`.
+4. `scripts/12-fetch-copr-rpms.sh` downloads the kernel packages and the support RPM of the pinned versions from
+   the project's Copr repository into `build/rpms/`, when it has them; it needs no account there. Steps 20 and 30
+   then check these packages instead of building them. A package `build/rpms/` already holds stays, and with
+   `FORCE=1` the step downloads nothing ([`docs/pipeline.md`](../pipeline.md), Download step).
+5. `scripts/20-build-kernel.sh` rebuilds Fedora's kernel source RPM into Fedora's kernel packages, in a mock
+   buildroot of the target release, with the patch set, `payload/kernel-local` and the buildid `.sp11.<revision>`,
+   unless `build/rpms/` holds the packages of that version; it checks them either way.
    `sp11.conf` pins the content of the declared revision (`KERNEL_SP11_REV_SHA256`): a changed patch set or
    `kernel-local` without a new revision stops the step.
-5. `scripts/25-build-secureboot-rpms.sh` runs only with a Secure Boot signing key
+6. `scripts/25-build-secureboot-rpms.sh` runs only with a Secure Boot signing key
    ([`docs/guide/secure-boot.md`](secure-boot.md)); without one it says so and builds nothing. It builds the boot
    stub, packs it with the kernel and the device tree into one signed file and packages that as
    `sp11-kernel-secureboot`, versioned like the kernel, for an installed system; signing asks for the key's
    passphrase. The ISO does not carry it.
-6. `scripts/30-build-support-rpm.sh` builds `sp11-surface-support`: the unit that has Fedora's
+7. `scripts/30-build-support-rpm.sh` builds `sp11-surface-support`: the unit that has Fedora's
    `qcom-firmware-extract` copy the DSP firmware from Windows on the device, the audio profile, the Wi-Fi
    board data, the Bluetooth address service, the boot policy (kernel-install plugin, dracut and module settings,
    the dnf override that keeps stock kernels off the system), the Windows GRUB entry, the first-boot service,
@@ -84,20 +91,21 @@ release.
    RPM and rebuilds that in a mock buildroot of the target release, where the GRUB font and
    the compressed audio topology are generated; it reads none of the unit's data. The
    step rebuilds when its `VERSION=` or the target Fedora release changes, refuses to rebuild the same version from
-   a changed payload, and then runs step 35 (see Checks) when a live root is there.
-7. `scripts/32-build-firmware-rpm.sh` builds the DSP and GPU firmware package from this host's Windows: Fedora's
+   a changed payload (the downloaded package's version included: a payload of your own needs a new `VERSION=`),
+   and then runs step 35 (see Checks) when a live root is there.
+8. `scripts/32-build-firmware-rpm.sh` builds the DSP and GPU firmware package from this host's Windows: Fedora's
    `qcom-firmware-extract`, unmodified, builds the same package as on the device. The ISO carries it, and step 36
    installs it first.
-8. `scripts/40-build-iptsd-rpm.sh` builds `sp11-iptsd`: pinned upstream iptsd with ooaklee's Surface Pro 11
+9. `scripts/40-build-iptsd-rpm.sh` builds `sp11-iptsd`: pinned upstream iptsd with ooaklee's Surface Pro 11
    integration.
-9. `scripts/45-build-sensors-rpms.sh` builds the sensors stack: `hexagonrpc`, `libssc` and the SSC-enabled
+10. `scripts/45-build-sensors-rpms.sh` builds the sensors stack: `hexagonrpc`, `libssc` and the SSC-enabled
    `iio-sensor-proxy` in a mock buildroot of the target release, and `sp11-sensors` from this unit's registry
    export (step 75) and the Windows sensor configuration. The step runs step 46 when a live root is there.
-10. `scripts/47-build-libdisplay-info-rpm.sh` rebuilds Fedora's `libdisplay-info` in a mock buildroot of the
+11. `scripts/47-build-libdisplay-info-rpm.sh` rebuilds Fedora's `libdisplay-info` in a mock buildroot of the
    target release with the upstream commits that read the panel's HDR data
    ([`docs/display.md`](../display.md)), compares the result with Fedora's own build and runs step 48 when a
    live root is there.
-11. `scripts/50-build-iso.sh` builds the ISO: it replaces the live root's stock kernel packages with the SP11
+12. `scripts/50-build-iso.sh` builds the ISO: it replaces the live root's stock kernel packages with the SP11
     build of the same packages, installs the support, firmware, iptsd and sensors RPMs, builds the live initramfs,
     adds the device tree, the kernel arguments and the console font to Fedora's own live GRUB menu, then
     assembles the ISO and implants the media-check checksum. The result is, for example,

@@ -30,7 +30,7 @@ load_hardware
 SB_DIR="$BUILD_DIR/secureboot"; mkdir -p "$SB_DIR"
 recorded_inputs() { rpm -qp --qf '%{DESCRIPTION}' "$1" 2>/dev/null | sed -n 's/^Inputs: //p' | head -1 || true; }
 
-## 1. The stub (built here, or Copr's that scripts/kernel-channel.sh put into build/secureboot/)
+## 1. The stub (built here, or Copr's that step 12 or scripts/kernel-channel.sh put into build/secureboot/)
 secureboot_stub_pins
 stub_rpm() { ls -t "$SB_DIR"/sp11-secureboot-stub-[0-9]*."$FEDORA_ARCH".rpm 2>/dev/null | head -1 || true; }
 stub_current() {
@@ -70,10 +70,7 @@ KERNEL_EVR=$(rpm -qp --qf '%{VERSION}-%{RELEASE}' "$KCORE")
 NAME="sp11-kernel-secureboot"
 EXPECT="$SECUREBOOT_IMAGE_EVR"
 CERT_SHA256=$(openssl x509 -in "$CRT" -outform DER | sha256sum | cut -d' ' -f1)
-# What the package is built from. The signature is not part of it (sbsign records the signing time, so two
-# builds of the same inputs differ there and nowhere else), and neither is the private key.
-INPUTS=$(printf '%s\n' "STUB_INPUTS=$STUB_INPUTS" "KERNEL_CORE_SHA256=$(sha256_of "$KCORE")" "SP11_DTB=$SP11_DTB" \
-  "CERT_SHA256=$CERT_SHA256" | inputs_sha256 "$SPEC_DIR/sp11-kernel-secureboot.spec.in")
+INPUTS=$(secureboot_image_inputs "$KCORE" "$CRT")     # what the package is built from
 addon_rpm() { ls -t "$RPM_DIR/$NAME-$EXPECT.$FEDORA_ARCH.rpm" 2>/dev/null | head -1 || true; }
 addon_current() {
   local r; r=$(addon_rpm)

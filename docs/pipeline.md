@@ -1,6 +1,7 @@
 # Pipeline
-The repository's files, the build tree, the verification steps, the version and content pins, the WSL host, and
-shell pitfalls. What each file is for a user: `docs/guide/layout.md`.
+The repository's files, the build tree, the verification steps, the channels on Copr and the step that downloads
+their packages, the version and content pins, the WSL host, and shell pitfalls. What each file is for a user:
+`docs/guide/layout.md`.
 
 ## Repository
 
@@ -9,9 +10,11 @@ What each file is, for a user: `docs/guide/layout.md`. What matters to the pipel
 - `sp11.conf`: every version, URL, regex, boot-policy string and content pin, sourced through `scripts/lib.sh`; only
   the support RPM's `VERSION=` lives in step 30.
 - `rpm/*.spec.in`: the spec templates; `render()` fills their `@KEY@` placeholders, a leftover one fails the build.
-- `scripts/NN-*.sh`: the pipeline steps, idempotent; `FORCE=1` rebuilds. `build-all.sh` runs 00, 05, 10, 20, 25,
-  30, 32, 40, 45, 47 and 50, then steps 35, 46 and 48, which need step 50's live root (steps 30, 45 and 47 run them
-  when it exists). Step 25 builds only on a host with a Secure Boot signing key (`docs/secure-boot.md`).
+- `scripts/NN-*.sh`: the pipeline steps, idempotent; `FORCE=1` rebuilds. `build-all.sh` runs 00, 05, 10, 12, 20,
+  25, 30, 32, 40, 45, 47 and 50, then steps 35, 46 and 48, which need step 50's live root (steps 30, 45 and 47 run
+  them when it exists). Step 12 takes from Copr the kernel, the support RPM and the signed image its projects hold
+  in the pinned versions, and steps 20, 25 and 30 then only check them (Download step). Step 25 builds only on a
+  host with a Secure Boot signing key (`docs/secure-boot.md`).
   Outside the pipeline: `70-export-bt-pairings.sh` (`docs/hardware.md`), `75-export-sensor-registry.sh`
   (`docs/sensors.md`), `sync-state-drivers.py`, step 20's check that the Denali device trees' rail and
   interconnect users all have a driver (`docs/kernel.md`), and `grub-font-cell.py`, step 30's fit of the GRUB
@@ -19,7 +22,7 @@ What each file is, for a user: `docs/guide/layout.md`. What matters to the pipel
   (`docs/fedora-media.md`). `kernel-channel.sh` and `.github/workflows/kernel.yml` build the kernel on Copr (Kernel
   channels); `.github/kernel-verify-standins.sh` gives the workflow's verify job its stand-ins.
   `support-channel.sh` and `.github/workflows/support.yml` build the support RPM in the same two projects (Support
-  channel); `copr-lib.sh` holds the Copr functions both channel scripts read.
+  channel); `copr-lib.sh` holds the Copr functions both channel scripts and step 12 read.
 - `payload/`: the support RPM's payload, installed under `/usr/libexec/sp11`, `/etc/grub.d` and `/usr/lib/...`
   (the modem rule and GNSS feed go into `sp11-surface-modem`, the second package of its spec, `docs/modem.md`);
   `kernel-local`, a build input of step 20 and part of
@@ -152,15 +155,27 @@ The ISO keeps Fedora's libcamera; step 20 checks the kernel side: sensors, priva
 
 ## Kernel channels
 
-- Copr builds the SP11 kernel in two projects of the API token's account (`COPR_BETA` `sp11-kernel-beta`,
+- Copr builds the SP11 kernel in two projects of the account `COPR_OWNER` (`COPR_BETA` `sp11-kernel-beta`,
   `COPR_STABLE` `sp11-kernel`, chroot `fedora-45-aarch64`): the beta project for the device round, the stable
   project with copies of the builds that passed it. Copr keeps the five newest builds of a package in a project on
-  Pulp storage, as both are; Fedora Copr has no private projects (unlisted hides a project from the home page only).
+  Pulp storage, as all four are; Fedora Copr has no private projects (unlisted hides a project from the home page
+  only).
+- `sp11.conf` names the account (`COPR_OWNER`; `CLAUDE.md`, Rules), other files write `<owner>`. Reading needs no
+  token: the API and a build's results are public.
+- The signed boot image has a pair of projects of its own in the same account (`COPR_IMAGE_BETA`
+  `sp11-kernel-5g-secureboot-beta`, `COPR_IMAGE_STABLE` `sp11-kernel-5g-secureboot`; unlisted, the same chroot,
+  the package `sp11-kernel-secureboot` alone): an image fits one signing key and one device tree, the kernel's
+  packages every unit of the model. Up to 7.3.6 revision 2 the image was built in the kernel's projects.
+- The images of 7.3.6 revisions 1 and 2 came into both new projects as Copr builds of their source RPMs, which the
+  kernel's beta project kept in its results (2026-12-02; builds 11421481 and 11421483 in the beta project, 11421482
+  and 11421485 in the stable one). Each package carries the files and dependencies of the beta project's; the two
+  projects sign with keys of their own (`2ca61a898baec76f`, `f0ee0f8d848ec2dd`).
 - `.github/workflows/kernel.yml` runs `scripts/kernel-channel.sh` in a Fedora 45 container on GitHub's arm64 runner,
   one run at a time, on a push that touches the kernel's inputs (the gitlink, `sp11.conf`, `kernel-local`, the
   stub's patch, the two spec templates, the workflow): on a branch `sp11-kernel-*` the build job and, once the
-  maintainer approves the run in the environment `kernel-signing` and the beta project lacks the image, the signing
-  job, then the verify job; on `main` the promotion. The only action it uses is GitHub's checkout, pinned by commit.
+  maintainer approves the run in the environment `kernel-signing` and the image's beta project lacks the image, the
+  signing job, then the verify job; on `main` the promotion. The only action it uses is GitHub's checkout, pinned
+  by commit.
 - A push that changes none of those files starts no run (a force push with an unchanged tree included), nor does a
   pull request: such a commit runs only when started by hand (`workflow_dispatch`).
 - `build`: step 10 with `KERNEL_ONLY=1` (the kernel's inputs and systemd's source RPM), the chroot's build switches
@@ -169,15 +184,17 @@ The ISO keeps Fedora's libcamera; step 20 checks the kernel side: sensors, priva
   release; both submitted with `COPR_TIMEOUT`, then the five `KERNEL_PKGS` into `build/rpms` and step 20's checks on
   them. A kernel the stable project has is not built again.
 - `sign`: the beta project's `kernel-core` and stub into `build/rpms` and `build/secureboot`, step 25 with the key
-  in `SECUREBOOT_KEY_DIR`, then `upload`: Copr builds the image's source RPM in the beta project, and its package
-  must carry step 25's files (`rpm -qp --dump`: paths, sizes, digests, modes). On GitHub the key is unlocked with
-  `openssl pkey` into `/dev/shm` for that step and shredded at its end.
-- `promote` (`copr-cli fork` of beta into stable, which copies the newest finished build of each package) runs only
-  when the beta project's newest kernel and image are those the checkout pins, and compares the copies' files with
-  beta's. A fork's build records come at once and its files minutes later (about five on 2026-11-29, when the first
-  run compared too early and failed): `promote` waits until every file it compares downloads, and run again it
-  compares without a new fork. `fetch` takes the beta project's kernel, stub and image for steps 25, 26 and 36 on
-  the host; `status` prints the pinned kernel's and image's states in the beta project.
+  in `SECUREBOOT_KEY_DIR`, then `upload`: Copr builds the image's source RPM in the image's beta project, and its
+  package must carry step 25's files (`rpm -qp --dump`: paths, sizes, digests, modes). On GitHub the key is
+  unlocked with `openssl pkey` into `/dev/shm` for that step and shredded at its end.
+- `promote` is one `copr-cli fork` per pair, beta into stable, which copies the newest finished build of each
+  package. It looks at both pairs before either fork: the kernel's and the image's beta projects' newest builds
+  must be those the checkout pins. A pair whose stable project has the pinned build is not forked again; the
+  copies' files are then compared with the beta projects'.
+- A fork's build records come at once and its files minutes later (about five on 2026-11-29, when the first run
+  compared too early and failed): `promote` waits until every file it compares downloads. `fetch` takes the beta
+  projects' kernel, stub and image for steps 25, 26 and 36 on the host; `status` prints the pinned kernel's and
+  image's states in their beta projects.
 - Reads go to Copr's public API, writes through `copr-cli` (2.9 in Fedora 45); a run takes over what Copr already
   has, waits for a build on its way and submits a failed one again. Copr's results keep a build's RPMs at its result
   URL on Pulp storage too (the backend clears only the repository metadata), which the script reads them from.
@@ -186,7 +203,7 @@ The ISO keeps Fedora's libcamera; step 20 checks the kernel side: sensors, priva
   request, a build may run 50 hours. The kernel of 7.3.6 revision 1 built there in 25 minutes (2026-11-29; 32
   Neoverse-V1 cores, `make -j32`), the whole build job took 29 minutes; mock on the 12-core build host took 51
   minutes for 7.3.5 revision 4.
-- `verify` (after `sign`, also when it had nothing to sign): steps 36 and 26 on the beta project's packages in a
+- `verify` (after `sign`, also when it had nothing to sign): steps 36 and 26 on the beta projects' packages in a
   privileged container, in Fedora's live root from the pinned ISO (step 50 with `LIVE_ROOT_ONLY=1`: the live
   image's `kernel-uki-dtbloader` replaced by Fedora's own `kernel-core` of the pinned version, which provides the
   `vmlinuz` the steps want a previous kernel to have), and step 36 with the firmware package and the support RPM
@@ -213,8 +230,13 @@ The ISO keeps Fedora's libcamera; step 20 checks the kernel side: sensors, priva
   login; the public API shows each job's and step's state.
 - The first round through the channel (7.3.6 revision 1, 2026-11-29): Copr built kernel and stub, GitHub signed
   the image after the maintainer's approval, and the device installed both with dnf (`docs/verified.md`).
-- `promote` forks only while the beta project's newest support build, if it has one, is the version the checkout
-  holds (Support channel): the fork copies that build too.
+- `promote` forks the kernel's pair only while the beta project's newest support build, if it has one, is the
+  version the checkout holds (Support channel): the fork copies that build too.
+- With the image's projects (2026-12-02, host): `status` and `fetch` read them, and `promote` found kernel 7.3.6
+  revision 2 and its image in both stable projects and compared them with the beta projects' (builds 11409473 and
+  11421485) in 84 s without a call to `copr-cli`. No kernel revision has gone through the image's projects yet:
+  the image pair's fork has run only against a stand-in for `copr-cli`, and `upload`'s build call (`submit_to`)
+  only for the two images above.
 
 ## Support channel
 
@@ -254,6 +276,33 @@ The ISO keeps Fedora's libcamera; step 20 checks the kernel side: sensors, priva
   enables the stable repository imports its key once.
 - Support 4.8 (2026-12-02) was the first version the device took as an upgrade from the beta project (build
   11419995), with `dnf --refresh upgrade` of the two packages.
+
+## Download step
+
+- Step 12 (`scripts/12-fetch-copr-rpms.sh`, in `build-all.sh` after step 10) takes into `build/rpms` what the beta
+  project holds as a finished build of the pinned versions: the kernel's five `KERNEL_PKGS` and the support RPM's
+  two packages. Steps 20 and 30 then find packages of their version and check them as they check their own.
+- It only reads, through Copr's public API and result URLs: no Copr account, no token, no `copr-cli`. A package
+  `build/rpms` holds under the pinned version's file name stays; one Copr lacks is left to its step, which builds
+  it; with `FORCE=1`, which makes the steps rebuild, it takes nothing.
+- On a host with the Secure Boot key (`SECUREBOOT_KEY_DIR`) it also takes the beta project's stub into
+  `build/secureboot` and the image from the image's beta project, the image only when its recorded `Inputs:`
+  equal what step 25 would build from on this host (`secureboot_image_inputs` in `lib.sh`, which step 25 uses
+  too): the stub's inputs, the `kernel-core` RPM file's checksum, the unit's device tree, the certificate's
+  checksum. An image of another key or model is left out and step 25 signs one.
+- Everything comes from the beta projects. The stable project's copy of `kernel-core` has the same files under
+  another signature, so another file checksum: an image, built beside the beta project's file, would not be
+  accepted beside it. A version is built in the beta project first; Copr keeps a package's five newest builds.
+- The channels' `build` jobs do not run it: they compare Copr's package with one built on the spot from the
+  checkout (Kernel channels, Support channel).
+- With Copr's support RPM of the pinned version in `build/rpms`, a payload change under the same `VERSION` stops
+  step 30 (Versions and content pins), where before it stopped only after a build of that version on the host.
+- 2026-12-02, host, a clone with an empty `build/rpms`: kernel 7.3.6 revision 2 (build 11409161) and support 4.9
+  (build 11420213) in 18 s, the same with no token in the home directory; step 20 checked the kernel in 10 s and
+  step 30 accepted the support RPM. With the key directory: the stub and the image (build 11421483) in 3 s, and
+  step 25 accepted the image without signing.
+- The same day the image was left out, with step 25 named as the one to sign, for another certificate and for a
+  `hardware.env` of the model without 5G; a revision Copr lacks (`KERNEL_SP11_REV=9`) was left to step 20.
 
 ## Versions and content pins
 
@@ -307,7 +356,8 @@ The ISO keeps Fedora's libcamera; step 20 checks the kernel side: sensors, priva
 
 Cache checks: steps 20, 25, 30, 40, 45 and 47 skip when the cached RPM matches, so a bump or a release switch
 rebuilds; `build_rpm`, `mock_rebuild` and `mock_rebuild_family` delete older RPMs of the same name, so
-`build/rpms/` holds one release's set.
+`build/rpms/` holds one release's set. For steps 20, 25 and 30 the cached RPM may be Copr's, put there by step 12
+(Download step).
 
 | Step | The cached RPM matches on                                                                          |
 |------|----------------------------------------------------------------------------------------------------|
@@ -339,8 +389,8 @@ rebuilds; `build_rpm`, `mock_rebuild` and `mock_rebuild_family` delete older RPM
 
 - WSL2 Fedora 45 aarch64 on the Surface itself (12 cores, 11 GiB RAM), passwordless sudo, Windows at `/mnt/c`;
   `powershell.exe` interop serves the hardware detection and the registry export. The host's release matters only to
-  step 40: with host and target both 45, `IPTSD_BUILD_MODE=auto` builds `sp11-iptsd` on the host; the kernel and the
-  sensors chain always build in mock (the kernel also on Copr, Kernel channels).
+  step 40: with host and target both 45, `IPTSD_BUILD_MODE=auto` builds `sp11-iptsd` on the host; the sensors chain
+  always builds in mock, and so does the kernel when step 12 found no build of it at Copr (Download step).
 - No Docker: the kernel and the cross-release packages build in mock buildroots of the target release; the
   kernel's root needs about 40 GiB on the same disk, hence the 80 GiB check in step 00.
 - `00-setup-host.sh` installs every tool, even those the stock WSL image lacks; its checks before the install

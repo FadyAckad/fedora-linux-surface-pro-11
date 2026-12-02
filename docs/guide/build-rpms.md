@@ -16,7 +16,15 @@ scripts/10-fetch-sources.sh
 ## Kernel
 
 Build when `sp11.conf` names a newer Fedora kernel or `KERNEL_SP11_REV` than the installed system runs. A patch set
-or `payload/kernel-local` of your own needs a new revision first ([`docs/guide/new-release.md`](new-release.md)):
+or `payload/kernel-local` of your own needs a new revision first ([`docs/guide/new-release.md`](new-release.md)).
+First the download, which brings the packages of that version when the project's Copr repository has them, and
+the support RPM of the checkout's version with them:
+
+```bash
+scripts/12-fetch-copr-rpms.sh
+```
+
+Then:
 
 ```bash
 scripts/20-build-kernel.sh
