@@ -9,10 +9,10 @@
 #   first) regenerates the menu. The support RPM is the set this unit takes: sp11-surface-support and its add-on
 #   (sp11-surface-modem for the SKU with 5G, sp11-surface-lcd for the LCD model), each installed unless the root
 #   carries it; the new kernel's entry then follows the add-ons as the unit's goes and comes back and the other
-#   comes and goes. The DSP firmware package goes in
-#   before it, the one Fedora's qcom-firmware-extract builds on a device: from support 4.0 on the initramfs takes
-#   the firmware from there. By default step 32's build of it; FIRMWARE_RPM=<rpm> names another (the verify job's
-#   stand-in).
+#   comes and goes. The DSP firmware package goes in before it, the one Fedora's qcom-firmware-extract builds, which
+#   a system from the ISO carries (on other systems sp11-firmware-extract writes the same files): the initramfs
+#   takes the firmware from there. By default step 32's build of it; FIRMWARE_RPM=<rpm> names another (the verify
+#   job's stand-in).
 # Then the way back: `rpm -e` of the new kernel removes its entry and leaves the previous kernel in place.
 # Runs in an overlay of the extracted live root with a real ext4 /boot (grub2-editenv cannot work on an overlay
 # root) and the grub2 stubs of 35-verify-support-rpm.sh. The live root must carry a *different* kernel than the one
@@ -119,7 +119,7 @@ as_root test -s "$M/boot/loader/entries/$MID-$PREV_ABI.conf" \
 
 FIRMWARE_RPM=${FIRMWARE_RPM:-$(rpm_of qcom-x1e-firmware-extracted-x1e80100-microsoft-denali)}
 if [ -n "$FIRMWARE_RPM" ]; then
-  # The firmware package a device has from qcom-firmware-extract, in place before the support package as there.
+  # The firmware package a system from the ISO has, in place before the support package as there.
   [ -f "$FIRMWARE_RPM" ] || die "no such RPM: $FIRMWARE_RPM"
   as_root cp "$FIRMWARE_RPM" "$M/tmp/"
   in_root /usr/bin/rpm -U --replacepkgs --define '_pkgverify_level none' "/tmp/${FIRMWARE_RPM##*/}" >"$T/rpm-firmware.log" 2>&1 \

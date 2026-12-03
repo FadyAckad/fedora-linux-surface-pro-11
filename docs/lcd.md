@@ -30,14 +30,18 @@ fact marked "reported" comes from those owners (issue 2, pull request 4) and was
 - `sp11-surface-lcd` (support 4.10) comes from the support RPM's spec like `sp11-surface-modem`, requires
   `sp11-surface-support` of its version and conflicts with the modem package. It holds `/etc/sp11/sp11-lcd.env`,
   which names the LCD tree for `sp11-grub-defaults`, two firmware links and `91-sp11-lcd.conf`, a dracut policy.
-- Firmware: Fedora's `qcom-firmware-extract` knows the model and copies from Windows what the LCD unit has, the
-  DSP files and `qcdxkmsucpurwa.mbn`, but no 8380 zap shader and no video image (reported). The secure world
-  refused the purwa shader with `-EINVAL` when a tree requested it, and the GPU stayed off (reported, issue 2).
-- The package links the two names outside `updates/`, in `/usr/lib/firmware/qcom/x1e80100/microsoft/Denali/`, to
-  the Qualcomm-signed copies in Fedora's `qcom-firmware`: `../../dell/xps13-9345/qcdxkmsuc8380.mbn.xz` (12088 bytes
+- Firmware: the LCD unit's Windows has the DSP files and `qcdxkmsucpurwa.mbn`, but no 8380 zap shader and no video
+  image (reported from what Fedora's `qcom-firmware-extract` copied up to support 4.10). The secure world refused
+  the purwa shader with `-EINVAL` when a tree requested it, and the GPU stayed off (reported, issue 2).
+- The package links the two names outside `updates/`, in `/usr/lib/firmware/qcom/x1e80100/microsoft/Denali/`, to the
+  Qualcomm-signed copies in Fedora's `qcom-firmware`: `../../dell/xps13-9345/qcdxkmsuc8380.mbn.xz` (12088 bytes
   unpacked, sha256 `585f6749…`) and `../../LENOVO/21N1/qcvss8380.mbn.xz` (2314856 bytes, `71180840…`), the same in
   the live image's 20260916 build and in 20261124. The kernel tries every directory for the plain name, then for
-  `.xz`, with `updates/` first: a copy the tool installs there takes precedence.
+  `.xz`, with `updates/` first: a copy there takes precedence.
+- From 4.11 the support RPM's helper takes the four DSP files only, from Windows or from Microsoft's driver package,
+  whose 8380 shader (12088 bytes, `c89711a6…`) and video image (2323048 bytes, `2e37684e…`) are not Fedora's;
+  without Windows step 32 deletes the two from the package before the tool runs. So the links keep reaching
+  `qcom-firmware` (`docs/hardware.md`, Firmware).
 - The panel's driver (`panel-edp`) waits for its backlight, `pwm_bl` on the PWM of `leds-qcom-lpg`: without them in
   the initramfs the panel stayed dark until the root was mounted, with no boot splash and no LUKS passphrase prompt
   (reported). `91-sp11-lcd.conf` adds the three drivers and the two links; dracut takes the links' targets along.
@@ -56,6 +60,9 @@ fact marked "reported" comes from those owners (issue 2, pull request 4) and was
   8380 shader or video image; steps 35 and 36 took the LCD set, its two links reached `qcom-firmware`'s files, and
   the 7.3.6 revision 2 boot entry followed the add-ons to the LCD tree and back. An initramfs built after the set's
   install held the three drivers, the two links and their targets.
+- 2026-12-02 and 03, support 4.11: from Microsoft's driver package step 32 built the same ten files, without the
+  8380 shader and video image. With an LCD `sp11-lcd.env` the helper wrote the four DSP files, from an NTFS image
+  without the GPU driver's folder and from the package, equal to the tool's.
 
 ## Reported by owners of LCD units
 
@@ -79,3 +86,5 @@ fact marked "reported" comes from those owners (issue 2, pull request 4) and was
 
 - 2026-12-02: the LCD model in the build and `sp11-surface-lcd` (support 4.10), from pull request 4 and its
   follow-up. Its round on the tested 5G unit: that unit's tree kept, the LCD package refused.
+- 2026-12-03: support 4.11's own helper takes the LCD model's four DSP files only, from Windows or Microsoft's
+  driver package; step 32 leaves out the package's 8380 files.

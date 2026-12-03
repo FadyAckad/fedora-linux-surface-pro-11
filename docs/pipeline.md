@@ -50,7 +50,10 @@ What each file is, for a user: `docs/guide/layout.md`. What matters to the pipel
 ## Verification steps
 
 Each check works in an overlay of the live root step 50 extracts (a real ext4 `/boot` loop, grub2 stubs), so it
-never touches the host.
+never touches the host. A root step 50 left before a package joined `LIVE_EXTRA_PKGS` lacks it: on a root from
+before support 4.11, which requires msitools, steps 35 and 36 stop at the support RPM's `rpm -U` (`msitools is
+needed by sp11-surface-support-4.11`) until step 50 runs again or the same install of the cached `rpm-deps` RPMs
+(`rpm --root ... -Uvh --noscripts`) adds msitools, libmsi1 and libgcab1 (2026-12-03).
 
 ### Step 35: the support RPM
 
@@ -60,8 +63,8 @@ never touches the host.
 - The set under test is the one the unit of `build/hardware.env` takes: `sp11-surface-support` and its add-on,
   `sp11-surface-modem` for the SKU with 5G, `sp11-surface-lcd` for the LCD model (`support_addon` in `lib.sh`). On
   the update path the unit's add-on then goes, the other comes and goes (the two conflict) and the unit's comes
-  back, so every run checks every set and the changes between them (2026-12-02: 130 checks on the 5G unit from
-  4.9).
+  back, so every run checks every set and the changes between them (2026-12-02: 132 checks on the 5G unit for
+  4.11 from 4.10).
 - Both paths plant a marker in the Wi-Fi board file's place before the install and want it replaced by a verbatim
   piece of the root's own `board-2.bin`: by the package's trigger on the update path, by the helper's run on the
   live path, as step 50 does.
@@ -415,6 +418,11 @@ The ISO keeps Fedora's libcamera; step 20 checks the kernel side: sensors, priva
   container with the verify job's tools gave the same files and the same inputs hash. Step 30 takes 13 s with the
   buildroot cached. The source RPM is `build/work/rpmbuild-sp11-surface-support/SRPMS/`'s. On the device 4.6
   went over 4.5 with `rpm -V` silent (`docs/verified.md`).
+- `FIRMWARE_MSI` pins Microsoft's driver package by URL and checksum for step 32. Microsoft puts each release into
+  the same directory and deletes the file before it: the archived download page names eight versions from 2025-03-31
+  to 2026-10-30, 19 days to five months apart, and only the newest answers (2026-12-02). A release breaks the pin.
+  The support RPM's helper reads the current file from that page instead (`FIRMWARE_PAGE`, which reaches it through
+  `sp11.env`: a new page address is a new support version).
 - Kernel revision pins: `KERNEL_SP11_REV_SHA256` in `sp11.conf` pins each revision's content (`kernel_rev_sha256`
   over the revision number, the effective `kernel-local` lines, the base commit and the gitlink); step 20 dies when
   either differs from the pin and prints the value to set after a bump.
@@ -460,6 +468,11 @@ step 12 (Download step).
   device, and step 32 replaces the older one in `build/rpms/`. Its output equals the device's run line for line
   (2026-11-30). On the LCD model the package lacks the 8380 zap shader and video image, which `sp11-surface-lcd`
   links to Fedora's, and step 32 does not ask for them (`docs/lcd.md`).
+- Without Windows' DriverStore under `WINDOWS_ROOT`, step 32 downloads Microsoft's driver package for the Surface
+  Pro 11 (`FIRMWARE_MSI`) and unpacks it with `msiextract` for the tool's `-d`, for the LCD model without the 8380
+  shader and video image, as the device's helper does (`docs/hardware.md`, Firmware). The package equalled the one
+  from the DriverStore in every file (2026-12-02, 12 files); unpacking takes about 6 s. Step 10 does not fetch it:
+  the verify job, which has no Windows either, takes a stand-in of the package.
 - Step 50 caches the extracted live image as `build/work/iso/live.erofs`, keyed to its source ISO by the
   `live.erofs.source` stamp, and asserts the root's `VERSION_ID` equals `FEDORA_RELEASE`.
 - `fetch()` in `lib.sh` resumes into `DEST.part` across attempts; curl's own `--retry` restarts from byte zero and

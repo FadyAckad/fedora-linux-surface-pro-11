@@ -34,19 +34,70 @@ Windows. Sleep and its wake sources: `docs/sleep.md`. The 5G modem: `docs/modem.
   `qcnspmcdm_ext_cdsp8380*`, `qcdx8380*`); Fedora's `qcom-firmware` has no Denali directory. The Denali tree
   requests `qcadsp8380.mbn`, `adsp_dtb.mbn`, `qccdsp8380.mbn`, `cdsp_dtb.mbn`, the zap shader `qcdxkmsuc8380.mbn`
   and the video codec's `qcvss8380.mbn` (in `qcdx8380*`).
-- Since support 4.0 Fedora's `qcom-firmware-extract` (21, Fedora 45) copies them on the device: it mounts Windows
-  read-only, installs a package it builds (`qcom-x1e-firmware-extracted-x1e80100-microsoft-denali`, 12 files under
-  `/usr/lib/firmware/updates/qcom/x1e80100/microsoft/Denali/`, xz-compressed under Windows' names) and rebuilds
-  every kernel's initramfs. The support RPM recommends the tool; `sp11-firmware-extract.service` runs it at a start
-  while `qcadsp8380.mbn.xz` is missing. Up to 3.25 step 30 copied the six files into the support RPM.
-- A run on the tested unit takes about 2 minutes: the mount and the copy from Windows 8.5 s, about 30 s per
-  initramfs image (2026-11-30). Under the unit dracut's output fills the journal: Fedora's dracut configuration
-  logs at level 5 there.
-- A shutdown stops the unit. Its stop command waits for the tool, at most 10 minutes, and the unit stops before
-  `sp11-secureboot.service` copies the initramfs onto the ESP: a restart 53 s into a run waited 70 s for the tool,
-  and the copy followed 3 ms after the unit (2026-11-30). Without the wait the stop ended the tool at once, 7 s into
-  the last of three images. A run cut short (power lost) leaves the images not yet rebuilt without the firmware,
-  and the unit does not run again: `sudo dracut --regenerate-all --force` repairs that.
+- From support 4.11 the support RPM's `sp11-firmware-extract` copies them on the device, run by
+  `sp11-firmware-extract.service` at a start while `qcadsp8380.mbn.xz` is missing. It mounts each NTFS partition
+  read-only with ntfs-3g and takes the newest copy of each file under `Windows/System32/DriverStore/FileRepository`.
+  It writes them into `/usr/lib/firmware/updates/qcom/x1e80100/microsoft/Denali/`, xz-compressed (CRC32) under
+  Windows' names and `qcadsp8380.mbn.xz` last, then rebuilds every kernel's initramfs. The support RPM owns the six
+  files as `%ghost`.
+- Up to 3.25 the support RPM carried the six files itself, uncompressed in the plain directory under the names the
+  tree requests (`adsp_dtb.mbn` and `cdsp_dtb.mbn` are Windows' `*_dtbs.elf`), and an upgrade to 4.0 to 4.10 deleted
+  them. In an upgrade from 3.x, 4.11's `%pre` packs them into `updates/` under Windows' names before rpm removes
+  them, and the unit does not run. From 3.22 and from 3.12 all six arrived unchanged and owned by 4.11, in an
+  upgrade of 10 to 13 s with its scriptlets (host, the real packages, 2026-12-03).
+- From 4.0 to 4.10 the unit ran Fedora's `qcom-firmware-extract` (21), which installs a package it builds,
+  `qcom-x1e-firmware-extracted-x1e80100-microsoft-denali` (12 files in the same directory). Step 32 still builds
+  that package for the ISO: a system from the ISO has the files, and the unit does not run there. With both packages
+  installed both own the files, and the files stay when either package goes. Where the support RPM alone owns them,
+  its removal or a downgrade below 4.11 deletes them (host, 2026-12-03).
+- Where no NTFS partition has all the files (no Windows; a BitLocker volume, which blkid reports as `BitLocker`, is
+  not read), the helper waits for a network connection as long as the system runs. It reads the newest
+  `SurfacePro11_*.msi` link from Microsoft's Download Center page for the Surface Pro 11 (106119; `FIRMWARE_PAGE` in
+  `sp11.conf`, in `sp11.env`), downloads the package (617 MB) and unpacks it with `msiextract` (1.6 GB). A failed
+  run is retried at the next start.
+- The page answers plain curl, and the helper's link extraction named the then-current file on all 26 archived
+  copies of the page since 2024-09 and on the live page (2026-12-02 and 03). The download is checked by TLS only:
+  the helper takes whichever file is current, so no checksum is pinned (the release history: `docs/pipeline.md`,
+  `FIRMWARE_MSI`).
+- The package's files equal this unit's DriverStore copies byte for byte (2026-12-02). Its licence terms
+  (`surfaceinstalleula.rtf`) allow one copy on your device and forbid publishing it for others to copy: the device
+  and the builder's host download it, no package carries it.
+- The support RPM requires ntfs-3g, curl, msitools and xz. Fedora 45 Workstation lacks only msitools with libmsi1
+  and libgcab1 (0.6 MB, 2.7 MB installed). Fedora's tool took 58 packages and 44 MiB on the device (rpm-build,
+  dislocker, Ruby; 2026-11-30).
+- On the LCD model the helper takes the four DSP files only: the package's 8380 zap shader and video image differ
+  from the `qcom-firmware` copies `sp11-surface-lcd` links, which they would override from `updates/`
+  (`docs/lcd.md`).
+- On the host (2026-12-03) the helper ran unmodified as root in a private mount namespace, with NTFS images on loop
+  devices and stand-ins for dracut and the package's download (the page fetched live). It passed over a partition
+  without Windows and an older copy of a file, took the package where Windows lacked the GPU's files, and wrote
+  files equal to the tool's package byte for byte (six; four on the LCD model). It took 5 s from Windows and 11 to
+  13 s from the package, dracut aside. No Surface has run it yet.
+- A run of Fedora's tool on the tested unit took about 2 minutes: the mount and the copy from Windows 8.5 s, about
+  30 s per initramfs image (2026-11-30). Under the unit dracut's output fills the journal: Fedora's dracut
+  configuration logs at level 5 there.
+- A shutdown stops the unit before `sp11-secureboot.service` copies the initramfs onto the ESP (3 ms apart,
+  2026-11-30). Its stop waits, at most 10 minutes, while the helper installs the files and rebuilds the images; the
+  search, the wait for the network and the download end at once.
+- The helper writes and syncs a marker, `/var/lib/sp11-firmware/installing` (the unit's `StateDirectory=`), before
+  the first file and removes it once every image is rebuilt and synced. The unit also runs at a start that finds the
+  marker, which a run cut short there anyway (power lost) or a failed rebuild leaves: with every file passing
+  `xz -t` the helper redoes the rebuild alone, else it removes `qcadsp8380.mbn.xz` and the marker and begins again.
+  A rebuild that keeps failing is retried at every start.
+- In the host setup above (2026-12-03): with the marker and intact files the helper ran dracut alone; with the
+  marker and `adsp_dtbs.elf.xz` cut to half it redid the whole run from Windows; with `qcadsp8380.mbn.xz` cut to
+  half and no network it removed that file and the marker before the wait. A failing dracut left the six files and
+  the marker. With `nm-online` failing twice the helper waited on, then downloaded the package.
+- Under the host's systemd, with the unit's lines and a stand-in helper (2026-12-03): a stop 3 s into a 12 s
+  installation or rebuild took 9.1 to 10.2 s, one in the search, the network wait or the download 45 to 101 ms. A
+  failed rebuild failed the unit at once and kept the marker. The unit ran in three of the four states of
+  `qcadsp8380.mbn.xz` and the marker, not with the file present and no marker. With support 4.0 a restart 53 s into
+  the tool's run waited 70 s; without the wait the stop ended the tool 7 s into the last of three images
+  (2026-11-30).
+- The unit has its own `/tmp`, `/var/tmp` and mount namespace (`PrivateTmp=yes`), which systemd removes at its stop
+  with whatever a run cut short left there. Without it, one of 17 stops under the host's systemd left the helper's
+  temporary folder, its exit trap cut short (not traced); with it none of 7 runs left anything, and the Windows
+  partition's mount was not visible outside the unit (2026-12-03).
 - The kernel unpacks the ADSP's image (22 MB from 8 MB of xz) before it boots it, so the ADSP starts about 0.74 s
   after the CDSP, whose image is small; with the plain files both started within 16 ms (2026-11-23 and 30). In the
   live start of 2026-11-30 the CDSP, up by then, did not answer the two notifications of the ADSP's start
@@ -55,15 +106,17 @@ Windows. Sleep and its wake sources: `docs/sleep.md`. The 5G modem: `docs/modem.
   line; not traced.
 - Windows names the DSPs' device-tree images `adsp_dtbs.elf` and `cdsp_dtbs.elf`, which the Denali tree, mainline's
   included, does not request: the support RPM links `adsp_dtb.mbn.xz` and `cdsp_dtb.mbn.xz` to them, and
-  `90-sp11.conf` puts the directory into the initramfs. Without the tool's package dracut reports the two links as
+  `90-sp11.conf` puts the directory into the initramfs. Without the firmware files dracut reports the two links as
   dangling and the initramfs has no DSP firmware (host, 2026-11-30).
-- The tool chooses the firmware directory by the device tree's exact `model` and knows only `Microsoft Surface Pro
-  11th Edition (OLED)` and `(LCD)`: the 5G tree's own `(OLED, 5G)` stopped it with "Device is currently not
-  supported" (host run, 2026-11-30). Since 7.3.6 revision 2 the 5G tree keeps the OLED tree's model (patch 0118).
-- On the device with revision 2 (2026-11-30) it ran through and the next boot came up as before. Its dependencies
-  took 58 packages and 44 MiB (rpm-build, dislocker, Ruby). It also installs `*.jsn` files, which the in-kernel
-  pd-mapper (`CONFIG_QCOM_PD_MAPPER=m`) does not read, and `qcdxkmsucpurwa.mbn`, the purwa zap shader, which no
-  Denali tree requests. On the LCD model Windows has no 8380 shader or video image: `docs/lcd.md`.
+- Fedora's tool (21; upstream's 22 as well) looks for a Windows partition before it reads `-d` and stops with
+  "Failed to find windows partition" without one: step 32 shows it an `lsblk` that lists one. It chooses the
+  firmware directory by the device tree's exact `model` and knows only `Microsoft Surface Pro 11th Edition (OLED)`
+  and `(LCD)`: the 5G tree's own `(OLED, 5G)` stopped it with "Device is currently not supported" (host run,
+  2026-11-30). Since 7.3.6 revision 2 the 5G tree keeps the OLED tree's model (patch 0118).
+- On the device with revision 2 (2026-11-30) the tool ran through and the next boot came up as before. Its package
+  also holds `*.jsn` files, which the in-kernel pd-mapper (`CONFIG_QCOM_PD_MAPPER=m`) does not read, and
+  `qcdxkmsucpurwa.mbn`, the purwa zap shader, which no Denali tree requests; the helper takes neither. On the LCD
+  model Windows has no 8380 shader or video image: `docs/lcd.md`.
 
 ## Audio
 

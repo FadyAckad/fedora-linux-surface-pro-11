@@ -1,10 +1,12 @@
 #!/usr/bin/bash
-# Step 32: the DSP and GPU firmware package that Fedora's qcom-firmware-extract builds on a device from the Windows
-# partition (docs/hardware.md, Firmware), built here from the host's Windows by the same tool, unmodified (pinned in
-# sp11.conf), for the ISO's live root (step 50) and step 36. The tool runs in bubblewrap with stand-ins for what only
-# the device has: the device tree's model, read from the SP11 kernel's own tree; lsblk with an NTFS partition; mount,
-# umount, dislocker and dracut as no-ops. Its rpm copies the package out instead of installing it, and its rpmbuild
-# gets --target aarch64. The files come from the DriverStore, which -d names.
+# Step 32: the DSP and GPU firmware package of Fedora's qcom-firmware-extract (docs/hardware.md, Firmware), built
+# here from the host's Windows by that tool, unmodified (pinned in sp11.conf), for the ISO's live root (step 50) and
+# step 36. The tool runs in bubblewrap with stand-ins for what only a device has: the device tree's model, read from
+# the SP11 kernel's own tree; lsblk with an NTFS partition; mount, umount, dislocker and dracut as no-ops. Its rpm
+# copies the package out instead of installing it, and its rpmbuild gets --target aarch64. The files come from the
+# DriverStore, which -d names; on a host without it, from Microsoft's driver package for the Surface Pro 11
+# (FIRMWARE_MSI in sp11.conf), fetched and unpacked here: step 10 does not fetch it, as the verify job, which has no
+# Windows either, takes a stand-in of this package.
 . "$(dirname "$0")/lib.sh"
 require_cmd bwrap rpmbuild rpm2cpio cpio fdtget
 load_hardware
@@ -13,11 +15,21 @@ TOOL_RPM="$CACHE_DIR/$QCOM_FIRMWARE_EXTRACT_RPM"
 [ -s "$TOOL_RPM" ] || die "missing $TOOL_RPM (run scripts/10-fetch-sources.sh)"
 verify_sha256 "$TOOL_RPM" "$QCOM_FIRMWARE_EXTRACT_SHA256"
 FR="$WINDOWS_ROOT/Windows/System32/DriverStore/FileRepository"
-[ -d "$FR" ] || die "Windows DriverStore not found at $FR (is Windows mounted at $WINDOWS_ROOT?)"
 KC=$(rpm_of kernel-core); [ -n "$KC" ] || die "kernel-core RPM missing (run scripts/20-build-kernel.sh)"
 
 S="$WORK_DIR/firmware-extract"
 rm -rf "$S"; mkdir -p "$S/tool" "$S/dtb" "$S/bin" "$S/out"
+if [ ! -d "$FR" ]; then
+  MSI="$CACHE_DIR/$FIRMWARE_MSI"
+  log "no Windows DriverStore at $FR: the files come from $FIRMWARE_MSI (617 MB)"
+  fetch "$FIRMWARE_MSI_URL" "$MSI"
+  verify_sha256 "$MSI" "$FIRMWARE_MSI_SHA256"
+  require_cmd msiextract
+  FR="$S/msi"
+  msiextract -C "$FR" "$MSI" >/dev/null || die "cannot unpack $FIRMWARE_MSI"
+  # As on the device (payload/sp11-firmware-extract): the LCD model takes no 8380 GPU files from the package.
+  [ "$SP11_DTB" != "$SP11_DTB_LCD" ] || find "$FR" \( -name qcdxkmsuc8380.mbn -o -name qcvss8380.mbn \) -delete
+fi
 ( cd "$S/tool" && rpm2cpio "$TOOL_RPM" | cpio -idm --quiet ) || die "cannot unpack $QCOM_FIRMWARE_EXTRACT_RPM"
 ( cd "$S/dtb" && rpm2cpio "$KC" | cpio -id --quiet "*/modules/*/dtb/$SP11_DTB" ) \
   || die "cannot unpack $SP11_DTB from ${KC##*/}"

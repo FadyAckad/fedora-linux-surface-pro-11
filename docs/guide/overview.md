@@ -22,13 +22,13 @@ The build runs in WSL on the Surface itself and is a chain of numbered scripts u
    pins, that build has already run on Copr, Fedora's public build service: step 12 downloads its packages, and
    step 20 only checks them. The support RPM of the next item comes the same way.
 4. Build the device packages. Step 30 packs the support RPM: the service that copies the firmware for the audio,
-   compute and graphics processors from Windows' driver store with Fedora's `qcom-firmware-extract`, the audio
-   profile, the Wi-Fi board data, the Wi-Fi and Bluetooth address setup, GRUB's settings and the Windows boot
-   entry, the first-boot service and a diagnostics script; step 32 runs the same tool on the build host for the
-   ISO. Step 40 builds the pen daemon. Step 45 builds the sensors stack from the sensor registry exported from
-   Windows (step 75, once). Its `hexagonrpc`, `libssc` and `iio-sensor-proxy`, and step 47's HDR library, come
-   from Copr as the kernel does; of the stack only `sp11-sensors`, which carries this unit's files, is built on
-   the Surface.
+   compute and graphics processors from Windows' driver store (on a device without Windows, from Microsoft's driver
+   package, which it downloads), the audio profile, the Wi-Fi board data, the Wi-Fi and Bluetooth address setup,
+   GRUB's settings and the Windows boot entry, the first-boot service and a diagnostics script; step 32 copies it on
+   the build host for the ISO, with Fedora's `qcom-firmware-extract`. Step 40 builds the pen daemon. Step 45 builds
+   the sensors stack from the sensor registry exported from Windows (step 75, once). Its `hexagonrpc`, `libssc` and
+   `iio-sensor-proxy`, and step 47's HDR library, come from Copr as the kernel does; of the stack only
+   `sp11-sensors`, which carries this unit's files, is built on the Surface.
 5. Remaster. Step 50 unpacks Fedora's live image, replaces its stock kernel with the SP11 build, installs the
    RPMs, gives Fedora's boot menu the device tree and the kernel arguments, and writes the ISO with its media-check
    checksum. Steps 35, 36, 46 and 60 check the packages and the result in a copy of the live root.

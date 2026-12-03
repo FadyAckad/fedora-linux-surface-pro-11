@@ -31,9 +31,15 @@ Requires:       atheros-firmware
 Requires:       dracut
 # The dracut policy in 90-sp11.conf installs this package's Adreno microcode into the initramfs.
 Requires:       qcom-firmware
-# The DSP firmware: sp11-firmware-extract.service runs Fedora's tool, which copies it from the Windows partition. A
-# weak dependency, as rpm alone (the pipeline's checks, the live root) installs no package from a repository.
-Recommends:     qcom-firmware-extract
+# The DSP firmware: sp11-firmware-extract mounts the Windows partition read-only with ntfs-3g or, without Windows,
+# downloads Microsoft's driver package with curl and unpacks it with msiextract; xz packs the files as the kernel
+# reads them.
+Requires:       ntfs-3g
+Requires:       curl
+Requires:       msitools
+Requires:       xz
+# %pre packs the firmware files of a 3.x version with it.
+Requires(pre):  xz
 Requires:       systemd
 Requires:       systemd-udev
 Requires:       grub2-tools-minimal
@@ -49,8 +55,9 @@ Requires:       python3
 %description
 Device support for the Microsoft Surface Pro 11, the same package for every model; the
 model with 5G takes sp11-surface-modem as well, the LCD model sp11-surface-lcd.
-- DSP firmware: a unit that runs Fedora's qcom-firmware-extract, and links that give
-  its files the names the Denali device tree requests
+- DSP firmware: a unit that copies it from the Windows partition or, without Windows,
+  from Microsoft's driver package, which it downloads, and links that give its files
+  the names the Denali device tree requests
 - audio: the UCM profile for Fedora's topology with the amplifier gain held at
   mainline's limit, that topology for a system whose qcom-firmware predates it, the
   speakers' correction filter for PipeWire, a udev rule that holds the LPASS clock votes
@@ -125,10 +132,10 @@ xz --check=crc32 -c %{SOURCE1} > %{audio_topology}.xz
 
 %install
 R=%{buildroot}
-# DSP firmware (docs/hardware.md, Firmware): Fedora's qcom-firmware-extract copies it from the Windows partition
-# into /usr/lib/firmware/updates/qcom/x1e80100/microsoft/Denali/, xz-compressed under Windows' names. The Denali
-# tree requests the DSPs' device-tree images as adsp_dtb.mbn and cdsp_dtb.mbn, so two links give them those names.
-# A unit runs the tool at a start while the firmware is missing.
+# DSP firmware (docs/hardware.md, Firmware): at a start while it is missing, a unit runs sp11-firmware-extract,
+# which copies it from the Windows partition or from Microsoft's driver package into
+# /usr/lib/firmware/updates/qcom/x1e80100/microsoft/Denali/, xz-compressed under Windows' names. The Denali tree
+# requests the DSPs' device-tree images as adsp_dtb.mbn and cdsp_dtb.mbn, so two links give them those names.
 install -d $R/usr/lib/firmware/updates/qcom/x1e80100/microsoft/Denali $R/usr/lib/systemd/system/multi-user.target.wants
 ln -s adsp_dtbs.elf.xz $R/usr/lib/firmware/updates/qcom/x1e80100/microsoft/Denali/adsp_dtb.mbn.xz
 ln -s cdsp_dtbs.elf.xz $R/usr/lib/firmware/updates/qcom/x1e80100/microsoft/Denali/cdsp_dtb.mbn.xz
@@ -158,7 +165,7 @@ install -D -m 0644 99-sp11-bluetooth-address.rules $R/usr/lib/udev/rules.d/99-sp
 # overrides for the kernel packages; and the tools sp11-diag and sp11-bt-import-pairings.
 install -D -m 0644 %{grub_font_file} $R/usr/share/sp11/fonts/%{grub_font_file}
 install -m 0755 sp11-ucm-apply sp11-grub-modules sp11-grub-defaults sp11-first-boot sp11-bt-import-pairings sp11-diag \
-  $R/usr/libexec/sp11/
+  sp11-firmware-extract $R/usr/libexec/sp11/
 install -D -m 0644 90-sp11-kernel.repo $R/usr/share/dnf5/repos.override.d/90-sp11-kernel.repo
 install -D -m 0644 91-sp11-kernel-copr.repo $R/usr/share/dnf5/repos.override.d/91-sp11-kernel-copr.repo
 install -D -m 0755 29_sp11_windows $R/etc/grub.d/29_sp11_windows
@@ -194,7 +201,7 @@ install -D -m 0644 sp11-quick-suspend-resume.conf $R/usr/lib/systemd/system/Mode
 # sp11-surface-lcd (docs/lcd.md): the file that selects the LCD model's device tree, which sp11-grub-defaults reads
 # after sp11.env; the zap shader and the video firmware, which the LCD model's Windows does not carry (it has the
 # purwa shader, which the secure world refuses on this die), as links outside updates/ to the Qualcomm-signed 8380
-# files in qcom-firmware: the kernel looks in updates/ first, where the firmware tool's package has no file of those
+# files in qcom-firmware: the kernel looks in updates/ first, where sp11-firmware-extract puts no file of those
 # names on this model; and the dracut policy for the panel's backlight.
 install -m 0644 sp11-lcd.env $R/etc/sp11/sp11-lcd.env
 install -d $R/usr/lib/firmware/qcom/x1e80100/microsoft/Denali
@@ -205,7 +212,8 @@ install -m 0644 91-sp11-lcd.conf $R/usr/lib/dracut/dracut.conf.d/91-sp11-lcd.con
 %check
 # `bash -n A B C` parses only A (B and C become positional parameters): every script on its own.
 for f in 15-sp11-surface.install 96-sp11-secureboot.install sp11-first-boot sp11-grub-modules sp11-grub-defaults \
-         sp11-bt-import-pairings sp11-diag sp11-bt-apply sp11-wifi-apply sp11-ucm-apply sp11-secureboot sp11-gnss-sleep; do
+         sp11-bt-import-pairings sp11-diag sp11-bt-apply sp11-wifi-apply sp11-ucm-apply sp11-secureboot sp11-gnss-sleep \
+         sp11-firmware-extract; do
   bash -n $f
 done
 for f in 29_sp11_windows 09_sp11_secureboot; do
@@ -266,6 +274,27 @@ if [ $1 -eq 0 ] && [ -f /boot/grub2/grub.cfg ] && [ -x /usr/libexec/sp11/sp11-gr
   /usr/libexec/sp11/sp11-grub-defaults || :
 fi
 
+%pre
+# An upgrade from 3.x, which shipped the six firmware files itself, uncompressed in the plain directory under the
+# names the Denali tree requests: rpm removes them with the old version, so they go into updates/ first, as
+# sp11-firmware-extract writes them (Windows' names, xz, qcadsp8380.mbn.xz last), and the unit has nothing to do.
+# A failed copy stops before that file, which leaves the firmware to the unit (docs/hardware.md, Firmware).
+old=/usr/lib/firmware/qcom/x1e80100/microsoft/Denali
+new=/usr/lib/firmware/updates/qcom/x1e80100/microsoft/Denali
+if [ -f $old/qcadsp8380.mbn ] && [ ! -e $new/qcadsp8380.mbn.xz ]; then
+  mkdir -p $new || :
+  while read -r f w; do
+    xz -C crc32 -c $old/$f > $new/$w.xz || break
+  done <<EOF
+adsp_dtb.mbn adsp_dtbs.elf
+qccdsp8380.mbn qccdsp8380.mbn
+cdsp_dtb.mbn cdsp_dtbs.elf
+qcdxkmsuc8380.mbn qcdxkmsuc8380.mbn
+qcvss8380.mbn qcvss8380.mbn
+qcadsp8380.mbn qcadsp8380.mbn
+EOF
+fi
+
 %posttrans
 # Apply the /etc/default/grub policy and regenerate the GRUB menu on an installed system (the live root has
 # no grub.cfg), so an upgrade that changes the policy takes effect without a reboot. Without the helper an
@@ -279,10 +308,10 @@ fi
 # options of every boot entry, and the signed entries take theirs from there. Nothing to do, and nothing done,
 # without an sp11-kernel-secureboot package.
 /usr/libexec/sp11/sp11-secureboot sync >/dev/null 2>&1 || :
-# The DSP firmware comes from Fedora's qcom-firmware-extract, which copies it from the Windows partition. Without it
-# the DSPs (audio, battery, USB-C data) stay off once an initramfs is built.
+# The DSP firmware comes from sp11-firmware-extract.service, which copies it from the Windows partition or from
+# Microsoft's driver package. Without it the DSPs (audio, battery, USB-C data) stay off once an initramfs is built.
 if [ ! -e /usr/lib/firmware/updates/qcom/x1e80100/microsoft/Denali/qcadsp8380.mbn.xz ]; then
-  echo "sp11-surface-support: no DSP firmware yet; sp11-firmware-extract.service copies it from Windows at the next start" >&2
+  echo "sp11-surface-support: no DSP firmware yet; sp11-firmware-extract.service copies it from Windows at the next start, or without Windows downloads Microsoft's driver package (617 MB)" >&2
 fi
 # The model with 5G (the firmware's SKU, as SP11_SKU_5G_REGEX of sp11.conf reads it) takes sp11-surface-modem.
 if [ ! -e /etc/sp11/sp11-modem.env ]; then
@@ -319,6 +348,16 @@ fi
 %defattr(-,root,root,-)
 /usr/lib/firmware/updates/qcom/x1e80100/microsoft/Denali/adsp_dtb.mbn.xz
 /usr/lib/firmware/updates/qcom/x1e80100/microsoft/Denali/cdsp_dtb.mbn.xz
+# Written by sp11-firmware-extract (on the LCD model without the two 8380 files) or, in an upgrade from 3.x, by
+# %pre; or owned as well by the package Fedora's qcom-firmware-extract built (a system from the ISO, or one that ran
+# the tool up to 4.10): kept across an upgrade, removed with the package unless that package still owns them, their
+# content not verified.
+%ghost %attr(0644,root,root) /usr/lib/firmware/updates/qcom/x1e80100/microsoft/Denali/adsp_dtbs.elf.xz
+%ghost %attr(0644,root,root) /usr/lib/firmware/updates/qcom/x1e80100/microsoft/Denali/cdsp_dtbs.elf.xz
+%ghost %attr(0644,root,root) /usr/lib/firmware/updates/qcom/x1e80100/microsoft/Denali/qcadsp8380.mbn.xz
+%ghost %attr(0644,root,root) /usr/lib/firmware/updates/qcom/x1e80100/microsoft/Denali/qccdsp8380.mbn.xz
+%ghost %attr(0644,root,root) /usr/lib/firmware/updates/qcom/x1e80100/microsoft/Denali/qcdxkmsuc8380.mbn.xz
+%ghost %attr(0644,root,root) /usr/lib/firmware/updates/qcom/x1e80100/microsoft/Denali/qcvss8380.mbn.xz
 # Written by sp11-wifi-board: kept across an upgrade, removed with the package, its content not verified.
 %ghost %attr(0644,root,root) /usr/lib/firmware/ath12k/WCN7850/hw2.0/board.bin
 /usr/share/alsa/ucm2/Qualcomm/x1e80100/SP11.conf
