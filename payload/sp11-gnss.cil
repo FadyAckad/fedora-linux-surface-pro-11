@@ -1,11 +1,3 @@
-;; Surface Pro 11 5G: the GNSS feed (sp11-gnss) in a domain of its own, and GeoClue's access to the feed's socket.
-;; systemd labels a socket unit's listening socket with the domain its service runs in, so GeoClue's one connect
-;; rule names the feed alone. The blocks follow Fedora's interfaces (named in each comment) with what the feed uses:
-;; Python from the standard library, QMI over QRTR, the socket systemd passes in, sd_notify. Installed by
-;; sp11-surface-modem (semodule -i); removed with it.
-
-;; init_daemon_domain, init_nnp_daemon_domain: systemd starts the feed in sp11_gnss_t (the unit sets
-;; NoNewPrivileges=).
 (type sp11_gnss_t)
 (roletype system_r sp11_gnss_t)
 (typeattributeset domain (sp11_gnss_t))
@@ -24,7 +16,6 @@
 (allow sp11_gnss_t sp11_gnss_exec_t (file (entrypoint execute getattr ioctl lock map open read)))
 (allow init_t sp11_gnss_t (process2 (nnp_transition nosuid_transition)))
 
-;; files_pid_file: the socket's directory, which systemd creates.
 (type sp11_gnss_var_run_t)
 (roletype object_r sp11_gnss_var_run_t)
 (typeattributeset file_type (sp11_gnss_var_run_t))
@@ -33,9 +24,6 @@
 (typeattributeset pidfile (sp11_gnss_var_run_t))
 (filecon "/run/sp11-gnss(/.*)?" any (system_u object_r sp11_gnss_var_run_t ((s0) (s0))))
 
-;; corecmd_exec_bin (python3), files_read_usr_files, libs_use_ld_so, libs_use_shared_libs (without text
-;; relocations), miscfiles_read_localization (locale, /etc/localtime), kernel_read_vm_overcommit_sysctls (Python
-;; reads /proc/sys/vm/overcommit_memory at start).
 (allow sp11_gnss_t bin_t (dir (getattr open read search)))
 (allow sp11_gnss_t bin_t (lnk_file (getattr read)))
 (allow sp11_gnss_t bin_t (file (execute getattr ioctl lock map open read)))
@@ -55,16 +43,12 @@
 (allow sp11_gnss_t locale_t (file (getattr ioctl lock map open read)))
 (allow sp11_gnss_t sysctl_vm_overcommit_t (file (getattr ioctl lock open read)))
 
-;; The location service over QRTR; the listening socket systemd passes in and GeoClue's connections (both carry
-;; the feed's label); the pipe its signal handlers write to; kernel_dgram_send: sd_notify, since systemd's notify
-;; socket carries kernel_t.
 (allow sp11_gnss_t self (qipcrtr_socket (create getattr read write)))
 (allow sp11_gnss_t self (unix_stream_socket (accept getattr getopt read write)))
 (allow sp11_gnss_t self (fifo_file (getattr read write)))
 (allow sp11_gnss_t self (unix_dgram_socket (create write)))
 (allow sp11_gnss_t kernel_t (unix_dgram_socket (sendto)))
 
-;; GeoClue connects to the feed's socket.
 (allow geoclue_t sp11_gnss_var_run_t (dir (getattr open search)))
 (allow geoclue_t sp11_gnss_var_run_t (sock_file (append getattr open write)))
 (allow geoclue_t sp11_gnss_t (unix_stream_socket (connectto)))

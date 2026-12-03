@@ -1,30 +1,15 @@
 #!/usr/bin/bash
-# The support RPM's channel on Copr (docs/pipeline.md, Support channel), in the kernel's two projects. The beta
-# project receives Copr's build of the support version this checkout holds, for the device round; after the round
-# the stable project builds the same source RPM, and its packages must carry the files of the beta project's, the
-# ones the round tested. .github/workflows/support.yml runs the actions on GitHub; they run as well on a host with
-# copr-cli and the projects' owner's API token in ~/.config/copr. Each action can be run again: it takes over what
-# Copr already has.
-#   build    Copr builds step 30's source RPM in the beta project; its three packages must carry the files, scriptlets
-#            and dependencies of this checkout's own build
-#   promote  Copr builds the same source RPM in the stable project, once the beta project has a finished build of
-#            the version; the stable project's packages must equal the beta project's. Not a copy by copr fork,
-#            which would copy the kernel's builds along (scripts/kernel-channel.sh, promote)
-#   fetch    the beta project's three packages of the version into build/rpms, for steps 35 and 36 on this host
-#   status   support=<state> of the version's build in the beta project (missing: none)
 . "$(dirname "$0")/lib.sh"
 require_cmd copr-cli
 . "$(dirname "$0")/copr-lib.sh"
 
 PKG=sp11-surface-support
-SVR=$(support_vr)                                                     # the version-release at Copr (no dist)
+SVR=$(support_vr)
 FILES=("$PKG-$SVR.fc$FEDORA_RELEASE.$FEDORA_ARCH.rpm" "sp11-surface-modem-$SVR.fc$FEDORA_RELEASE.$FEDORA_ARCH.rpm"
        "sp11-surface-lcd-$SVR.fc$FEDORA_RELEASE.$FEDORA_ARCH.rpm")
 
-# inputs — what step 30 needs beyond the checkout: the audio topology (step 30 verifies its checksum).
 inputs() { fetch "$AUDIO_TOPOLOGY_URL" "$CACHE_DIR/$AUDIO_TOPOLOGY_FILE"; }
 
-# source_rpm — this checkout's source RPM from step 30; prints its path.
 source_rpm() {
   local s="$WORK_DIR/rpmbuild-$PKG/SRPMS/$PKG-$SVR.fc$FEDORA_RELEASE.src.rpm"
   SUPPORT_SRPM_ONLY=1 "$SP11_ROOT/scripts/30-build-support-rpm.sh" >&2
@@ -32,7 +17,6 @@ source_rpm() {
   printf '%s\n' "$s"
 }
 
-# same_package RPM RPM — the same files (paths, sizes, digests, modes), scriptlets, triggers and dependencies.
 same_package() {
   same_files "$1" "$2" \
     && [ "$(rpm -qp --nosignature --scripts --triggers --requires --provides "$1")" = \
@@ -49,7 +33,7 @@ build_action() {
   else srpm=$(source_rpm); id=$(submit "$srpm"); fi
   wait_for "$id"
   fetch_files "$id" "$WORK_DIR/copr-$id" "${FILES[@]}"
-  "$SP11_ROOT/scripts/30-build-support-rpm.sh"     # this checkout's own build, in build/rpms
+  "$SP11_ROOT/scripts/30-build-support-rpm.sh"
   for f in "${FILES[@]}"; do
     same_package "$RPM_DIR/$f" "$WORK_DIR/copr-$id/$f" || die "Copr's $f differs from this checkout's build"
   done
@@ -66,7 +50,6 @@ promote_action() {
   if [ ${#BUILD[@]} -gt 0 ]; then sid=${BUILD[0]}; log "the stable project has support $SVR: build $sid (${BUILD[1]})"
   else inputs; srpm=$(source_rpm); sid=$(submit_to "$STABLE" "$srpm"); fi
   wait_for "$sid"
-  # The stable project's packages are the tested ones: the same files, whatever signature Copr gave them.
   fetch_files "$bid" "$WORK_DIR/copr-$bid" "${FILES[@]}"
   fetch_files "$sid" "$WORK_DIR/copr-$sid" "${FILES[@]}"
   for f in "${FILES[@]}"; do

@@ -1,9 +1,3 @@
-# The SP11 kernel's channels on Copr (docs/pipeline.md, Kernel channels). A push to a kernel branch (sp11-kernel-*)
-# has Copr build the pinned kernel in the beta project; once the maintainer approves the run in the environment
-# kernel-signing, its boot image is signed and built in the image's own beta project, and the beta projects'
-# packages go through steps 36 and 26 in Fedora's live root. A push to main copies the beta projects' builds of the
-# kernel main pins and of its image into the stable projects.
-# The steps are the pipeline's own scripts; the only action used is GitHub's checkout.
 name: kernel
 
 on:
@@ -22,7 +16,6 @@ on:
 permissions:
   contents: read
 
-# One run at a time: a second push waits instead of submitting the same build again.
 concurrency:
   group: kernel-channel
   cancel-in-progress: false
@@ -40,8 +33,6 @@ jobs:
     outputs:
       image: ${{ steps.status.outputs.image }}
     steps:
-      # The workspace belongs to the runner's user and the container runs as root: git reads the checkout (the
-      # linux-sp11 pin) only once the workspace is marked safe; actions/checkout marks it for its own commands only.
       - name: Tools
         run: |
           dnf -y -q install git-core curl rpm-build cpio diffutils dtc kmod python3 zstd xz copr-cli
@@ -79,7 +70,6 @@ jobs:
           SP11_MOK_CRT: ${{ vars.SP11_MOK_CRT }}
           SP11_SKU: ${{ vars.SP11_SKU }}
         run: |
-          # The key, unlocked in memory for this step only; the SKU picks the device tree (scripts/25).
           K=/dev/shm/sp11-secureboot
           trap 'shred -u "$K/sp11-mok.key" 2>/dev/null || true' EXIT
           (umask 077 && mkdir -p "$K" && printf '%s\n' "$SP11_MOK_KEY" | openssl pkey -passin env:SP11_MOK_PASSPHRASE -out "$K/sp11-mok.key")
@@ -87,9 +77,6 @@ jobs:
           mkdir -p build && printf 'SP11_SKU="%s"\n' "$SP11_SKU" > build/hardware.env
           SECUREBOOT_KEY_DIR=$K scripts/kernel-channel.sh sign
 
-  # The beta projects' kernel and image installed as on a device, in Fedora's live root from the pinned ISO (steps 36
-  # and 26), with a support RPM built from stand-ins for the unit's data (.github/kernel-verify-standins.sh). The
-  # container is privileged for the steps' loop and overlay mounts; also after a skipped signing job.
   verify:
     needs: [build, sign]
     if: ${{ !cancelled() && github.ref != 'refs/heads/main' && needs.build.result == 'success' && needs.sign.result != 'failure' }}
@@ -123,8 +110,6 @@ jobs:
           LIVE_ROOT_ONLY=1 scripts/50-build-iso.sh
           rm -f build/cache/Fedora-*.iso build/work/iso/live.erofs
           df -h "$GITHUB_WORKSPACE"
-      # The firmware package and the support RPM in place before the kernel, as on a device: the kernel's
-      # initramfs takes the firmware and the support RPM's dracut configuration (FIRMWARE_RPM from the stand-ins).
       - name: Install check (step 36)
         run: SUPPORT_PREVIOUS_RPM=$(ls build/rpms/sp11-surface-support-*.rpm) scripts/36-verify-kernel-install.sh
       - name: Secure Boot check (step 26)

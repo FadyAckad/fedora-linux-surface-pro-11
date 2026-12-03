@@ -1,14 +1,4 @@
 #!/usr/bin/python3
-# Surface Pro 11: ask the Surface Aggregator (SAM) directly what it knows about the keyboard cover, the way the
-# kernel's tablet-mode switch driver does, but from user space through /dev/surface/aggregator
-# (surface_aggregator_cdev), so the answer does not depend on which driver path the kernel wired up:
-#   - KIP cover state (target category 0x0e, command 0x1d): what surface_aggregator_tabletsw's KIP switch polls,
-#   - POS posture sources and the posture of each (0x26, commands 0x01/0x02): what the same driver's POS variant
-#     uses on the Surface Pro 12,
-#   - the current state of the kernel's tablet-mode switch input device (EVIOCGSW).
-# With --watch SECONDS it also subscribes to KIP and POS events and prints every event that arrives while the
-# keyboard is folded, detached or attached. Read-only towards the EC: the requests are the driver's own queries.
-# Usage: sudo python3 sp11-sam-posture [--watch SECONDS]
 import ctypes, fcntl, os, select, struct, subprocess, sys, time
 
 DEV = "/dev/surface/aggregator"
@@ -35,7 +25,6 @@ SSAM_CDEV_EVENT_DISABLE = ioc(IOC_WRITE, "\xa5", 5, 7)
 
 
 def request(fd, tc, cid, payload=b"", resp_cap=64, iid=0):
-    """One SAM request; returns (status, response bytes)."""
     pbuf = ctypes.create_string_buffer(payload, max(len(payload), 1))
     rbuf = ctypes.create_string_buffer(resp_cap)
     req = bytearray(struct.pack("<BBBBHhQH6xQH6x", tc, TID_SAM, cid, iid, REQ_HAS_RESPONSE, 0,
@@ -62,7 +51,6 @@ def ensure_device():
 
 
 def switch_state():
-    """Current state of the kernel's tablet-mode switch (SW_TABLET_MODE = bit 1 of the EVIOCGSW bitmap)."""
     name, handlers = None, None
     for line in open("/proc/bus/input/devices"):
         if line.startswith("N: Name="):

@@ -158,3 +158,5 @@ in [`docs/verified.md`](../verified.md).
   keeps the files that version carried. A restart waits for the installation of the files, not for the download, and
   a start after an installation cut short anyway or a failed initramfs rebuild finishes it
   ([`docs/hardware.md`](../hardware.md), Firmware).
+- 4.12: no comments in the packaged files and scripts; the reasons they gave are in the notes
+  ([`docs/README.md`](../README.md)). Nothing else changes, in the modem and LCD packages either.

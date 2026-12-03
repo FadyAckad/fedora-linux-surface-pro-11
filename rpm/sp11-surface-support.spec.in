@@ -1,9 +1,7 @@
-# Values of sp11.conf, rendered by scripts/30-build-support-rpm.sh, which also packs the sources.
 %global grub_font_file @GRUB_FONT_FILE@
 %global grub_font_size @GRUB_FONT_SIZE@
 %global grub_font_name @GRUB_FONT_NAME@
 %global audio_topology @AUDIO_TOPOLOGY_FILE@
-# The packages hold no binary: without this rpm stops at an empty list of debug sources.
 %global debug_package %{nil}
 
 Name:           sp11-surface-support
@@ -13,12 +11,9 @@ Summary:        Surface Pro 11 device support: firmware, audio, Bluetooth, boot 
 License:        GPL-3.0-or-later AND BSD-3-Clause AND LicenseRef-Fedora-Firmware AND Bitstream-Vera
 ExclusiveArch:  aarch64
 AutoReqProv:    no
-# The payload's files, sp11.env, sp11-modem.env and sp11-lcd.env, and the font's build helper of scripts/.
 Source0:        %{name}-%{version}.tar.gz
-# linux-firmware's Surface Pro 11 topology, for a system whose qcom-firmware predates it.
 Source1:        %{audio_topology}
 
-# The GRUB console font is built from DejaVu Sans Mono; the topology is packed as linux-firmware's package packs it.
 BuildRequires:  grub2-tools-extra
 BuildRequires:  dejavu-sans-mono-fonts
 BuildRequires:  python3
@@ -26,30 +21,22 @@ BuildRequires:  xz
 
 Requires:       bluez
 Requires:       alsa-ucm
-# sp11-wifi-board copies the Wi-Fi board file out of this package's board-2.bin.
 Requires:       atheros-firmware
 Requires:       dracut
-# The dracut policy in 90-sp11.conf installs this package's Adreno microcode into the initramfs.
 Requires:       qcom-firmware
-# The DSP firmware: sp11-firmware-extract mounts the Windows partition read-only with ntfs-3g or, without Windows,
-# downloads Microsoft's driver package with curl and unpacks it with msiextract; xz packs the files as the kernel
-# reads them.
 Requires:       ntfs-3g
 Requires:       curl
 Requires:       msitools
 Requires:       xz
-# %pre packs the firmware files of a 3.x version with it.
 Requires(pre):  xz
 Requires:       systemd
 Requires:       systemd-udev
 Requires:       grub2-tools-minimal
 Requires:       grub2-tools
-# sp11-grub-modules copies the `chain` module out of it, for a GRUB image without the chainloader command.
 Requires:       grub2-efi-aa64-modules
 Requires:       util-linux
 Requires:       kmod
 Requires:       iproute
-# sp11-secureboot-theme, sp11-bt-set-addr and sp11-wifi-board are Python; so is the GNSS feed of sp11-surface-modem.
 Requires:       python3
 
 %description
@@ -73,13 +60,10 @@ model with 5G takes sp11-surface-modem as well, the LCD model sp11-surface-lcd.
 Inputs: @INPUTS@
 
 %package -n sp11-surface-modem
-# The name stays clear of sp11-surface-support-*, which the pipeline's lookups match.
 Summary:        Surface Pro 11 with 5G: the modem's device tree, ModemManager policy and GNSS feed
 License:        GPL-3.0-or-later
 AutoReqProv:    no
-# Installing this package brings sp11-surface-support along, and an upgrade moves both.
 Requires:       sp11-surface-support = %{version}-%{release}
-# GeoClue reads the GNSS feed, semodule loads the feed's policy module.
 Requires:       geoclue2
 Requires:       policycoreutils
 
@@ -94,12 +78,9 @@ a system sleep. Installing it installs sp11-surface-support as well.
 Summary:        Surface Pro 11 with the LCD panel: device tree, GPU and video firmware links, backlight drivers
 License:        GPL-3.0-or-later
 AutoReqProv:    no
-# Installing this package brings sp11-surface-support along, and an upgrade moves both.
 Requires:       sp11-surface-support = %{version}-%{release}
-# The links point at qcom-firmware's files; dracut puts them and the backlight drivers into the initramfs.
 Requires:       qcom-firmware
 Requires:       dracut
-# The LCD model has no modem.
 Conflicts:      sp11-surface-modem
 
 %description -n sp11-surface-lcd
@@ -114,35 +95,21 @@ sp11-surface-support as well.
 %setup -q
 
 %build
-# The GRUB console font: gfxterm draws with a fixed-size PF2, and Fedora's stock unicode.pf2 (8x16 ASCII cell) is
-# unreadable on the 2880x1920 panel. gfxterm's cell is as high as the font's tallest glyph, with the baseline at
-# the font's ascent; grub2-mkfont takes ascent and descent from the whole face's extremes, which puts the baseline
-# below the cell's line box. The first run yields the cell, the second is built with the ascent and descent that
-# fit it; the check refuses a font whose menu glyphs leave the cell. DejaVu is Bitstream-Vera licensed: a derived
-# font must not carry "Bitstream" or "Vera" in its name.
 ttf=/usr/share/fonts/dejavu-sans-mono-fonts/DejaVuSansMono.ttf
 grub2-mkfont -s %{grub_font_size} -n "%{grub_font_name}" -o font-probe.pf2 $ttf
 metrics=$(python3 -I grub-font-cell.py metrics font-probe.pf2)
 set -- $metrics
 grub2-mkfont -s %{grub_font_size} -n "%{grub_font_name}" --asce "$1" --desc "$2" -o %{grub_font_file} $ttf
 python3 -I grub-font-cell.py check %{grub_font_file}
-# xz as Fedora's linux-firmware packs it (the kernel's decompressor takes CRC32 only), which gives the package's
-# file byte for byte.
 xz --check=crc32 -c %{SOURCE1} > %{audio_topology}.xz
 
 %install
 R=%{buildroot}
-# DSP firmware (docs/hardware.md, Firmware): at a start while it is missing, a unit runs sp11-firmware-extract,
-# which copies it from the Windows partition or from Microsoft's driver package into
-# /usr/lib/firmware/updates/qcom/x1e80100/microsoft/Denali/, xz-compressed under Windows' names. The Denali tree
-# requests the DSPs' device-tree images as adsp_dtb.mbn and cdsp_dtb.mbn, so two links give them those names.
 install -d $R/usr/lib/firmware/updates/qcom/x1e80100/microsoft/Denali $R/usr/lib/systemd/system/multi-user.target.wants
 ln -s adsp_dtbs.elf.xz $R/usr/lib/firmware/updates/qcom/x1e80100/microsoft/Denali/adsp_dtb.mbn.xz
 ln -s cdsp_dtbs.elf.xz $R/usr/lib/firmware/updates/qcom/x1e80100/microsoft/Denali/cdsp_dtb.mbn.xz
 install -m 0644 sp11-firmware-extract.service $R/usr/lib/systemd/system/sp11-firmware-extract.service
 ln -s ../sp11-firmware-extract.service $R/usr/lib/systemd/system/multi-user.target.wants/sp11-firmware-extract.service
-# Audio (docs/hardware.md, Audio): the UCM profile, the matcher and the topology sp11-ucm-apply installs, the
-# speakers' correction filter and the rule that holds the LPASS clock votes.
 for f in SP11 SP11-HiFi SP11-SpeakerSeq SP11-DefaultEnableSeq; do
   install -D -m 0644 sp11-ucm-$f.conf $R/usr/share/alsa/ucm2/Qualcomm/x1e80100/$f.conf
 done
@@ -150,19 +117,12 @@ install -D -m 0644 sp11-ucm-matcher.conf $R/usr/share/sp11/ucm/x1e80100.conf
 install -D -m 0644 %{audio_topology}.xz $R/usr/share/sp11/audio/%{audio_topology}.xz
 install -D -m 0644 sp11-wireplumber-speakers.conf $R/usr/share/wireplumber/wireplumber.conf.d/51-sp11-speakers.conf
 install -D -m 0644 78-sp11-speakers.rules $R/usr/lib/udev/rules.d/78-sp11-speakers.rules
-# Wi-Fi (docs/hardware.md, Wi-Fi): the helper that writes the board file, which the trigger below runs, and the
-# rule and helper that give the interface its address.
 install -D -m 0755 sp11-wifi-board $R/usr/libexec/sp11/sp11-wifi-board
 install -m 0755 sp11-wifi-apply $R/usr/libexec/sp11/sp11-wifi-apply
 install -D -m 0644 99-sp11-wifi-address.rules $R/usr/lib/udev/rules.d/99-sp11-wifi-address.rules
-# Bluetooth (docs/hardware.md, Bluetooth address): the helper that sets the public address, and the udev-triggered
-# service that calls it.
 install -m 0755 sp11-bt-set-addr sp11-bt-apply $R/usr/libexec/sp11/
 install -D -m 0644 sp11-bluetooth-address@.service $R/usr/lib/systemd/system/sp11-bluetooth-address@.service
 install -D -m 0644 99-sp11-bluetooth-address.rules $R/usr/lib/udev/rules.d/99-sp11-bluetooth-address.rules
-# Boot policy (docs/fedora-media.md): the GRUB font and defaults, the kernel-install plugin, the first-boot
-# finalizer, the Windows entry with the helper that copies GRUB's `chain` module, the dracut policy; the dnf
-# overrides for the kernel packages; and the tools sp11-diag and sp11-bt-import-pairings.
 install -D -m 0644 %{grub_font_file} $R/usr/share/sp11/fonts/%{grub_font_file}
 install -m 0755 sp11-ucm-apply sp11-grub-modules sp11-grub-defaults sp11-first-boot sp11-bt-import-pairings sp11-diag \
   sp11-firmware-extract $R/usr/libexec/sp11/
@@ -175,10 +135,6 @@ install -D -m 0755 15-sp11-surface.install $R/usr/lib/kernel/install.d/15-sp11-s
 install -D -m 0644 90-sp11.conf $R/usr/lib/dracut/dracut.conf.d/90-sp11.conf
 install -D -m 0644 sp11-scmi-cpufreq.conf $R/usr/lib/modules-load.d/sp11-scmi-cpufreq.conf
 install -D -m 0644 sp11.env $R/etc/sp11/sp11.env
-# Secure Boot (docs/secure-boot.md): the tool that keeps the signed boot images' copies and entries and the tool
-# that draws its menu, the kernel-install plugin and the unit that run it, the GRUB block that reads its entries.
-# Without a signed boot image none of it does anything. And three drop-ins for systemd's TPM units
-# (docs/hardware.md, TPM).
 install -m 0755 sp11-secureboot sp11-secureboot-theme $R/usr/libexec/sp11/
 install -D -m 0755 96-sp11-secureboot.install $R/usr/lib/kernel/install.d/96-sp11-secureboot.install
 install -D -m 0755 09_sp11_secureboot $R/etc/grub.d/09_sp11_secureboot
@@ -187,9 +143,6 @@ ln -s ../sp11-secureboot.service $R/usr/lib/systemd/system/multi-user.target.wan
 install -D -m 0644 sp11-tpm2-setup-early.conf $R/usr/lib/systemd/system/systemd-tpm2-setup-early.service.d/sp11-initrd-only.conf
 install -D -m 0644 sp11-pcrphase-shutdown.conf $R/usr/lib/systemd/system/systemd-pcrphase.service.d/sp11-shutdown-measurement.conf
 install -D -m 0644 sp11-pcrphase-final.conf $R/usr/lib/systemd/system/systemd-pcrphase-sysinit.service.d/sp11-final-measurement.conf
-# sp11-surface-modem (docs/modem.md and docs/gnss.md): the file that selects the device tree with the modem, which
-# sp11-grub-defaults reads after sp11.env, the ModemManager rule and drop-in, and the GNSS feed with its socket,
-# sleep hook, GeoClue drop-in and policy module.
 install -m 0644 sp11-modem.env $R/etc/sp11/sp11-modem.env
 install -D -m 0644 77-sp11-modem.rules $R/usr/lib/udev/rules.d/77-sp11-modem.rules
 install -m 0755 sp11-gnss $R/usr/libexec/sp11/sp11-gnss
@@ -198,11 +151,6 @@ install -D -m 0755 sp11-gnss-sleep $R/usr/lib/systemd/system-sleep/sp11-gnss
 install -D -m 0644 sp11-gnss-geoclue.conf $R/etc/geoclue/conf.d/90-sp11-gnss.conf
 install -D -m 0644 sp11-gnss.cil $R/usr/share/selinux/packages/sp11-gnss.cil
 install -D -m 0644 sp11-quick-suspend-resume.conf $R/usr/lib/systemd/system/ModemManager.service.d/sp11-quick-suspend-resume.conf
-# sp11-surface-lcd (docs/lcd.md): the file that selects the LCD model's device tree, which sp11-grub-defaults reads
-# after sp11.env; the zap shader and the video firmware, which the LCD model's Windows does not carry (it has the
-# purwa shader, which the secure world refuses on this die), as links outside updates/ to the Qualcomm-signed 8380
-# files in qcom-firmware: the kernel looks in updates/ first, where sp11-firmware-extract puts no file of those
-# names on this model; and the dracut policy for the panel's backlight.
 install -m 0644 sp11-lcd.env $R/etc/sp11/sp11-lcd.env
 install -d $R/usr/lib/firmware/qcom/x1e80100/microsoft/Denali
 ln -s ../../dell/xps13-9345/qcdxkmsuc8380.mbn.xz $R/usr/lib/firmware/qcom/x1e80100/microsoft/Denali/qcdxkmsuc8380.mbn.xz
@@ -210,7 +158,6 @@ ln -s ../../LENOVO/21N1/qcvss8380.mbn.xz $R/usr/lib/firmware/qcom/x1e80100/micro
 install -m 0644 91-sp11-lcd.conf $R/usr/lib/dracut/dracut.conf.d/91-sp11-lcd.conf
 
 %check
-# `bash -n A B C` parses only A (B and C become positional parameters): every script on its own.
 for f in 15-sp11-surface.install 96-sp11-secureboot.install sp11-first-boot sp11-grub-modules sp11-grub-defaults \
          sp11-bt-import-pairings sp11-diag sp11-bt-apply sp11-wifi-apply sp11-ucm-apply sp11-secureboot sp11-gnss-sleep \
          sp11-firmware-extract; do
@@ -223,10 +170,6 @@ for f in sp11-bt-set-addr sp11-secureboot-theme sp11-gnss sp11-wifi-board; do
   python3 -I -c 'import ast, sys; ast.parse(open(sys.argv[1]).read())' $f
 done
 
-# The GNSS feed's policy module (sp11-gnss.cil): the feed's own domain and GeoClue's access to its socket. rpm
-# labels the feed before the module is loaded, so it is relabelled here. The socket takes the feed's domain when it
-# starts listening, so it is restarted, but only while the feed is not running: the restart would close GeoClue's
-# connection, which GeoClue 2.8 does not survive (docs/gnss.md); a feed running now has its new socket after a boot.
 %post -n sp11-surface-modem
 if [ -d /etc/selinux/targeted ] && [ -x /usr/sbin/semodule ]; then
   /usr/sbin/semodule -i /usr/share/selinux/packages/sp11-gnss.cil >/dev/null 2>&1 || :
@@ -235,15 +178,11 @@ fi
 systemctl -q is-active sp11-gnss.service 2>/dev/null || systemctl try-restart sp11-gnss.socket >/dev/null 2>&1 || :
 
 %posttrans -n sp11-surface-modem
-# The device tree with the modem (sp11-modem.env): into /etc/default/grub and the boot entries of the kernels
-# already installed, on an installed system only, as sp11-surface-support applies its policy.
 if [ -f /boot/grub2/grub.cfg ]; then
   /usr/libexec/sp11/sp11-grub-defaults || :
 fi
 
 %postun -n sp11-surface-modem
-# On erase the policy module goes, and with sp11-modem.env gone the system returns to the device tree without the
-# modem.
 if [ $1 -eq 0 ]; then
   [ -x /usr/sbin/semodule ] && /usr/sbin/semodule -r sp11-gnss >/dev/null 2>&1 || :
   if [ -f /boot/grub2/grub.cfg ] && [ -x /usr/libexec/sp11/sp11-grub-defaults ]; then
@@ -252,15 +191,11 @@ if [ $1 -eq 0 ]; then
 fi
 
 %post -n sp11-surface-lcd
-# After a first install on a running system every initramfs is rebuilt: the images built before lack the backlight
-# drivers and the firmware links, and with them the panel stays dark until the root is mounted. This scriptlet marks
-# it in rpm's state directory, the one after the transaction acts on it.
 if [ $1 -eq 1 ] && [ -d /run/systemd/system ]; then
   touch %{_localstatedir}/lib/rpm-state/sp11-surface-lcd-initramfs || :
 fi
 
 %posttrans -n sp11-surface-lcd
-# The LCD model's device tree (sp11-lcd.env), as sp11-surface-modem's scriptlets apply the modem's.
 if [ -f /boot/grub2/grub.cfg ]; then
   /usr/libexec/sp11/sp11-grub-defaults || :
 fi
@@ -275,10 +210,6 @@ if [ $1 -eq 0 ] && [ -f /boot/grub2/grub.cfg ] && [ -x /usr/libexec/sp11/sp11-gr
 fi
 
 %pre
-# An upgrade from 3.x, which shipped the six firmware files itself, uncompressed in the plain directory under the
-# names the Denali tree requests: rpm removes them with the old version, so they go into updates/ first, as
-# sp11-firmware-extract writes them (Windows' names, xz, qcadsp8380.mbn.xz last), and the unit has nothing to do.
-# A failed copy stops before that file, which leaves the firmware to the unit (docs/hardware.md, Firmware).
 old=/usr/lib/firmware/qcom/x1e80100/microsoft/Denali
 new=/usr/lib/firmware/updates/qcom/x1e80100/microsoft/Denali
 if [ -f $old/qcadsp8380.mbn ] && [ ! -e $new/qcadsp8380.mbn.xz ]; then
@@ -296,51 +227,35 @@ EOF
 fi
 
 %posttrans
-# Apply the /etc/default/grub policy and regenerate the GRUB menu on an installed system (the live root has
-# no grub.cfg), so an upgrade that changes the policy takes effect without a reboot. Without the helper an
-# upgrade would regenerate the menu from the previous policy: on an installed system nothing else runs it
-# (the kernel-install plugin only on a kernel install, sp11-first-boot only once).
 if [ -f /boot/grub2/grub.cfg ]; then
   /usr/libexec/sp11/sp11-grub-defaults || :
   /usr/sbin/grub2-mkconfig -o /boot/grub2/grub.cfg >/dev/null 2>&1 || :
 fi
-# The signed boot images' copies on the ESP and their GRUB entries, after the menu: grub2-mkconfig rewrites the
-# options of every boot entry, and the signed entries take theirs from there. Nothing to do, and nothing done,
-# without an sp11-kernel-secureboot package.
 /usr/libexec/sp11/sp11-secureboot sync >/dev/null 2>&1 || :
-# The DSP firmware comes from sp11-firmware-extract.service, which copies it from the Windows partition or from
-# Microsoft's driver package. Without it the DSPs (audio, battery, USB-C data) stay off once an initramfs is built.
 if [ ! -e /usr/lib/firmware/updates/qcom/x1e80100/microsoft/Denali/qcadsp8380.mbn.xz ]; then
   echo "sp11-surface-support: no DSP firmware yet; sp11-firmware-extract.service copies it from Windows at the next start, or without Windows downloads Microsoft's driver package (617 MB)" >&2
 fi
-# The model with 5G (the firmware's SKU, as SP11_SKU_5G_REGEX of sp11.conf reads it) takes sp11-surface-modem.
 if [ ! -e /etc/sp11/sp11-modem.env ]; then
   case "$(cat /sys/class/dmi/id/product_sku 2>/dev/null)" in
     Surface_Pro_with_5G_11th_Edition*)
       echo "sp11-surface-support: this is the model with 5G; 'dnf install sp11-surface-modem' sets up its modem" >&2 ;;
   esac
-  # Up to 4.4 the package built for the 5G SKU carried the modem's files and loaded their policy module. They are
-  # sp11-surface-modem's now; without that package the module goes.
   if [ -x /usr/sbin/semodule ] && /usr/sbin/semodule -l 2>/dev/null | grep -qx sp11-gnss; then
     /usr/sbin/semodule -r sp11-gnss >/dev/null 2>&1 || :
   fi
 fi
 
-# On erase the copies on the ESP and the entries file go with the tool that keeps them.
 %preun
 if [ $1 -eq 0 ]; then
   /usr/libexec/sp11/sp11-secureboot remove >/dev/null 2>&1 || :
 fi
 
-# No scriptlet reloads units or udev rules: systemd's RPM file triggers do. A trigger below also runs when this
-# package is installed while its target is present.
 %triggerin -- alsa-ucm
 /usr/libexec/sp11/sp11-ucm-apply || :
 
 %triggerin -- grub2-efi-aa64-modules
 /usr/libexec/sp11/sp11-grub-modules || :
 
-# The Wi-Fi board file, when this package or Fedora's firmware package is installed or updated.
 %triggerin -- atheros-firmware
 /usr/libexec/sp11/sp11-wifi-board || :
 
@@ -348,17 +263,12 @@ fi
 %defattr(-,root,root,-)
 /usr/lib/firmware/updates/qcom/x1e80100/microsoft/Denali/adsp_dtb.mbn.xz
 /usr/lib/firmware/updates/qcom/x1e80100/microsoft/Denali/cdsp_dtb.mbn.xz
-# Written by sp11-firmware-extract (on the LCD model without the two 8380 files) or, in an upgrade from 3.x, by
-# %pre; or owned as well by the package Fedora's qcom-firmware-extract built (a system from the ISO, or one that ran
-# the tool up to 4.10): kept across an upgrade, removed with the package unless that package still owns them, their
-# content not verified.
 %ghost %attr(0644,root,root) /usr/lib/firmware/updates/qcom/x1e80100/microsoft/Denali/adsp_dtbs.elf.xz
 %ghost %attr(0644,root,root) /usr/lib/firmware/updates/qcom/x1e80100/microsoft/Denali/cdsp_dtbs.elf.xz
 %ghost %attr(0644,root,root) /usr/lib/firmware/updates/qcom/x1e80100/microsoft/Denali/qcadsp8380.mbn.xz
 %ghost %attr(0644,root,root) /usr/lib/firmware/updates/qcom/x1e80100/microsoft/Denali/qccdsp8380.mbn.xz
 %ghost %attr(0644,root,root) /usr/lib/firmware/updates/qcom/x1e80100/microsoft/Denali/qcdxkmsuc8380.mbn.xz
 %ghost %attr(0644,root,root) /usr/lib/firmware/updates/qcom/x1e80100/microsoft/Denali/qcvss8380.mbn.xz
-# Written by sp11-wifi-board: kept across an upgrade, removed with the package, its content not verified.
 %ghost %attr(0644,root,root) /usr/lib/firmware/ath12k/WCN7850/hw2.0/board.bin
 /usr/share/alsa/ucm2/Qualcomm/x1e80100/SP11.conf
 /usr/share/alsa/ucm2/Qualcomm/x1e80100/SP11-HiFi.conf

@@ -1,9 +1,3 @@
-# The packages channel on Copr (docs/pipeline.md, Packages channel): the sensors stack's libssc, hexagonrpc and
-# iio-sensor-proxy and libdisplay-info, in a pair of projects of their own. A push to a packages branch
-# (sp11-packages-*) has Copr build the versions the branch pins in the beta project and checks Copr's packages as
-# steps 45 and 47 check their own. A push to main copies the beta project's builds of the versions main pins into
-# the stable project.
-# The steps are the pipeline's own scripts; the only action used is GitHub's checkout.
 name: packages
 
 on:
@@ -31,7 +25,6 @@ on:
 permissions:
   contents: read
 
-# One run at a time: a second push waits instead of submitting the same builds again.
 concurrency:
   group: packages-channel
   cancel-in-progress: false
@@ -47,7 +40,6 @@ jobs:
     container: registry.fedoraproject.org/fedora:45
     timeout-minutes: 120
     steps:
-      # Steps 45 and 47 write the source RPMs and check Copr's packages here; the builds run at Copr.
       - name: Tools
         run: |
           dnf -y -q install git-core curl rpm-build cpio diffutils binutils python3 xz tar gzip copr-cli

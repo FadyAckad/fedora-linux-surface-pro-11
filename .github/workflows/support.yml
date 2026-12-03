@@ -1,8 +1,3 @@
-# The support RPM's channel on Copr (docs/pipeline.md, Support channel), in the kernel's two projects. A push to a
-# support branch (sp11-support-*) has Copr build the support version the branch holds in the beta project and
-# compares Copr's packages with a build of the checkout. A push to main has the stable project build the same source
-# and compares its packages with the beta project's, which the device round tested.
-# The steps are the pipeline's own scripts; the only action used is GitHub's checkout.
 name: support
 
 on:
@@ -21,7 +16,6 @@ on:
 permissions:
   contents: read
 
-# The kernel's workflow writes to the same two projects: both wait in one queue, one run at a time.
 concurrency:
   group: kernel-channel
   cancel-in-progress: false
@@ -37,8 +31,6 @@ jobs:
     container: registry.fedoraproject.org/fedora:45
     timeout-minutes: 60
     steps:
-      # The font tools are the spec's build requirements: step 30 builds the checkout's own packages here with
-      # rpmbuild, for the comparison with Copr's.
       - name: Tools
         run: |
           dnf -y -q install git-core curl rpm-build cpio diffutils python3 xz copr-cli grub2-tools-extra \

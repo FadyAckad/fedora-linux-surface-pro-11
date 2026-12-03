@@ -1,9 +1,4 @@
 #!/usr/bin/sh
-# grub-mkconfig helper: add a "Windows Boot Manager" entry for the Surface Pro 11 dual-boot, the menu's only one:
-# sp11-grub-defaults switches os-prober off, which finds Windows on aarch64 only from 1.81-13 and writes no
-# --unrestricted. This script locates the ESP that holds bootmgfw.efi itself. Fedora's aarch64 GRUB image has
-# the chainloader command built in from 2.12-82 on; Fedora 45's release image carries 2.12-81, where the entry
-# loads the `chain` module from /boot/grub2/arm64-efi (kept in sync by /usr/libexec/sp11/sp11-grub-modules).
 set -e
 
 /usr/libexec/sp11/sp11-grub-modules || :
@@ -13,8 +8,6 @@ esp_type="c12a7328-f81f-11d2-ba4b-00a0c93ec93b"
 bootmgr="EFI/Microsoft/Boot/bootmgfw.efi"
 found_dev=""
 
-# blkid low-level probing works without a udev database (Anaconda chroot, first boot, plain systems);
-# lsblk's PARTTYPE column does not.
 for dev in $(blkid -c /dev/null -o device -t TYPE=vfat 2>/dev/null); do
   ptype=$(blkid -p -s PART_ENTRY_TYPE -o value "$dev" 2>/dev/null || true)
   [ "$ptype" = "$esp_type" ] || continue
@@ -24,8 +17,6 @@ for dev in $(blkid -c /dev/null -o device -t TYPE=vfat 2>/dev/null); do
   else
     tmp=$(mktemp -d)
     hit=""
-    # This script's output is grub.cfg: mount writes some warnings to stdout ("Can't mount, would change RO state"
-    # for an ESP another mount namespace holds read-write), and one apostrophe there leaves grub.cfg unparsable.
     if mount -o ro "$dev" "$tmp" >/dev/null 2>&1; then
       [ -f "$tmp/$bootmgr" ] && hit=1
       umount "$tmp" >/dev/null
@@ -40,8 +31,6 @@ uuid=$(blkid -c /dev/null -s UUID -o value "$found_dev")
 [ -n "$uuid" ] || exit 0
 echo "Adding boot menu entry for Windows Boot Manager on $found_dev ..." >&2
 
-# --unrestricted, as Fedora's own entries: with a GRUB password (grub2-setpassword) Windows starts without it, and
-# the password guards editing and GRUB's command line.
 cat << EOF2
 menuentry 'Windows Boot Manager (on $found_dev)' --class windows --class os --unrestricted \$menuentry_id_option 'sp11-windows-$uuid' {
 	insmod part_gpt

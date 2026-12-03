@@ -46,12 +46,17 @@ live root repack, chroot and RPM pitfalls, and the Fedora 45 differences.
   19x38 px, 150x50 characters at 2880x1920: `gfxterm` keeps 10 pixels free at every side and lays the cells from
   the top left (the menu's frame measured in QEMU at that size, 2026-11-22). DejaVu's Bitstream-Vera licence
   needs the extra `License:` term and a font name without "Bitstream" or "Vera".
-- `gfxterm`'s cell is as high as the font's tallest glyph (PF2 `MAXH`) with the baseline `ASCE` rows below its top,
-  and rows a glyph draws outside its cell are lost. grub2-mkfont takes `ASCE` and `DESC` from the highest and lowest
-  glyph of the whole face: at size 40 they were 42 and 15 against a cell of 48, so the menu showed no underscore and
-  cut every descender (support 3.9 on the device, 2026-11-10). The support spec builds the font twice (step 30
-  itself up to 4.5), the second time with the `--asce` and `--desc` that `scripts/grub-font-cell.py` reads from
-  the first, and refuses a font whose menu glyphs leave the cell.
+- `gfxterm`'s cell is as wide as the widest advance of the printable ASCII glyphs and as high as the font's tallest
+  glyph (PF2 `MAXH`), with the baseline `ASCE` rows below its top, and rows a glyph draws outside its cell are lost.
+  grub2-mkfont takes `ASCE` and `DESC` from the highest and lowest glyph of the whole face: at size 40 they were 42
+  and 15 against a cell of 48, so the menu showed no underscore and cut every descender (support 3.9 on the device,
+  2026-11-10). The support spec builds the font twice (step 30 itself up to 4.5), the second time with the `--asce`
+  and `--desc` that `scripts/grub-font-cell.py` reads from the first, and refuses a font whose menu glyphs leave the
+  cell.
+- A PF2 file is a run of sections, each a 4-byte name, a 4-byte big-endian length and the body, `DATA` the last.
+  `CHIX` holds 9 bytes per glyph (code point, flags, file offset); a glyph is its width, height, x offset, y offset
+  (of its bottom row, from the baseline), advance and bitmap, the bits in one run across the rows.
+  `grub-font-cell.py` and the Secure Boot theme tool read it so.
 - GRUB's drawing can be checked on the host: the ISO's `grubaa64.efi` as `EFI/BOOT/BOOTAA64.EFI` beside a
   `grub.cfg` and the font on a `fat:` drive, under `qemu-system-aarch64 -M virt` with EDK2's `QEMU_EFI.fd` and
   `-device ramfb` (its GOP offers at most 1024x768; the host has no `virtio-gpu-pci`), a `usb-kbd` for `send-key`
@@ -95,7 +100,8 @@ live root repack, chroot and RPM pitfalls, and the Fedora 45 differences.
   `search --file --set=root <marker>` line, every `linux` line gets `$sp11_args` (installed plus live-only
   arguments) and loses Fedora's `quiet rhgb` (the boot messages tell a slow live boot from a frozen one; Anaconda
   gives the installed system its own `rhgb quiet`), and every `initrd` line a following `devicetree $sp11_dtb`; an
-  unrecognised layout stops the build.
+  unrecognised layout stops the build. The live menu's font is the support RPM's file, taken from the live root,
+  so both menus are drawn with one font.
 - `rd.live.check` needs the ISO checksum that `implantisomd5` writes and xorriso's remastering drops; step 50
   implants it again and checks the result with `checkisomd5`.
 
@@ -144,7 +150,8 @@ Installation order, from `modules/boss/installation.py`:
   system-wide is changed. QtWebView versus Fedora's forced `QT_QPA_PLATFORM=xcb` (RHBZ 2483236) is not separated.
 - Step 50 writes `/etc/anaconda/conf.d/90-sp11-webui.conf` (`webui_web_engine = firefox`) into any root that has
   `/usr/bin/slitherer` and stops when such a root has no Firefox (LXQt and SoaS in 45 Beta 1.3); Workstation has
-  no slitherer. Step 60 checks that the resolved viewer is `firefox`.
+  no slitherer. Step 60 checks that the resolved viewer is `firefox`; the `Failed to setup DBus connection` line
+  its run logs is libblockdev, loaded with pyanaconda, finding no system bus in the chroot, not an error.
 
 ## kernel-install and BLS entries
 
@@ -158,13 +165,16 @@ Installation order, from `modules/boss/installation.py`:
 - `15-sp11-surface.install` runs before `20-grub.install`: `sp11-grub-defaults` (the single writer of the
   `/etc/default/grub` policy, also run by `sp11-first-boot`, the support RPM's `%posttrans` and step 50), then the
   SP11 arguments appended to `/etc/kernel/cmdline` (now the newer file, so 20-grub does not rerun mkconfig).
-  Live-only arguments are not filtered; step 60 checks that no Anaconda config mentions them.
+  `SP11_ARGS_LIVE_ONLY` is empty since support 3.18, so the plugin filters nothing.
 - Up to support 4.7 the plugin also removed the Anaconda denylist of step 1, which media before support 3.18
   caused (`docs/hardware.md`, The DSP on the live media).
 - Anaconda's last grub2-mkconfig still strips the SP11-only arguments (the soundwire argument; on 44 also
   `systemd.tpm2_wait=0`) and on BTRFS the GRUB settings, so the first boot runs without them; `sp11-first-boot`
   fixes both for the second boot with `grubby --update-kernel=ALL --args` (which also updates
   `GRUB_CMDLINE_LINUX` and `/etc/kernel/cmdline`), `sp11-grub-defaults` and grub2-mkconfig.
+- `sp11-first-boot` also rebuilds the running kernel's initramfs with the support RPM's dracut policy: an
+  installation from the SP11 media has it already, a system that got the package afterwards does not until a new
+  kernel, or `sp11-firmware-extract` installing the firmware, rebuilds the initramfs.
 
 ## Live root repack
 
@@ -265,7 +275,12 @@ modules `devicetree-firmware` and `qcom-adsp`; its `os-release` says `VERSION_ID
   The DSP on the live media).
 - The installed initramfs needs the Adreno microcode for plymouth's GPU probe, or early boot logs
   `failed to load gen70500_sqe.fw` until switch-root: `payload/90-sp11.conf` installs `qcom/gen70500_sqe.fw.xz`
-  and `qcom/gen70500_gmu.bin.xz` from `qcom-firmware`, a support RPM `Requires:` since 2.0.
+  and `qcom/gen70500_gmu.bin.xz` from `qcom-firmware`, a support RPM `Requires:` since 2.0. `msm` names the two
+  files in no module metadata dracut reads (7.3.5 revision 4's `msm.ko` has no `firmware:` line).
+- The drop-in's first line puts the DSP firmware under `updates/` into every initramfs, or the ADSP starts without
+  it (no audio, no battery). On the device dracut's `devicetree-firmware` module copies the same files, by the
+  `firmware-name` properties of the running device tree; the line serves the builds the module does not: the live
+  initramfs, which step 50 builds without it, and a build on a host without the Denali tree (step 36).
 
 ### Stock kernel removal from the live root
 

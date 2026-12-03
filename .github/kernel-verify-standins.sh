@@ -1,13 +1,4 @@
 #!/usr/bin/bash
-# Stand-ins for the tested unit's data, for the kernel workflow's verify job (.github/workflows/kernel.yml), which
-# builds the support RPM (step 30) and runs steps 36 and 26 on a checkout without any unit's data:
-#   - build/hardware.env with the 5G OLED model's own values (README.md, Status and scope) and a placeholder for the
-#     per-unit one, the firmware version;
-#   - a stand-in of the package Fedora's qcom-firmware-extract builds on a device from the Windows partition: its
-#     six Denali files, xz-compressed under Windows' names, as placeholder ELF images. Step 36 installs it before
-#     the support RPM, whose links and dracut policy put them into the initramfs; steps 36 and 26 never start a DSP
-#     or the GPU.
-# Prints the stand-in package's path. Refuses a hardware.env without this script's mark: that one belongs to a unit.
 set -euo pipefail
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
 HW="$ROOT/build/hardware.env"

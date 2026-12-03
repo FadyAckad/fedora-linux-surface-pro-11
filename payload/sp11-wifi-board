@@ -1,16 +1,4 @@
 #!/usr/bin/python3 -I
-"""Write the Wi-Fi board file from Fedora's installed firmware (docs/hardware.md, Wi-Fi).
-
-The WCN7850's driver looks its board up by name in board-2.bin and, when the file has no entry of that name, loads
-board.bin, which holds the data of one board. Fedora's board-2.bin (atheros-firmware) has no entry for the Surface
-Pro 11, so this copies the closest entry, the one /etc/sp11/sp11.env names, out as board.bin beside it. The support
-RPM's trigger on atheros-firmware runs it when either package is installed or updated, and the ISO build runs it
-in the live root. Without the entry it leaves an existing board.bin as it is and fails.
-
-The file: the string "QCA-ATH12K-BOARD" with its NUL, padded to four bytes, then records of a little-endian id and
-length and the body, each padded to four bytes. A record of id 0 is a board: inside it, records of id 0 are its
-names and the record of id 1 is the data of the names before it (drivers/net/wireless/ath/ath12k/hw.h).
-"""
 import lzma
 import os
 import re

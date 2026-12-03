@@ -39,9 +39,11 @@ Windows. Sleep and its wake sources: `docs/sleep.md`. The 5G modem: `docs/modem.
 - From support 4.11 the support RPM's `sp11-firmware-extract` copies them on the device, run by
   `sp11-firmware-extract.service` at a start while `qcadsp8380.mbn.xz` is missing. It mounts each NTFS partition
   read-only with ntfs-3g and takes the newest copy of each file under `Windows/System32/DriverStore/FileRepository`.
-  It writes them into `/usr/lib/firmware/updates/qcom/x1e80100/microsoft/Denali/`, xz-compressed (CRC32) under
-  Windows' names and `qcadsp8380.mbn.xz` last, then rebuilds every kernel's initramfs. The support RPM owns the six
+  It writes them into `/usr/lib/firmware/updates/qcom/x1e80100/microsoft/Denali/`, xz-compressed under Windows'
+  names and `qcadsp8380.mbn.xz` last, then rebuilds every kernel's initramfs. The kernel's firmware loader reads xz
+  with no integrity check or CRC32 only (`FW_LOADER_COMPRESS_XZ`), hence `xz -C crc32`. The support RPM owns the six
   files as `%ghost`.
+- The unit is `Type=exec`: the start does not wait for the helper, which may wait hours for a network.
 - Up to 3.25 the support RPM carried the six files itself, uncompressed in the plain directory under the names the
   tree requests (`adsp_dtb.mbn` and `cdsp_dtb.mbn` are Windows' `*_dtbs.elf`), and an upgrade to 4.0 to 4.10 deleted
   them. In an upgrade from 3.x, 4.11's `%pre` packs them into `updates/` under Windows' names before rpm removes
@@ -145,6 +147,9 @@ Windows. Sleep and its wake sources: `docs/sleep.md`. The 5G modem: `docs/modem.
 - `sp11-ucm-apply` replaces alsa-ucm's `conf.d/x1e80100/x1e80100.conf` (a link; no entry for the Surface Pro 11
   in 1.2.16.1) with a matcher of one entry for both SKUs (as in alsa-ucm-conf's own entry; the pipeline reads the
   expression from that file), and runs again on an `alsa-ucm` trigger.
+- `amixer -c N` opens `sysdefault:N`, which the profile's `ctl-remap` turns into a remapped control set without the
+  card's own names ("Cannot find the given element"); the card's raw controls, as the profile sets them, are read
+  with `amixer -D hw:N`, as `sp11-diag` does.
 - Measured with these files on 2026-12-01 (kernel 7.3.6 revision 2, a probe before support 4.3): three playbacks
   with no kernel line beyond the amplifiers' stream setup, both amplifiers attached; PipeWire's profile
   `HiFi (Mic, Speaker)`, the DisplayPort devices dropped (the tree has no such links); speech at -21.5 dBFS rms
@@ -366,7 +371,8 @@ Windows. Sleep and its wake sources: `docs/sleep.md`. The 5G modem: `docs/modem.
   both digitizers.
 - `payload/iptsd/sp11-surface-pro-11.tablet` (installed under `/usr/share/libwacom`) matches both names as a
   274 x 184 mm tablet built into the display. Without it the override alone gets libwacom's stock
-  `serial|0000|0000` entry, "Wacom Serial Tablet WACf004" (libwacom 2.19.0 on the host, 2026-11-27).
+  `serial|0000|0000` entry, "Wacom Serial Tablet WACf004" (libwacom 2.19.0 on the host, 2026-11-27). The package
+  does not require libwacom: the directory is `libwacom-data`'s, and without libwacom the file is inert.
 - On the tested unit (2026-11-28, libwacom 2.19.0, GNOME 51): `libwacom-list-local-devices` lists "Microsoft Surface
   Pro 11", bus `serial`, on the stylus's event node with the general pen and its eraser, also after a wake created
   the device anew; the kernel's G6 Pen node stays unsupported. GNOME Settings shows the tablet in its Graphics
@@ -609,5 +615,8 @@ Windows. Sleep and its wake sources: `docs/sleep.md`. The 5G modem: `docs/modem.
 - Tools: `scripts/70-export-bt-pairings.sh` (WSL, one UAC prompt; always afresh, a re-pairing rewrites the keys)
   writes `build/out/sp11-bt-pairings.tar.gz`; `scripts/bt-pairings-from-hive.py` converts (python3-hivex, LE only,
   `BT_PAIRING_USB_IDS`); `/usr/libexec/sp11/sp11-bt-import-pairings`, also inside the tarball, imports.
+- Windows keeps a device's USB VID/PID on its HID children (`VID&02045E_PID&0C7A`); the export merges them by the
+  device's address. BlueZ reads the `info` files only at its start and watches none, so the import stops it while
+  it replaces them.
 - Both devices: legacy pairing, authenticated, static addresses; keyboard 045E:0C7A, pen 045E:0C0F; both connect
   without pairing again (`docs/verified.md`).

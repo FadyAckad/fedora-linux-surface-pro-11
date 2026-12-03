@@ -32,8 +32,8 @@ What each file is, for a user: `docs/guide/layout.md`. What matters to the pipel
   `KERNEL_SP11_REV` (the patch set itself is the kernel fork's, the submodule `linux-sp11` below); `sensors/`
   (`sp11-sensors`' payload, hexagonrpc's sysusers entry and udev rule, the libssc and iio-sensor-proxy patches, the
   unpackaged posture probe); `camera/` (the unpackaged raw-capture probe); `display/` (the libdisplay-info
-  patches and the unpackaged display probe); `secureboot/` (the boot stub's patch and the tests of
-  `sp11-secureboot`); `README-iso.txt.in`, the note inside the ISO.
+  patches and the unpackaged display probe); `secureboot/` (the boot stub's patch); `README-iso.txt.in`, the note
+  inside the ISO.
 - `linux-sp11/` and `hexagonrpc/`: the kernel fork and the hexagonrpc fork as submodules, checked out at the
   pinned commits. The gitlink in the index is the pin: `KERNEL_PATCH_COMMIT`, read by `lib.sh`, with the base
   pinned in `sp11.conf`; `HEXAGONRPC_COMMIT`, read by `sp11.conf` into the release string. Step 10 owns them: a
@@ -50,7 +50,9 @@ What each file is, for a user: `docs/guide/layout.md`. What matters to the pipel
 ## Verification steps
 
 Each check works in an overlay of the live root step 50 extracts (a real ext4 `/boot` loop, grub2 stubs), so it
-never touches the host. A root step 50 left before a package joined `LIVE_EXTRA_PKGS` lacks it: on a root from
+never touches the host. The stubs (steps 26, 35 and 36) hand every question to the real `grub2-probe`, which
+answers for the ext4 `/boot`, where `GRUB_FONT`'s path lies; only the overlay root, which it cannot canonicalise,
+gets canned answers. A root step 50 left before a package joined `LIVE_EXTRA_PKGS` lacks it: on a root from
 before support 4.11, which requires msitools, steps 35 and 36 stop at the support RPM's `rpm -U` (`msitools is
 needed by sp11-surface-support-4.11`) until step 50 runs again or the same install of the cached `rpm-deps` RPMs
 (`rpm --root ... -Uvh --noscripts`) adds msitools, libmsi1 and libgcab1 (2026-12-03).
@@ -79,6 +81,8 @@ needed by sp11-surface-support-4.11`) until step 50 runs again or the same insta
   PipeWire and GRUB reading the package's rule, units, filter and generator block, the tools' own runs, and with
   and without each add-on the device tree in `/etc/default/grub`, the feed's policy module, and the LCD
   package's firmware links reaching `qcom-firmware`'s files in the root.
+- One check is of a file's mode: the GNSS sleep hook must be executable, as systemd runs only executable sleep
+  hooks and nothing on the host runs this one.
 - It no longer greps a shipped file for a line the payload holds, tests for files that versions before 4.3
   removed, or repeats the spec's `%check` and step 30's checks of the two packages. One such check stays: the
   amplifier gain of the two sequences, the speakers' only protection. 111 checks from 4.8 (2026-12-02), where the
@@ -90,6 +94,10 @@ needed by sp11-surface-support-4.11`) until step 50 runs again or the same insta
   scriptlets, one transaction, next to the previous kernel), then the support RPM with `rpm -U` unless the live root
   carries that version, and checks the BLS entry, `saved_entry`, the initramfs, the menu, `kernel-local` in the
   shipped `config` and the `rpm -e` way back.
+- The root first gets an installed system's state: a machine id, Anaconda's `/etc/kernel/cmdline`, to which the
+  plugin has to add the SP11 arguments, and an entry for the kernel already installed, written with
+  `initrd_generator=none`: its initramfs is not under test, and dracut takes minutes. The `/boot` image is 768 MB,
+  for two kernels, two initramfs images and the device tree copies.
 - From support 4.0 the initramfs takes the DSP firmware from the package `qcom-firmware-extract` builds, installed
   before the support RPM: by default step 32's build of it, or `FIRMWARE_RPM` (the verify job's stand-in). The
   check wants its `qcadsp8380.mbn.xz` and the support RPM's `adsp_dtb.mbn.xz` link in the initramfs; without the
@@ -103,6 +111,11 @@ needed by sp11-surface-support-4.11`) until step 50 runs again or the same insta
 - After an ISO build, pass the support RPM the live root carries as `SUPPORT_PREVIOUS_RPM`: its reinstall's
   `%posttrans` writes the menu an installed system has; `20-grub.install` regenerates it only when
   `/etc/kernel/cmdline` is older than `/etc/default/grub`, and the SP11 plugin rewrites that file first.
+- A menu without the policy's `gfxmode` line fails the step, which then prints what only a log shows on GitHub's
+  verify job: the times of `/etc/kernel/cmdline`, `/etc/default/grub` and `grub.cfg` (which run wrote the menu),
+  the settings, and the output of a fresh `grub2-mkconfig`, which the support RPM's `%posttrans` runs silently.
+  `grub2-mkconfig` keeps a file `grub2-script-check` refused as `<output>.new`; the step prints it whole, numbered,
+  with control characters shown, as an unclosed quote is reported where the file ends.
 - The entry's device tree is the one the unit takes (`load_hardware`): the step installs the unit's support
   packages, each unless the root carries it, and then lets the add-ons go and come as step 35 does, to see the
   entry follow them (2026-12-02: 53 checks, the entry of 7.3.6 revision 2 from the 5G tree to the OLED tree, the
@@ -120,7 +133,8 @@ needed by sp11-surface-support-4.11`) until step 50 runs again or the same insta
 - Step 25 builds the boot stub and the signed image's add-on (`docs/secure-boot.md`). Every run checks the
   package it built or found: the signature against the certificate, the sections present and absent, the kernel
   and device tree sections byte for byte against the `kernel-core` RPM, the requirement on that kernel and, from
-  image release 2, the install-only provide.
+  image release 2, the install-only provide. The stub's RPM stays in `build/secureboot`, out of `build/rpms`, which
+  the hand-offs and the ISO are filled from: it is a build input, never installed on the device.
 - From image release 2 the add-on is `sp11-kernel-secureboot` for every kernel, its version and release the
   kernel's followed by its own (`SECUREBOOT_IMAGE_EVR`), and step 25 writes its source RPM as well, with the three
   files as sources. A mock rebuild of that source RPM, as Copr builds it, carried the same paths, sizes, digests
@@ -130,6 +144,9 @@ needed by sp11-surface-support-4.11`) until step 50 runs again or the same insta
   on `/boot/efi`, and checks the copies on the ESP, the entries file and the menu (both through
   `grub2-script-check`), a changed initramfs carried over by the next `sync`, the add-on erased and installed
   alone, and the kernel's removal. Step 35 runs the menu's theme tool once with the installed font.
+- Step 26's ESP is a 384 MiB FAT image, mounted with Fedora's options for `/boot/efi`
+  (`umask=0077,shortname=winnt`): it holds the signed image and two initramfs files, as a sync writes the new copy
+  beside the old one.
 
 ### Steps 45 and 46: the sensors stack
 
@@ -144,6 +161,8 @@ needed by sp11-surface-support-4.11`) until step 50 runs again or the same insta
 - Step 46 installs the four RPMs with scriptlets and the runtime dependencies of `SENSORS_DEPS_PKGS`, matched by
   capability (F45 ships `protobuf-c` as `protobuf3-c`), and checks the installed stack, a write as `fastrpc` and
   the erase; `SENSORS_PREVIOUS_RPMS="<earlier RPMs>"` adds the in-place upgrade.
+- Step 46 tells the fork's daemon by messages only the fork's code prints: the registry writes of its `apps_std`,
+  release 3's listener (large input buffers) and builder (the persist parent), release 8's registry probe.
 - From `sp11-sensors` 1.16 step 46 asks the root's dnf for the repository overrides: Fedora's repositories exclude
   the kernel packages and `iio-sensor-proxy`, a repository named as `dnf copr enable` names the packages
   channel's projects excludes nothing, and an upgrade leaves no `[main]` exclusion behind. With 1.15 the first two
@@ -203,11 +222,11 @@ The ISO keeps Fedora's libcamera; step 20 checks the kernel side: sensors, priva
   overlay of the live root (host, dnf5 5.4.6 and 5.4.8) it did so only with that image's `kernel-core` installed,
   and a plain `dnf upgrade` offered nothing for the image.
 - `.github/workflows/kernel.yml` runs `scripts/kernel-channel.sh` in a Fedora 45 container on GitHub's arm64 runner,
-  one run at a time, on a push that touches the kernel's inputs (the gitlink, `sp11.conf`, `kernel-local`, the
-  stub's patch, the two spec templates, the workflow): on a branch `sp11-kernel-*` the build job and, once the
-  maintainer approves the run in the environment `kernel-signing` and the image's beta project lacks the image, the
-  signing job, then the verify job; on `main` the promotion. The only action it uses is GitHub's checkout, pinned
-  by commit.
+  one run at a time (a second push waits instead of submitting the same build again), on a push that touches the
+  kernel's inputs (the gitlink, `sp11.conf`, `kernel-local`, the stub's patch, the two spec templates, the
+  workflow): on a branch `sp11-kernel-*` the build job and, once the maintainer approves the run in the environment
+  `kernel-signing` and the image's beta project lacks the image, the signing job, then the verify job; on `main` the
+  promotion. The only action it uses is GitHub's checkout, pinned by commit.
 - A push that changes none of those files starts no run (a force push with an unchanged tree included), nor does a
   pull request: such a commit runs only when started by hand (`workflow_dispatch`).
 - `build`: step 10 with `KERNEL_ONLY=1` (the kernel's inputs and systemd's source RPM), the chroot's build switches
@@ -273,11 +292,11 @@ The ISO keeps Fedora's libcamera; step 20 checks the kernel side: sensors, priva
 
 ## Support channel
 
-- The support RPM's two packages are built in the kernel's two projects, so a device with one of them enabled takes
-  a support version with `dnf upgrade`. `scripts/support-channel.sh` is built like the kernel's script and reads
-  the same Copr functions (`scripts/copr-lib.sh`); the version is step 30's `VERSION`, under release 1.
+- The support RPM's three packages are built in the kernel's two projects, so a device with one of them enabled
+  takes a support version with `dnf upgrade`. `scripts/support-channel.sh` is built like the kernel's script and
+  reads the same Copr functions (`scripts/copr-lib.sh`); the version is step 30's `VERSION`, under release 1.
 - `build`: step 30 with `SUPPORT_SRPM_ONLY=1` packs the sources and stops after the source RPM, which Copr builds
-  in the beta project. Copr's two packages must then equal a build of the same checkout made on the spot by step
+  in the beta project. Copr's three packages must then equal a build of the same checkout made on the spot by step
   30: the files (paths, sizes, digests, modes), scriptlets, triggers and dependencies. A version the stable project
   has is not built again.
 - `promote`: Copr builds the same source RPM in the stable project, once the beta project has a finished build of
@@ -335,7 +354,8 @@ The ISO keeps Fedora's libcamera; step 20 checks the kernel side: sensors, priva
   `main`, when the push touches the packages' inputs: the `hexagonrpc` gitlink, `sp11.conf`, the four spec
   templates, hexagonrpc's sysusers entry and udev rule, the libssc, iio-sensor-proxy and libdisplay-info patches,
   steps 45 and 47, the channel's two scripts or the workflow. It has its own queue (`concurrency:
-  packages-channel`) and uses the Copr token of the other two workflows.
+  packages-channel`), so a second push waits instead of submitting the same builds again, and uses the Copr token
+  of the other two workflows.
 - A device takes the packages with `dnf copr enable` of either project. `sp11-sensors` 1.16 keeps Fedora's
   `iio-sensor-proxy` out of every repository but these two (`docs/fedora-media.md`, The dnf5 repository
   override). `libdisplay-info` needs no override: Fedora's build of the same version sorts below the rebuild
@@ -365,7 +385,7 @@ The ISO keeps Fedora's libcamera; step 20 checks the kernel side: sensors, priva
 
 - Step 12 (`scripts/12-fetch-copr-rpms.sh`, in `build-all.sh` after step 10) takes into `build/rpms` what the beta
   projects hold as a finished build of the pinned versions: the kernel's five `KERNEL_PKGS` and the support RPM's
-  two packages from the kernel's, libssc with libssc-devel, hexagonrpc, iio-sensor-proxy and libdisplay-info from
+  three packages from the kernel's, libssc with libssc-devel, hexagonrpc, iio-sensor-proxy and libdisplay-info from
   the packages channel's. Steps 20, 30, 45 and 47 then find packages of their version and check them as they check
   their own; step 45 builds the chain again when one of its three is missing.
 - It only reads, through Copr's public API and result URLs: no Copr account, no token, no `copr-cli`. A package
@@ -413,12 +433,12 @@ The ISO keeps Fedora's libcamera; step 20 checks the kernel side: sensors, priva
   `atheros-firmware`; from 4.7 the device writes it). A rebuilt earlier version is therefore not the installed
   package: compare a new RPM with the device's `rpm -q --dump`.
 - From 4.6 the support spec builds from its sources. Step 30 packs `sp11-surface-support-<version>.tar.gz` (the
-  payload's files, the two helpers, and `sp11.env` and `sp11-modem.env` written from `sp11.conf`), renders the
-  spec, builds the source RPM and rebuilds it in the target release's mock buildroot, as Copr builds it; the spec
-  generates the font and the compressed topology in `%build` (in 4.6 the board file too), installs every file
-  and runs the
-  syntax checks in `%check`. Without mock on the host (the workflow's verify job, a Fedora 45 container) step 30
-  builds with `rpmbuild`, which wants the spec's build requirements. It reads no `build/hardware.env`.
+  payload's files, `grub-font-cell.py`, and `sp11.env`, `sp11-modem.env` and `sp11-lcd.env` written from
+  `sp11.conf`), renders the spec, builds the source RPM and rebuilds it in the target release's mock buildroot, as
+  Copr builds it; the spec generates the font and the compressed topology in `%build` (in 4.6 the board file too),
+  installs every file and runs the syntax checks in `%check`. Without mock on the host (the workflow's verify job, a
+  Fedora 45 container) step 30 builds with `rpmbuild`, which wants the spec's build requirements. It reads no
+  `build/hardware.env`.
 - 2026-12-01, 4.6: the mock build's two packages equal 4.5's, built from the staged tree, in every file (size,
   digest, mode, owner, link target), scriptlet, trigger and dependency; a build with `rpmbuild` in a Fedora 45
   container with the verify job's tools gave the same files and the same inputs hash. Step 30 takes 13 s with the
@@ -463,10 +483,11 @@ step 12 (Download step).
 
 ## Caches and build details
 
-- The support spec disables `__os_install_post`: `board.bin` (shipped up to 4.6) and the Qualcomm images
-  (before 4.0) are ELF files rpmbuild's brp scripts would rewrite.
+- The support spec sets `debug_package` to nil: its packages hold no binary, and rpm stops at an empty list of
+  debug sources.
 - Step 10 honours `FORCE=1` only for the dnf-downloaded cache `build/cache/rpm-deps/f<release>`; checksum-pinned
-  downloads are never re-fetched.
+  downloads are never re-fetched. It fetches Fedora's systemd source RPM, the boot stub's source (19 MB), on every
+  host, with or without a signing key: the download is small and its pin is checked.
 - Step 32 runs Fedora's `qcom-firmware-extract` (pinned in `sp11.conf` by URL and checksum) unmodified in
   bubblewrap. It stands in for what only the device has: the model from the SP11 kernel's device tree, `lsblk`
   with an NTFS partition, and `mount`, `umount`, `dislocker` and `dracut` as no-ops. The tool's `rpm` copies the
@@ -480,7 +501,8 @@ step 12 (Download step).
   from the DriverStore in every file (2026-12-02, 12 files); unpacking takes about 6 s. Step 10 does not fetch it:
   the verify job, which has no Windows either, takes a stand-in of the package.
 - Step 50 caches the extracted live image as `build/work/iso/live.erofs`, keyed to its source ISO by the
-  `live.erofs.source` stamp, and asserts the root's `VERSION_ID` equals `FEDORA_RELEASE`.
+  `live.erofs.source` stamp, and asserts the root's `VERSION_ID` equals `FEDORA_RELEASE`. The root itself is
+  extracted afresh on every run, so the result depends only on the inputs.
 - `fetch()` in `lib.sh` resumes into `DEST.part` across attempts; curl's own `--retry` restarts from byte zero and
   never gets a multi-GB ISO through a mirror that drops transfers.
 
@@ -494,6 +516,8 @@ step 12 (Download step).
   kernel's root needs about 40 GiB on the same disk, hence the 80 GiB check in step 00.
 - `00-setup-host.sh` installs every tool, even those the stock WSL image lacks; its checks before the install
   use none of them (the stock Fedora 45 WSL image has no gawk, 2026-11-04).
+- mock refuses an ordinary user outside the `mock` group. Step 00 adds the membership, which takes effect in a new
+  login (`wsl.exe --shutdown`, or `newgrp mock`); until then `lib.sh` runs mock through `sudo`.
 - A long build must outlive the Claude Code session that starts it: run it under `setsid nohup`, watch its log.
 
 ## Shell pitfalls
@@ -506,6 +530,15 @@ step 12 (Download step).
   full commit id or a ref, never an abbreviated id. A plain `git fetch` or `git submodule update --checkout` in
   `linux-sp11` pulls the fork's whole history for a commit it lacks (step 10 and `.gitmodules` keep that out).
 - `bash -n A B C` parses only `A`; syntax-check files one at a time.
+- `rpm2cpio` names the files `./usr/...`: `cpio -i` with a pattern that lacks the `./` extracts nothing and exits 0.
+- A directory made with `as_root` belongs to root: what the script's own shell writes (a redirect's log, a probe's
+  tree) goes into a directory the user made (steps 35 and 36).
+- In a chroot's tree, absolute link targets and users only the chroot knows resolve only inside it: test them with
+  the chroot's own tools (step 46).
+- `git apply` inside a git repository takes the patch's paths from the repository's top; step 48 takes the test
+  EDID out of its patch in a repository of its own.
+- `sh -c 'kill -0 ""'` exits 0 (bash as `sh`, 2026-12-03), `bash -c` exits 1: a unit's `ExecStop=` that waits on
+  `$MAINPID`, empty once the main process has ended, tests it for emptiness first.
 - `grep -v -q PATTERN FILE` cannot assert absence; use `! grep -q`.
 - `findmnt -R DIR` lists submounts only when DIR itself is a mount point; `mounts_under` in `lib.sh` matches the
   target prefix instead (steps 50 and 60 refuse to `rm -rf` a tree with mounts below it).

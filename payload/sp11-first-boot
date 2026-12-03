@@ -1,21 +1,14 @@
 #!/usr/bin/bash
-# One-shot finalizer for the installed system, run by sp11-first-boot.service (never on live media): applies the
-# installed kernel arguments and the GRUB policy, which Anaconda's last grub2-mkconfig drops, and rebuilds the
-# initramfs.
 set -eu
 . /etc/sp11/sp11.env
 state=/var/lib/sp11/first-boot.done
 
 grubby --update-kernel=ALL --args="$SP11_ARGS_INSTALLED" || :
 
-# /etc/default/grub policy: same helper as the kernel-install plugin.
 /usr/libexec/sp11/sp11-grub-defaults || :
 /usr/libexec/sp11/sp11-grub-modules || :
 grub2-mkconfig -o /boot/grub2/grub.cfg >/dev/null 2>&1 || :
 
-# Rebuild the running kernel's initramfs with this package's dracut policy (90-sp11.conf). An installation from
-# the SP11 media built it with that policy already; a system that got the package afterwards did not, and only
-# a run of Fedora's firmware tool or the next kernel would rebuild it.
 kver=$(uname -r)
 if [ -f "/boot/initramfs-$kver.img" ]; then
   dracut -f "/boot/initramfs-$kver.img" "$kver" >/dev/null 2>&1 || :

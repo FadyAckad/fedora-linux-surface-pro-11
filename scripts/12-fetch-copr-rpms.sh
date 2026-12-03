@@ -1,23 +1,9 @@
 #!/usr/bin/bash
-# Step 12: take from Copr the packages this checkout pins, so that the steps which build them find them in
-# build/rpms and only check them (docs/pipeline.md, Download step):
-#   the kernel's packages (step 20) and the support RPM's three (step 30), from the kernel's beta project, where every
-#   version is built first; the stable project's copies carry another signature, and the signed image is tied to
-#   the checksum of the beta project's kernel-core file
-#   the packages channel's: libssc, hexagonrpc and iio-sensor-proxy (step 45) and libdisplay-info (step 47), from
-#   its beta project
-#   on a host with the Secure Boot key (SECUREBOOT_KEY_DIR): the stub and the signed boot image of that kernel (step
-#   25); the image only when it records the inputs step 25 would build it from on this host, among them the unit's
-#   device tree and this host's certificate
-# A package build/rpms already holds in the pinned version stays; one Copr lacks is left to its step, which builds
-# it. The step only reads, through Copr's public API, the projects of the account COPR_OWNER (sp11.conf): it needs
-# no Copr account and no token. With FORCE=1, which makes the steps rebuild, it takes nothing.
 . "$(dirname "$0")/lib.sh"
 
 if [ "${FORCE:-0}" = 1 ]; then log "FORCE=1: nothing is taken from Copr"; exit 0; fi
 . "$(dirname "$0")/copr-lib.sh"
 
-## 1. The kernel
 have=1; for f in "${KERNEL_FILES[@]}"; do [ -s "$RPM_DIR/$f" ] || have=""; done
 if [ -n "$have" ]; then log "kernel $KVR: in $RPM_DIR"
 else
@@ -28,7 +14,6 @@ else
   else log "kernel $KVR: no finished build in $BETA; step 20 builds it"; fi
 fi
 
-## 2. The support RPM
 SVR=$(support_vr)
 SUPPORT_FILES=("sp11-surface-support-$SVR.fc$FEDORA_RELEASE.$FEDORA_ARCH.rpm"
                "sp11-surface-modem-$SVR.fc$FEDORA_RELEASE.$FEDORA_ARCH.rpm"
@@ -46,7 +31,6 @@ else
   else log "support $SVR: no finished build in $BETA; step 30 builds it"; fi
 fi
 
-## 3. The packages channel's (step 45 builds the chain again when one of its three is missing)
 for p in $PACKAGES; do
   have=1; for f in ${PACKAGE_FILES[$p]}; do [ -s "$RPM_DIR/$f" ] || have=""; done
   if [ -n "$have" ]; then log "$p ${PACKAGE_VR[$p]}: in $RPM_DIR"; continue; fi
@@ -57,7 +41,6 @@ for p in $PACKAGES; do
   else log "$p ${PACKAGE_VR[$p]}: no finished build in $PACKAGES_BETA; step $([ "$p" = libdisplay-info ] && echo 47 || echo 45) builds it"; fi
 done
 
-## 4. The Secure Boot stub and the signed boot image, where step 25 would build them
 CRT="$SECUREBOOT_KEY_DIR/sp11-mok.crt"
 if [ ! -s "$SECUREBOOT_KEY_DIR/sp11-mok.key" ] || [ ! -s "$CRT" ]; then
   log "no Secure Boot key in $SECUREBOOT_KEY_DIR: stub and signed boot image are not taken"

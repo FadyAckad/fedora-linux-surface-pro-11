@@ -78,8 +78,11 @@ in `docs/kernel-patches.md`. Before 2026-09-23 the project built ooaklee's v23 k
   accepted a hunk one line short that `git apply` refuses.
 - The build (step 20): `rpmbuild -bs` on the host with `dist .fc<n>` and `fedora <n>`, then `mock --rebuild` in the
   `MOCK_CONFIG` buildroot with `--uniqueext=sp11-kernel` (a root apart from steps 40 and 45) and `KERNEL_MOCK_OPTS`
-  (`--with baseonly`, `--without efiuki kmap doc headers cross_headers kabichk kabidwchk ynl`). Debuginfo stays on:
-  `--without debuginfo` sets `CONFIG_DEBUG_INFO_NONE`, and the configuration would not be Fedora's.
+  (`--with baseonly`, `--without efiuki kmap doc headers cross_headers kabichk kabidwchk ynl`);
+  `kernel-uki-dtbloader`, Workstation's own flavour, is still built. Debuginfo stays on: `--without debuginfo` sets
+  `CONFIG_DEBUG_INFO_NONE`, which also drops BTF and what is built on it (sched_ext, BPF qdiscs, io_uring's BPF
+  operations, BTF probe arguments), and the configuration would not be Fedora's. The `-debuginfo` packages stay in
+  mock's result directory: `mock_rebuild_family` does not copy them.
 
 ## Checks on the result
 
@@ -90,6 +93,15 @@ and disabled in the others; a driver for every enabled user of the RPMh power
 domains and the interconnect (`scripts/sync-state-drivers.py`); the configuration equal to the pinned stock
 `kernel-core` (`KERNEL_STOCK_CORE_RPM`; the source RPM's `kernel-aarch64-fedora.config` is only Kconfig's input)
 plus the `kernel-local` lines; the patch set's modules and parameters.
+
+- The touch controller is found by its compatible (`microsoft,mshw0485`): the node's path depends on the SoC's
+  dtsi (spi10 sits under the QUP wrapper, `/soc@0/geniqup@ac0000`).
+- In the configuration comparison only the build's identity and the values Kconfig derives from the buildroot's
+  toolchain may differ (`CONFIG_BUILD_SALT`, the `*_VERSION` and `*_VERSION_TEXT` values, the `CC_HAS_*`,
+  `CC_CAN_*`, `AS_HAS_*` and kin).
+- `sync-state-drivers.py` searches the decompressed zboot image for the compatibles of built-in drivers, as a
+  built-in driver may record no module alias. It parses the device tree blob itself, by the Devicetree
+  Specification's tokens (`BEGIN_NODE` 1, `END_NODE` 2, `PROP` 3, `NOP` 4, `END` 9, each padded to 4 bytes).
 
 ## Revisions
 
@@ -145,8 +157,10 @@ No listed feature uses the CDSP, but its fault showed that the boot votes were n
 - Reading the state: `/sys/bus/platform/drivers/{qcom-rpmhpd,qnoc-x1e80100}/*/state_synced` (0: still holding);
   `sp11-diag` lists the providers still waiting and, from their non-`active` links in `/sys/class/devlink/`, the
   devices they wait for. Whether a DSP is awake: a QMI ping over QRTR (the kernel-update skill's
-  `sp11-dsp-ping.py`; CDSP node 10, ADSP node 5). Forcing the sync: write `1` without a newline to `state_synced`;
-  the stuck CDSP answers at once.
+  `sp11-dsp-ping.py`; CDSP node 10, ADSP node 5, port 1, the test service 15 of `qrtr-lookup`), the kernel's
+  `samples/qmi` ping (message 0x20, the 4-byte `ping` in TLV 0x01); any reply shows the DSP awake, one that cannot
+  wake answers nothing. Forcing the sync: write `1` without a newline to `state_synced`; the stuck CDSP answers at
+  once.
 - The fix: `kernel-local` enables the video clock controller's driver, and patch 0083 disables the crypto engine's
   node in the Denali tree, since 7.3 marks its driver `BROKEN` (`df373d39c6f0`: the engine is shared with the secure
   world and the driver races with it). A disabled node is no user of the interconnect and casts no vote; on 7.2 the

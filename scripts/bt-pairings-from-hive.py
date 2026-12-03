@@ -42,7 +42,7 @@ def child(h, node, name):
 def value(h, node, name):
     for v in h.node_values(node):
         if h.value_key(v).lower() == name.lower():
-            return h.value_value(v)  # (type, bytes)
+            return h.value_value(v)
     return None
 
 
@@ -59,7 +59,7 @@ def as_hex(tb):
 def find_keys_node(h):
     root = h.root()
     names = [h.node_name(c) for c in h.node_children(root)]
-    if child(h, root, "Select") is not None:  # full SYSTEM hive
+    if child(h, root, "Select") is not None:
         sel = value(h, child(h, root, "Select"), "Current")
         cs = child(h, root, "ControlSet%03d" % as_int(sel))
         node = cs
@@ -68,15 +68,14 @@ def find_keys_node(h):
             if node is None:
                 sys.exit("hive has no %s under ControlSet%03d" % (part, as_int(sel)))
         return node
-    if child(h, root, "Keys") is not None:  # Parameters hive
+    if child(h, root, "Keys") is not None:
         return child(h, root, "Keys")
-    if any(ESP_MAC.match(n.lower()) for n in names):  # Keys hive itself
+    if any(ESP_MAC.match(n.lower()) for n in names):
         return root
     sys.exit("unrecognised hive layout; top-level keys: %s" % ", ".join(names))
 
 
 def address_type(win_type, mac):
-    # Windows: 0 public, 1 random. Sanity-check random against the static-address bit pattern.
     if win_type == 0:
         return "public"
     first = int(mac.split(":")[0], 16)
@@ -84,7 +83,6 @@ def address_type(win_type, mac):
 
 
 def device_info(h, node, mac, meta):
-    """Build one BlueZ info file from a Windows LE bond subkey."""
     ltk = value(h, node, "LTK")
     if ltk is None:
         return None
@@ -94,11 +92,9 @@ def device_info(h, node, mac, meta):
     rand = as_int(value(h, node, "ERand")) or 0
     enc = as_int(value(h, node, "KeyLength")) or 16
     irk = value(h, node, "IRK")
-    # Windows stores the *requested* AuthReq, so its SC bit does not prove the negotiated method.
-    # Secure Connections always yields EDIV = Rand = 0; legacy pairing never does.
     sc = ediv == 0 and rand == 0
     mitm = bool(authreq & AUTHREQ_MITM)
-    key_type = (2 if sc else 0) + (1 if mitm else 0)  # BlueZ Authenticated = MGMT LTK type
+    key_type = (2 if sc else 0) + (1 if mitm else 0)
     lines = ["[General]"]
     if meta.get("name"):
         lines.append("Name=%s" % meta["name"])
@@ -172,7 +168,7 @@ def main():
         adapter = fmt_mac(aname)
         if args.adapter and adapter != args.adapter.upper():
             continue
-        for dnode in h.node_children(anode):  # LE bonds are subkeys named by device address
+        for dnode in h.node_children(anode):
             dname = h.node_name(dnode).lower()
             if not ESP_MAC.match(dname):
                 continue

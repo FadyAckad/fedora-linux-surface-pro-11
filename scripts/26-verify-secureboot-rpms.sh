@@ -1,13 +1,4 @@
 #!/usr/bin/bash
-# Step 26: prove the Secure Boot add-on of step 25 and the support RPM's sp11-secureboot work together on an
-# installed system (docs/secure-boot.md), before either reaches the device: the support RPM, then the kernel
-# packages and the add-on in one transaction, as `dnf install` does (the kernel-install plugin copies the signed
-# image and the initramfs to the ESP and writes the entries and the menu); a changed initramfs carried over by
-# the next sync; the add-on erased and installed on its own; the kernel's removal.
-# Runs in an overlay of the extracted live root with a real ext4 /boot, as step 36 does, and a real FAT
-# filesystem on /boot/efi (the tool acts only on a mounted ESP). The live root must carry another kernel than
-# the one under test. Without an add-on for KERNEL_ABI (no signing key, or step 25 not run) there is nothing
-# to verify, and the step says so.
 . "$(dirname "$0")/lib.sh"
 load_hardware
 
@@ -40,7 +31,7 @@ PREV_ABI=$(as_root rpm --root "$BASE" -ql "$PREV_NVR" | sed -n 's|^/usr/lib/modu
 NEW_NVRS=(); for r in "${KRPMS[@]}"; do NEW_NVRS+=("$(basename "$r" .rpm)"); done
 ADDON_NVR=$(basename "$ADDON" .rpm)
 MID=0123456789abcdef0123456789abcdef
-ID="k$(printf '%s' "$KERNEL_ABI" | sha256sum | cut -c1-7)"          # the tool's 8.3 name for this kernel's copies
+ID="k$(printf '%s' "$KERNEL_ABI" | sha256sum | cut -c1-7)"
 SUB=$SECUREBOOT_ESP_DIR
 
 T="$WORK_DIR/verify-secureboot"; M="$T/merged"; LOOP=""; ELOOP=""
@@ -72,7 +63,6 @@ as_root cp -a "$M/boot" "$M/boot.orig"
 LOOP=$(as_root losetup -f --show "$T/upper/boot.img") || die "losetup failed"
 as_root mount "$LOOP" "$M/boot"
 as_root cp -a "$M/boot.orig/." "$M/boot/"
-# The ESP: 384 MiB hold the image and two initramfs sizes with the tool's margin; mounted as Fedora mounts it.
 truncate -s 384M "$T/esp.img"
 mkfs.vfat -F 32 -n SP11ESP "$T/esp.img" >/dev/null || die "mkfs.vfat failed"
 ELOOP=$(as_root losetup -f --show "$T/esp.img") || die "losetup failed for the ESP"
@@ -100,8 +90,6 @@ STUB
 as_root chmod 0755 "$M/usr/bin/grub2-probe" "$M/usr/bin/grub2-mkrelpath"
 as_root cp "${KRPMS[@]}" "$SRPM" "$ADDON" "$M/tmp/"
 
-## 1. An installed system before the update, as in step 36: a machine id, Anaconda's /etc/kernel/cmdline, the
-##    previous kernel's boot entry; then the support RPM under test, which brings the tool and the plugin.
 echo "$MID" | as_root tee "$M/etc/machine-id" >/dev/null
 printf 'root=UUID=0000-test ro rd.luks.uuid=luks-0000-test rhgb quiet clk_ignore_unused pd_ignore_unused\n' \
   | as_root tee "$M/etc/kernel/cmdline" >/dev/null
@@ -128,8 +116,6 @@ check as_root grep -qxF 'if [ "${lockdown}" = "y" -a -f ${config_directory}/sp11
 check as_root test ! -e "$M/boot/grub2/sp11-secureboot.cfg"
 check as_root test ! -e "$M/boot/efi/$SUB"
 
-## 2. The kernel and its add-on in one transaction: kernel-core's %posttrans runs kernel-install, whose plugins
-##    end with 96-sp11-secureboot.install.
 log "--- rpm -i ${NEW_NVRS[*]} $ADDON_NVR with scriptlets, one transaction"
 in_root /usr/bin/rpm -i --define '_pkgverify_level none' "${KRPMS[@]/#*\///tmp/}" "/tmp/${ADDON##*/}" >"$T/rpm-kernel.log" 2>&1 \
   || { cat "$T/rpm-kernel.log" >&2; die "rpm -i of the kernel packages and the add-on failed in the chroot"; }
@@ -140,7 +126,7 @@ MENU="$M/boot/grub2/sp11-secureboot-menu.cfg"
 THEME="$M/boot/grub2/themes/sp11-secureboot"
 E="$M/boot/efi/$SUB"
 IMAGE="$M/usr/lib/modules/$KERNEL_ABI/sp11-secureboot.efi"
-assert_ready() {  # the copies, the entries, the menu and its theme of the kernel under test
+assert_ready() {
   local what=$1 opts
   log "$what: the copies on the ESP, the entries and the menu"
   check as_root cmp -s "$IMAGE" "$E/$ID.efi"
@@ -151,7 +137,6 @@ assert_ready() {  # the copies, the entries, the menu and its theme of the kerne
   check as_root grep -qxF "  chainloader (\$sp11esp)/$SUB/$ID.efi $opts sp11_initrd=/$SUB/$ID.img" "$CFG"
   check as_root grep -qxF 'set blsdir="/grub2/fonts"' "$CFG"
   check as_root test -d "$M/boot/grub2/fonts"
-  # The root has no Windows: the menu holds the signed entry and the firmware entry, each with its image.
   check as_root grep -qF -- "--class sp11-menu-1 --class fedora --class gnu-linux --class gnu --class os --unrestricted --id 'sp11-sb-$KERNEL_ABI' {" "$MENU"
   check as_root grep -qF -- "menuentry 'UEFI Firmware Settings' --class sp11-menu-2 " "$MENU"
   check as_root sh -c "[ \"\$(ls '$THEME/icons' | tr '\n' ' ')\" = 'sp11-menu-1.png sp11-menu-2.png ' ]"
@@ -176,15 +161,12 @@ as_root cat "$CFG" | sed 's/^/    /' >&2
 for a in $SP11_ARGS_INSTALLED; do check as_root grep -q "^  chainloader .*\b$a\b" "$CFG"; done
 log "  ESP use of $KERNEL_ABI: $(as_root sh -c "du -csh '$E'/* | tail -1 | cut -f1")"
 
-## 3. What changes without kernel-install, such as a rebuilt initramfs: the unit's next sync carries it over.
 log "--- a changed initramfs"
 printf 'rebuilt' | as_root tee -a "$M/boot/initramfs-$KERNEL_ABI.img" >/dev/null
 check as_root sh -c "chroot '$M' /usr/libexec/sp11/sp11-secureboot status | grep -qF 'NOT current (run sync)'"
 check in_root /usr/libexec/sp11/sp11-secureboot sync
 assert_ready "after the sync"
 
-## 4. The add-on on its own: erased, its copies and the entry go; installed for a kernel that is already there,
-##    its scriptlet brings them back.
 log "--- rpm -e $ADDON_NVR, then rpm -i of it alone"
 in_root /usr/bin/rpm -e "$ADDON_NVR" >"$T/rpm-addon-erase.log" 2>&1 || { cat "$T/rpm-addon-erase.log" >&2; die "rpm -e of the add-on failed"; }
 assert_gone "after the add-on's removal"
@@ -193,7 +175,6 @@ in_root /usr/bin/rpm -i --define '_pkgverify_level none' "/tmp/${ADDON##*/}" >"$
   || { cat "$T/rpm-addon.log" >&2; die "rpm -i of the add-on failed in the chroot"; }
 assert_ready "after the add-on's own install"
 
-## 5. The way back: the kernel and its add-on erased together leave nothing behind
 log "--- rpm -e ${NEW_NVRS[*]} $ADDON_NVR"
 in_root /usr/bin/rpm -e "${NEW_NVRS[@]}" "$ADDON_NVR" >"$T/rpm-erase.log" 2>&1 || { cat "$T/rpm-erase.log" >&2; die "rpm -e of the kernel packages and the add-on failed"; }
 assert_gone "after the kernel's removal"

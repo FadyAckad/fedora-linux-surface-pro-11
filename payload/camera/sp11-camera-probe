@@ -22,11 +22,6 @@ import sys
 import tempfile
 
 CAMERAS = {
-    # sensor entity prefix, CSIPHY, media bus code, size, V4L2 pixel format, Bayer order, black level (10 bit),
-    # analogue gain codes (the IMX681's gain is 1024 / (1024 - code), the OV13858's code / 128): the three of the
-    # level table, the ladder --frame-length picks its gain from, the steps of --gain-range; the frame lengths
-    # --frame-length tries besides the default (half as long again and twice the default of kernel revision 8 and
-    # later: 3554 lines on the IMX681, 3214 on the OV13858)
     'front': dict(sensor='imx681', csiphy='msm_csiphy2', code='SRGGB10_1X10', size=(3840, 2640), pixfmt='pRAA',
                   order='RGGB', black=64, gains=[('1x', 0), ('4x', 768), ('16x', 960)],
                   ladder=[('1x', 0), ('2x', 512), ('4x', 768), ('8x', 896), ('16x', 960)],
@@ -38,8 +33,8 @@ CAMERAS = {
                  steps=[('4x', 512), ('8x', 1024), ('15.5x', 1984), ('31x', 3968), ('64x', 8191)],
                  lengths=[4821, 6428], gain=lambda code: code / 128),
 }
-FRAMES = 6          # frames per setting; the last one is measured
-ROW_STEP = 8        # measure every 8th pair of rows (a quarter of a million pixels or more per channel)
+FRAMES = 6
+ROW_STEP = 8
 
 
 def run(cmd, timeout=30):
@@ -58,7 +53,6 @@ def media_device():
 
 
 def controls(subdev):
-    """name -> (min, max, default, value) of the integer controls of a subdevice."""
     ctrls = {}
     for line in run(['v4l2-ctl', '-d', subdev, '--list-ctrls']).splitlines():
         m = re.match(r'\s*(\w+) 0x[0-9a-f]+ \(int(?:64)?\)\s*: min=(-?\d+) max=(-?\d+) step=\d+ default=(-?\d+) '
@@ -69,7 +63,6 @@ def controls(subdev):
 
 
 def levels(path, cam, stride, fsize):
-    """Per-channel histograms of the last frame in path, from the high byte of each packed RAW10 pixel."""
     w, h = cam['size']
     size = os.path.getsize(path)
     n = size // fsize
@@ -84,8 +77,8 @@ def levels(path, cam, stride, fsize):
     for y in range(0, h - 1, 2 * ROW_STEP):
         for parity in (0, 1):
             row = frame[(y + parity) * stride:(y + parity) * stride + used]
-            even = row[0::5] + row[2::5]        # pixels 0 and 2 of each group of four
-            odd = row[1::5] + row[3::5]         # pixels 1 and 3
+            even = row[0::5] + row[2::5]
+            odd = row[1::5] + row[3::5]
             hist[names[parity][0]].update(even)
             hist[names[parity][1]].update(odd)
     return hist, n
@@ -101,7 +94,6 @@ def stats(counter):
             if acc >= p * total:
                 return v
         return 255
-    # high byte x 4 + 1.5 (the mean of the two low bits we do not read): 10-bit units
     to10 = lambda v: v * 4 + 1.5
     return dict(mean=to10(mean), p1=to10(pct(0.01)), p50=to10(pct(0.50)), p99=to10(pct(0.99)),
                 clip=100.0 * counter.get(255, 0) / total)
@@ -113,8 +105,6 @@ class Probe:
         self.stride, self.fsize, self.tmp = stride, fsize, tmp
 
     def capture(self, *settings):
-        """Applies each group of controls with its own v4l2-ctl call, in order, captures FRAMES frames and returns
-        the per-channel statistics of the last one (the green channels together as 'G'), or None and why not."""
         for group in settings:
             run(['v4l2-ctl', '-d', self.subdev, '--set-ctrl=' + ','.join(group)])
         path = os.path.join(self.tmp, 'frames.raw')
@@ -135,7 +125,6 @@ class Probe:
         return st, None
 
     def frame_rate(self, count=60):
-        """The frame rate v4l2-ctl reports last over count frames that are not written anywhere, or None."""
         try:
             r = subprocess.run(['v4l2-ctl', '-d', self.video, '--stream-mmap=4', f'--stream-count={count}'],
                                capture_output=True, text=True, timeout=30)
@@ -146,7 +135,6 @@ class Probe:
 
 
 def levels_mode(probe, ctrls, dark):
-    """The level table: exposure and gain settings at the default blanking."""
     cam = probe.cam
     exp_min, exp_max = ctrls['exposure'][0], ctrls['exposure'][1]
     fixed = []
@@ -174,14 +162,12 @@ def levels_mode(probe, ctrls, dark):
               ' '.join(f"{st[c]['mean']:6.1f}" for c in ('R', 'Gr', 'Gb', 'B')) +
               f" | {g['p1']:6.1f} {g['p50']:6.1f} {g['p99']:6.1f} {g['clip']:8.2f}")
     if not dark:
-        # The frame rate at the last setting.
         fps = probe.frame_rate()
         print(f"frame rate: {f'{fps:.2f} fps' if fps is not None else 'not reported'}")
 
     black = cam['black']
 
     def ratio(num, den):
-        # Signal above the black level; a setting with clipped green pixels gives no ratio.
         if results[num][1] > 1 or results[den][1] > 1:
             return 'clipped'
         d = results[den][0] - black
@@ -196,10 +182,6 @@ def levels_mode(probe, ctrls, dark):
 
 
 def frame_length_mode(probe, ctrls):
-    """Lengthens the frame through the vertical blanking, the exposure at its maximum for each length: a sensor that
-    takes the frame length the driver writes slows down in proportion and collects light in proportion. A sensor
-    that stretches its frame for a long exposure slows down too, so the frame rate is also read at a short exposure,
-    where only a frame length the sensor takes can slow it."""
     cam = probe.cam
     if 'vertical_blanking' not in ctrls:
         sys.exit('the sensor has no vertical_blanking control')
@@ -210,13 +192,11 @@ def frame_length_mode(probe, ctrls):
     fixed = [f"digital_gain={ctrls['digital_gain'][2]}"] if 'digital_gain' in ctrls else []
 
     def at(length, gain_code):
-        # The blanking first, so that the driver widens the exposure range; then the exposure at its new maximum.
         run(['v4l2-ctl', '-d', probe.subdev, f'--set-ctrl=vertical_blanking={length - h}'])
         exp = controls(probe.subdev)['exposure'][1]
         st, why = probe.capture([f'exposure={exp}', f'analogue_gain={gain_code}'] + fixed)
         return exp, st, why
 
-    # The gain: the lowest step of the ladder at which the longest frame shows a clear level without clipping.
     gname, gcode = cam['ladder'][0]
     for name, code in cam['ladder']:
         _, st, why = at(max(lengths), code)
@@ -228,7 +208,6 @@ def frame_length_mode(probe, ctrls):
         if st['G']['p99'] >= 300:
             break
     print(f"gain {gname} (the longest frame at full exposure stays below clipping there, if the scene allows)")
-    # A quarter of the default frame's longest exposure: well inside any frame, so the exposure stretches none.
     short = max(ctrls['exposure'][0], ctrls['exposure'][1] // 4)
     print(f"{'frame':>6} {'blanking':>8} {'exposure':>8} | {'G mean':>7} {'G p99':>6} {'G clip %':>8} | "
           f"{'fps':>6} {'fps at ' + str(short):>12} {'fps if':>7}")
@@ -265,8 +244,6 @@ def frame_length_mode(probe, ctrls):
 
 
 def gain_range_mode(probe, ctrls):
-    """Steps the analogue gain at one exposure, chosen so that the highest step does not clip: a sensor that applies
-    a gain raises the level in proportion."""
     cam = probe.cam
     black = cam['black']
     exp_min, exp_max = ctrls['exposure'][0], ctrls['exposure'][1]
@@ -347,7 +324,6 @@ def main():
 
     ctrls = controls(subdev)
     if 'vertical_blanking' in ctrls and ctrls['vertical_blanking'][3] != ctrls['vertical_blanking'][2]:
-        # An interrupted run left the blanking changed: the exposure range follows it, so reset it first.
         run(['v4l2-ctl', '-d', subdev, f"--set-ctrl=vertical_blanking={ctrls['vertical_blanking'][2]}"])
         ctrls = controls(subdev)
     exp_min, exp_max = ctrls['exposure'][0], ctrls['exposure'][1]
@@ -366,8 +342,6 @@ def main():
             levels_mode(probe, ctrls, mode == '--dark')
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
-        # The blanking first (it narrows the exposure range again), then the exposure and the gain: libcamera
-        # starts from the values it finds and does not set the blanking itself.
         for name in ('vertical_blanking', 'exposure', 'analogue_gain'):
             if name in ctrls:
                 subprocess.run(['v4l2-ctl', '-d', subdev, f'--set-ctrl={name}={ctrls[name][2]}'],

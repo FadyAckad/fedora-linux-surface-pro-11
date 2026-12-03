@@ -1,8 +1,4 @@
 #!/usr/bin/python3
-# Ask a DSP's QMI test service for a ping over QRTR. Any reply shows the DSP is awake and answering; a DSP that
-# cannot wake up answers nothing. Usage: python3 sp11-dsp-ping.py [node] [port]
-#   CDSP: node 10, port 1 (the default); ADSP: node 5, port 1 (`qrtr-lookup`: service 15 "Test service").
-# The request is the kernel's samples/qmi test ping: message 0x20 with the 4-byte "ping" in TLV 0x01.
 import socket
 import struct
 import sys
@@ -31,7 +27,7 @@ except OSError as err:
 msg_type, txn, msg_id, length = struct.unpack_from('<BHHH', reply)
 result = ''
 offset = 7
-while offset + 3 <= len(reply):                     # TLVs: type (1), length (2), value
+while offset + 3 <= len(reply):
     t, n = struct.unpack_from('<BH', reply, offset)
     value = reply[offset + 3:offset + 3 + n]
     if t == 0x02 and n >= 4:

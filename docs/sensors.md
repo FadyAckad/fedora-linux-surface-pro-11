@@ -108,13 +108,26 @@ the dated history is at the end. Tablet mode and auto-rotation: `docs/tablet-mod
   `fremove`, `ftrunc`, `frename`), answers unsupported requests with `AEE_EUNSUPPORTED` instead of quitting,
   fetches input buffers over 256 bytes with `adsp_listener_get_in_bufs2`, and maps the persist tree (Stack).
 - The spec builds with `-Dhexagonrpcd_verbose=true`, runs upstream's unit tests, moves the units meson puts under
-  `/usr/lib64`, and adds the `fastrpc` sysusers entry and a `GROUP=fastrpc, MODE=0660` rule for `fastrpc-*`.
+  `/usr/lib64`, and adds the `fastrpc` sysusers entry and a `GROUP=fastrpc, MODE=0660` rule for `fastrpc-*`:
+  upstream's units run the daemon as `User=fastrpc`, and the DSPs' FastRPC nodes, misc devices, are root's only by
+  default.
+- The verbose build logs every request the DSP makes, the only view into the sensor framework's start-up
+  (`sp11-sensors-check` reads those lines). Two of the unit tests compile the files the fork changes (`iobuffer.c`;
+  `hexagonfs.c` and `hexagonfs_mapped.c`), so a regression fails the build instead of reaching the DSP.
+- `sscregistrygen`, which generates registry files from the JSON sensor configuration, is built only with json-c
+  (optional in `tools/meson.build`) and not installed upstream; the package ships it, and step 46 checks it. The
+  fork installs no headers, so the spec drops the `libhexagonrpc.so` link.
+- From release 8 the daemon maps the persist tree only when `<dir>/sensors/persist/registry` itself exists, not
+  just its parent: a persist directory without one would hide the packaged registry behind a directory nothing
+  creates at run time.
 
 ### libssc
 
 - `libssc` 0.4.4+ provides `libssc.so.2`, pinned by `LIBSSC_COMMIT` (Codeberg serves a shallow fetch only by the
-  full hash). The QMI mock server is built unconditionally (hence `python3-devel`, `protobuf-compiler` and
-  `protobuf-c-compiler` as build dependencies) and deleted by the spec.
+  full hash): upstream's 54dd13e of 2026-09-09, 0.4.4 with fixes not yet released, among them the `GError` of the
+  sensor open and close callbacks passed on, where 0.4.4 returned `FALSE` with a `NULL` error.
+- `protoc` with its `protoc-gen-c` plugin generates the library's message code. The QMI mock server, Python with
+  its own `protoc` output, is built unconditionally (hence `python3-devel`) and deleted by the spec.
 - Release 3 adds the three patches of `payload/sensors/libssc/` (Known issues): step 45 copies them into the source
   RPM and the spec applies them with `%autosetup -p1`. `LIBSSC_RPM_RELEASE` rises for a change to the spec or the
   patches; upstream main is still at the pinned commit.
@@ -138,6 +151,9 @@ the dated history is at the end. Tablet mode and auto-rotation: `docs/tablet-mod
   DT without `-R` (`/usr/share/qcom/<qcom,SOC>/<first word of model>/<device>`): the DriverStore package with its
   control files converted to LF, the unit's registry of 343 entries, the two parent-directory files and the 6
   calibration overrides (Inputs from Windows).
+- It requires `hexagonrpc` 0.5.0-3 or later, which serves the framework's registry writes, large ones included,
+  and its temporary file next to the registry, and `iio-sensor-proxy` 3.9-3.sp11.2 or later, which stops its
+  sensors across a system sleep; the policy module's logind rules serve that pause.
 - The LCD model's package uses the same directory. The daemon runs with `-R /var/lib/sp11/hexagonrpc`, whose links
   the package renders at build time, so the name is never looked up; from the LCD tree the daemon would derive
   `/usr/share/qcom/x1p64100/Microsoft/denali-lcd`, its first `qcom,` compatible naming the chip.

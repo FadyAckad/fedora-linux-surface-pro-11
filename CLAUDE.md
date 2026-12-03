@@ -86,6 +86,9 @@ Rationale and the enforcement (content pins and input hashes since 2026-09-22) i
 - The notes' conventions (what a note holds, the 116-column wrap, plain backticked paths in the notes and markdown
   links in the guides, the section names other files cite) are in `docs/README.md`; keep its index accurate when
   a document changes. Never `@path` imports: Claude Code inlines them into every session.
+- No comments in code: a reason goes into its note, a workaround into an issue.
+  `.claude/skills/sp11-docs/validate.py` holds each file's comment lines to `comments-baseline.tsv` beside it, which
+  may only go down (`docs/README.md`, Conventions).
 
 ## References
 

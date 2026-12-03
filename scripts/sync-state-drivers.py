@@ -1,18 +1,4 @@
 #!/usr/bin/python3
-"""List the enabled users of the RPMh power domains and of the interconnect that no driver of a kernel matches.
-
-Until every enabled user of such a provider has its driver bound, the provider never reaches sync_state and Linux
-keeps its boot-time maximum votes on every rail and bus it touched, sleep votes included. Fedora's kernel neither
-forces nor reports that (DRIVER_DEFERRED_PROBE_TIMEOUT=-1), and under the held rail votes the Surface Pro 11's CDSP
-never wakes from its first sleep. Step 20 runs this on the built packages.
-
-Usage: sync-state-drivers.py DTB VMLINUZ ALIAS_FILE...
-  DTB         the device tree the machine boots with
-  VMLINUZ     the kernel's EFI zboot image: a built-in driver may record no module alias, so the compatible strings
-              of built-in drivers are searched in the decompressed kernel image
-  ALIAS_FILE  modules.alias (from depmod) and modules.builtin.modinfo
-Prints one line per user without a driver (node, compatibles, providers) and exits 1 if there is one.
-"""
 import re
 import struct
 import subprocess
@@ -26,8 +12,6 @@ zoff, zsize = struct.unpack_from('<II', zboot, 8)
 tool = {b'zstd': ['zstd', '-dc'], b'gzip': ['gzip', '-dc']}[zboot[24:32].split(b'\0')[0]]
 image = subprocess.run(tool, input=zboot[zoff:zoff + zsize], capture_output=True, check=True).stdout
 
-# The flattened device tree: tokens BEGIN_NODE (1, name), END_NODE (2), PROP (3, length, name offset, value),
-# NOP (4), END (9), each padded to 4 bytes.
 magic, _, off_struct, off_strings = struct.unpack_from('>IIII', dtb)
 if magic != 0xd00dfeed:
     sys.exit(f'{sys.argv[1]}: not a DTB')
@@ -72,7 +56,6 @@ def enabled(path):
 
 
 def targets(value, cells):
-    """The nodes a phandle-with-arguments list points at; each provider's #cells gives its argument count."""
     out, cellv = [], u32s(value)
     while cellv:
         target = phandles[cellv[0]]

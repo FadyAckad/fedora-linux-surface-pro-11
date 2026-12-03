@@ -1,14 +1,4 @@
 #!/usr/bin/bash
-# Step 48: prove the libdisplay-info RPM (scripts/47) replaces Fedora's build in the live root the way
-# `dnf install` does on an installed system, does what it is built for, and can be taken back out. Runs in an
-# overlay of the extracted live root, so the cached root is never modified.
-#   - Fedora's build goes in first, whatever the root carries: with it, the library's high-level lookups (the ones
-#     mutter decides HDR by) find no HDR in the EDID of upstream's test panel, whose HDR data sits in its DisplayID
-#     v2 extension as the Surface Pro 11 panel's does
-#   - the rebuild goes on top with scriptlets: everything that links against the library resolves its symbols, the
-#     compositor starts, and the same lookups now report static metadata type 1, PQ and BT.2020 RGB
-#   - Fedora's build goes back over it
-# What only the device can show (the HDR switch in GNOME, the picture) is not covered: docs/verified.md.
 . "$(dirname "$0")/lib.sh"
 require_cmd rpm findmnt git readelf
 
@@ -30,7 +20,6 @@ fail=0
 check() { if "$@" >/dev/null 2>&1; then log "  ok: $*"; else warn "  FAIL: $*"; fail=1; fi; }
 inroot() { as_root chroot "$M" "$@"; }
 teardown() {
-  # A cgroup submount under the bound /sys can refuse a recursive unmount; detach lazily rather than leave it.
   for m in dev proc sys; do as_root umount -R "$M/$m" 2>/dev/null || as_root umount -lR "$M/$m" 2>/dev/null || true; done
   as_root umount "$M" 2>/dev/null || as_root umount -l "$M" 2>/dev/null || true
   if [ -z "$(mounts_under "$T")" ]; then as_root rm -rf --one-file-system "$T"; else
@@ -40,8 +29,6 @@ teardown() {
 trap teardown EXIT
 teardown
 
-# The EDID of upstream's test panel, out of the patch that adds the test (a git binary patch; a repository of its
-# own, so the patch's paths are taken from its top).
 mkdir -p "$E" && git -C "$E" init -q || die "cannot initialize $E"
 git -C "$E" apply --include='test/data/asus-ux3405.edid' "$TEST_PATCH" || die "cannot take the test EDID out of $(basename "$TEST_PATCH")"
 EDID="$E/test/data/asus-ux3405.edid"
@@ -54,8 +41,6 @@ as_root install -d "$M/tmp/ldi"
 as_root cp "$RPM" "$STOCK" "$EDID" "$M/tmp/ldi/"
 NEW_IN="/tmp/ldi/$(basename "$RPM")"; OLD_IN="/tmp/ldi/$(basename "$STOCK")"
 
-# The two lookups mutter decides HDR by (its src/backends/edid-parse.c), through the root's own Python: the HDR
-# static metadata (type 1, PQ) and the supported signal colorimetry (BT.2020 RGB) of the test panel.
 as_root tee "$M/tmp/ldi/hdr-lookup.py" >/dev/null <<'EOF'
 import ctypes, sys
 lib = ctypes.CDLL(sys.argv[1])
@@ -84,8 +69,6 @@ lookup() { inroot /usr/bin/python3 /tmp/ldi/hdr-lookup.py "$SONAME" /tmp/ldi/asu
 have_python=1
 as_root test -x "$M/usr/bin/python3" || { have_python=0; warn "  no python3 in this root; the HDR lookups are not exercised"; }
 
-# Every installed file that links against the library, by the packages that require its soname. readelf is the
-# host's: a live root need not carry binutils.
 users() {
   local pkgs
   pkgs=$(inroot /usr/bin/rpm -q --whatrequires "$SONAME()(64bit)" --qf '%{NAME}\n' 2>/dev/null | sort -u | tr '\n' ' ' || true)
@@ -98,7 +81,7 @@ users() {
     done; true' sh "$M" "$SONAME"
 }
 unresolved() { local f; for f in "$@"; do inroot /usr/bin/ldd -r "$f" 2>&1 | grep -E 'undefined symbol|not found' | sed "s|^|$f: |" || true; done; }
-compositors() {  # the root's compositor has to start with every symbol bound up front
+compositors() {
   local c
   for c in /usr/bin/mutter /usr/bin/kwin_wayland; do
     as_root test -x "$M$c" || continue
@@ -106,7 +89,6 @@ compositors() {  # the root's compositor has to start with every symbol bound up
   done
 }
 
-## 1. Fedora's build, whatever the root carries: the state every installation starts from.
 log "--- Fedora's build: $NVR_OLD"
 inroot /usr/bin/rpm -U --oldpackage --replacepkgs --define '_pkgverify_level none' "$OLD_IN" || die "rpm -U of Fedora's libdisplay-info failed in the chroot"
 check test "$(inroot /usr/bin/rpm -q libdisplay-info)" = "$NVR_OLD"
@@ -118,13 +100,9 @@ check test -z "$(unresolved "${USERS[@]}")"
 compositors
 if [ "$have_python" = 1 ]; then
   log "  HDR lookups with Fedora's build: $(lookup)"
-  # The case the rebuild exists for: Fedora's build must not see the panel's HDR data, or the check below proves
-  # nothing.
   check test "$(lookup)" = "type1=0 pq=0 bt2020_rgb=0"
 fi
 
-## 2. The rebuild on top, as `dnf install ./libdisplay-info-*.rpm` does: the dependency check, then the transaction
-##    with scriptlets.
 log "--- the rebuild: $NVR_NEW"
 inroot /usr/bin/rpm -U --test --define '_pkgverify_level none' "$NEW_IN" || die "the libdisplay-info RPM has unmet dependencies in the live root (see above)"
 inroot /usr/bin/rpm -U --define '_pkgverify_level none' "$NEW_IN" || die "rpm -U of the libdisplay-info RPM failed in the chroot"
@@ -139,7 +117,6 @@ if [ "$have_python" = 1 ]; then
   check test "$(lookup)" = "type1=1 pq=1 bt2020_rgb=1"
 fi
 
-## 3. The way back: Fedora's build over the rebuild, as `dnf downgrade libdisplay-info` does.
 log "--- the way back: $NVR_OLD"
 inroot /usr/bin/rpm -U --oldpackage --define '_pkgverify_level none' "$OLD_IN" || die "rpm -U --oldpackage of Fedora's libdisplay-info failed in the chroot"
 check test "$(inroot /usr/bin/rpm -q libdisplay-info)" = "$NVR_OLD"

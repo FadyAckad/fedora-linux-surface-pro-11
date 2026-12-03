@@ -1,9 +1,4 @@
 #!/usr/bin/bash
-# Import Bluetooth pairings exported from Windows into BlueZ on this Fedora system.
-# Usage: sudo sp11-bt-import-pairings [--from DIR]
-# DIR holds <ADAPTER>/<DEVICE>/info directories as produced by scripts/70-export-bt-pairings.sh
-# (default: the current directory, e.g. where sp11-bt-pairings.tar.gz was extracted).
-# Existing device directories are backed up under /var/lib/sp11/.
 set -euo pipefail
 here=$PWD
 [ "$(id -u)" -eq 0 ] || { echo "run as root" >&2; exit 1; }
@@ -19,7 +14,6 @@ infos=("$here"/*:*:*:*:*:*/*:*:*:*:*:*/info)
 [ ${#infos[@]} -gt 0 ] || { echo "no <ADAPTER>/<DEVICE>/info files under $here (use --from DIR)" >&2; exit 1; }
 
 backup=/var/lib/sp11/bluetooth-backup-$(date +%Y%m%d-%H%M%S)
-# BlueZ reads info files only at startup, so stop it while replacing them.
 running=0
 if systemctl is-active --quiet bluetooth.service; then
   running=1

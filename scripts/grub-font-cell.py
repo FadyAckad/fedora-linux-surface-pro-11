@@ -27,9 +27,6 @@ font = open(path, 'rb').read()
 if font[:12] != b'FILE\0\0\0\4PFF2':
     sys.exit(f'{path}: not a PF2 font')
 
-# Sections: a 4-byte name, a 4-byte big-endian length, the body. CHIX holds 9 bytes per glyph (code point, flags,
-# file offset); a glyph is width, height, x offset, y offset (of its bottom row, from the baseline), advance and
-# the bitmap. DATA is the last section.
 head, index, pos = {}, b'', 0
 while font[pos:pos + 4] != b'DATA':
     name, size = font[pos:pos + 4], struct.unpack_from('>I', font, pos + 4)[0]

@@ -1,19 +1,4 @@
 #!/usr/bin/python3 -IS
-# Surface Pro 11 5G: the modem's GNSS positions for GeoClue. GeoClue's nmea-socket source
-# (/etc/geoclue/conf.d/90-sp11-gnss.conf) connects to the socket systemd passes in (sp11-gnss.socket, which udev
-# starts when the modem appears); while a client is connected this runs a fix session on the modem's location
-# service (QMI LOC over QRTR) and writes each fix as NMEA GGA and RMC sentences, since the modem's firmware delivers
-# no NMEA. With no client it stops the session and, IDLE_EXIT seconds later, exits; the socket starts it again.
-# Across system sleep the sleep hook pauses it (SIGUSR1: the session stops, the connections stay, status `paused`)
-# and resumes it (SIGUSR2), so the receiver does not run while the tablet is asleep. It never closes GeoClue's
-# connection itself: GeoClue 2.8 takes the end of a closed NMEA socket for an empty line and reads again at once,
-# for good, without reconnecting.
-# The location service refuses an event registration without client type and client string: a client without type is
-# a non-framework one, which must name itself. This registers as an application-framework client, as Qualcomm's own
-# LOC client does. Message layouts: location_service_v02.h/.c (Qualcomm's LOC IDL, revision 2.177).
-# It runs in its own SELinux domain (sp11-gnss.cil). -IS: the standard library only; Python's site module would look
-# up the service's dynamic user, which the domain does not allow.
-# Logs no position.
 import os
 import select
 import signal
@@ -29,14 +14,14 @@ QMI_REQUEST, QMI_RESPONSE, QMI_INDICATION = 0x00, 0x02, 0x04
 REG_EVENTS, START, STOP, IND_POSITION = 0x21, 0x22, 0x23, 0x24
 EVENT_POSITION_REPORT = 0x01
 CLIENT_AFW = 1
-CLIENT_ID = b'sp11'                                  # QMI_LOC_MAX_CLIENT_ID_STRING_LENGTH_V02: 4
+CLIENT_ID = b'sp11'
 SESSION_ID = 0
-NODE = 3                                             # the modem's QRTR node
-IDLE_EXIT = 60                                       # seconds without a client before the feed exits
-TIMEOUT = 10                                         # seconds per QMI request
-RETRY = 10                                           # seconds between session attempts
-MAX_UNCERTAINTY = 500.0                              # metres; fixes less certain than this are not passed on
-KNOT = 1852 / 3600                                   # m/s
+NODE = 3
+IDLE_EXIT = 60
+TIMEOUT = 10
+RETRY = 10
+MAX_UNCERTAINTY = 500.0
+KNOT = 1852 / 3600
 
 
 def log(text):
@@ -83,7 +68,6 @@ class Session:
         return self.sock.recvfrom(65536)
 
     def lookup(self):
-        # The lookup stays registered: the name service later reports the service's removal on this socket.
         ctrl = (self.sock.getsockname()[0], QRTR_PORT_CTRL)
         self.sock.sendto(struct.pack('<5I', QRTR_TYPE_NEW_LOOKUP, LOC_SERVICE, 0, 0, 0), ctrl)
         deadline = time.monotonic() + 5
@@ -94,7 +78,7 @@ class Session:
             cmd, service, _instance, node, port = struct.unpack_from('<5I', data)
             if cmd != QRTR_TYPE_NEW_SERVER:
                 continue
-            if not service:                          # the empty entry ends the list
+            if not service:
                 break
             if service == LOC_SERVICE and node == NODE:
                 self.addr = (node, port)
@@ -126,7 +110,6 @@ class Session:
                              tlv(0x12, struct.pack('<I', 1)), tlv(0x13, struct.pack('<I', 1000))])
 
     def read(self):
-        # One message: ('position', tlvs), ('gone', None) when the name service removes the service, or None.
         data, src = self.recv(0)
         if data is None:
             return None
@@ -151,10 +134,6 @@ class Session:
         self.sock.close()
 
 
-# NMEA for GeoClue (gclue-location.c, gclue-nmea-source.c): it reads lines ending in CR LF, takes the GGA and RMC
-# sentences that arrive together, and derives the accuracy from GGA's HDOP alone (0, 1, 3, 50, 100 or 300 m for an
-# HDOP up to 1, 2, 5, 10, 20 or above). The HDOP field therefore carries the smallest value whose accuracy covers
-# the receiver's own horizontal uncertainty. Times come from the system clock, which GeoClue compares them with.
 def checksum(body):
     value = 0
     for byte in body.encode('ascii'):
@@ -177,7 +156,6 @@ def hdop_for(uncertainty):
 
 
 def nmea(tlvs):
-    # GGA and RMC for a successful position report; None for anything else.
     if unpack(tlvs, 0x01, '<I') != 0:
         return None
     lat, lon = unpack(tlvs, 0x10, '<d'), unpack(tlvs, 0x11, '<d')
@@ -211,7 +189,6 @@ def listening_socket():
 
 
 def notify(state):
-    """sd_notify: READY=1 once the signal handlers are in place, and the status the sleep hook waits for."""
     path = os.environ.get('NOTIFY_SOCKET')
     if not path:
         return
@@ -230,7 +207,7 @@ def stop(_signum, _frame):
     raise Stop()
 
 
-sleep_requests = []                                  # True: pause (SIGUSR1), False: resume (SIGUSR2)
+sleep_requests = []
 
 
 def sleep_request(signum, _frame):
@@ -241,7 +218,6 @@ def main():
     signal.signal(signal.SIGTERM, stop)
     signal.signal(signal.SIGUSR1, sleep_request)
     signal.signal(signal.SIGUSR2, sleep_request)
-    # The signals also write to this pipe, so that select() returns at once.
     wake, wake_w = os.pipe()
     os.set_blocking(wake, False)
     os.set_blocking(wake_w, False)

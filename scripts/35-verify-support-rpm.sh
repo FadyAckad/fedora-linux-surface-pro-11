@@ -1,22 +1,4 @@
 #!/usr/bin/bash
-# Step 35: prove the freshly built sp11-surface-support RPM actually applies the boot policy from sp11.conf,
-# on both paths it reaches a machine by:
-#   update — `rpm -U` over the version the live root carries with its scriptlets running, as `dnf upgrade`
-#            does on the installed system; after step 50 that is the RPM under test itself, and the install is
-#            then a reinstall (--replacepkgs), which runs the same %posttrans and triggers. This is the path that
-#            silently did nothing until the %posttrans learned to run sp11-grub-defaults: bumping a policy value
-#            in sp11.conf rebuilt grub.cfg from the *previous* /etc/default/grub, so the new policy never reached
-#            the machine. SUPPORT_PREVIOUS_RPM=<rpm> installs that version (with scriptlets) first, for a real
-#            upgrade from the last handed-over build.
-#   live   — `rpm -U --noscripts` plus the explicit helper runs, what 50-build-iso.sh does (plus sp11-grub-modules,
-#            which step 50 leaves to the installed system's Windows generator).
-# The unit of hardware.env decides the set under test: sp11-surface-support alone or with its add-on,
-# sp11-surface-modem for the SKU with 5G, sp11-surface-lcd for the LCD model. On the update path the unit's add-on
-# then goes, the other comes and goes, and the unit's comes back, so every set and every change between them is
-# checked in every run.
-# Both run in an overlay of the extracted live root, so the cached root is never modified. grub2 tooling
-# needs a real filesystem at /boot (an ext4 loop; mkfs.ext4 comes from the root, the host has no e2fsprogs)
-# and a grub2-probe/grub2-mkrelpath stub for the overlay root, which the real ones cannot canonicalise.
 . "$(dirname "$0")/lib.sh"
 require_cmd rpm rpmbuild createrepo_c losetup findmnt
 load_hardware
@@ -29,7 +11,6 @@ for n in sp11-surface-modem sp11-surface-lcd; do
   [ -n "${ADDON_RPM[$n]}" ] || die "no $n RPM in $RPM_DIR (run scripts/30-build-support-rpm.sh)"
 done
 UNIT_ADDON=$(support_addon)
-# The set under test as the chroot sees it.
 SET=("/tmp/${SRPM##*/}"); [ -z "$UNIT_ADDON" ] || SET+=("/tmp/${ADDON_RPM[$UNIT_ADDON]##*/}")
 BASE="$WORK_DIR/iso/rootfs"
 as_root test -d "$BASE/usr/lib/modules" \
@@ -46,13 +27,12 @@ teardown() {
   as_root umount "$M/boot" 2>/dev/null || true
   [ -n "$LOOP" ] && as_root losetup -d "$LOOP" 2>/dev/null; LOOP=""
   as_root umount "$M" 2>/dev/null || true
-  # Never rm through a mount that refused to go away.
   if [ -z "$(mounts_under "$T")" ]; then as_root rm -rf --one-file-system "$T"; else
     warn "mounts left under $T: $(mounts_under "$T" | tr '\n' ' ')"; fi
 }
 trap teardown EXIT
 
-setup() {  # fresh overlay of the live root with a real ext4 /boot and the grub2 stubs
+setup() {
   teardown; trap teardown EXIT
   as_root mkdir -p "$T"/upper "$T"/work "$M"
   as_root mount -t overlay overlay -o "lowerdir=$BASE,upperdir=$T/upper,workdir=$T/work" "$M"
@@ -63,8 +43,6 @@ setup() {  # fresh overlay of the live root with a real ext4 /boot and the grub2
   LOOP=$(as_root losetup -f --show "$T/upper/boot.img") || die "losetup failed"
   as_root mount "$LOOP" "$M/boot"
   as_root cp -a "$M/boot.orig/." "$M/boot/"
-  # The real grub2-probe serves the ext4 /boot (that is the path GRUB_FONT names); only the overlay root,
-  # which it cannot canonicalise, falls through to canned answers.
   for b in grub2-probe grub2-mkrelpath; do as_root mv "$M/usr/bin/$b" "$M/usr/bin/$b.real"; done
   as_root tee "$M/usr/bin/grub2-probe" >/dev/null <<'STUB'
 #!/usr/bin/bash
@@ -86,9 +64,6 @@ STUB
   as_root cp "$SRPM" "${ADDON_RPM[@]}" "$M/tmp/"
 }
 
-# The GRUB policy values (mode, terminal, timeout, font, os-prober; the device tree is assert_addon's) have to arrive
-# in /etc/default/grub and, on the update path, through grub2-mkconfig in the generated menu (the live root has no
-# menu; the installer writes it). Asserting both ends is what catches a policy change that installs but never applies.
 assert_policy() {
   local what=$1 cfg="$M/etc/default/grub" menu="$M/boot/grub2/grub.cfg"
   log "$what: /etc/default/grub and the generated menu"
@@ -102,18 +77,12 @@ assert_policy() {
     check as_root grep -qx "  set gfxmode=$GRUB_GFXMODE_VALUE" "$menu"
     check as_root grep -qx "if loadfont /grub2/fonts/$GRUB_FONT_FILE ; then" "$menu"
     check as_root grep -qx "  set timeout=$GRUB_TIMEOUT_VALUE" "$menu"
-    # The block of 09_sp11_secureboot, which reads the signed boot entries only while GRUB is locked down,
-    # ahead of Fedora's own entries; and the menu as a whole still parses.
     check as_root grep -qxF 'if [ "${lockdown}" = "y" -a -f ${config_directory}/sp11-secureboot.cfg ]; then' "$menu"
     check as_root sh -c "[ \"\$(grep -n 'sp11-secureboot.cfg' '$menu' | head -n 1 | cut -d: -f1)\" -lt \"\$(grep -n '^blscfg\$' '$menu' | head -n 1 | cut -d: -f1)\" ]"
     check as_root chroot "$M" /usr/bin/grub2-script-check /boot/grub2/grub.cfg
   fi
 }
 
-# The UCM profile for Fedora's topology on both paths: the package's matcher is the selector, the two sequences hold
-# the amplifier gain at mainline's limit and the profile names no hardware volume (the speakers have no other
-# protection: docs/hardware.md, Audio), and Fedora's topology is there (the live root's qcom-firmware predates it,
-# so sp11-ucm-apply placed the package's copy).
 assert_ucm() {
   local what=$1 u="$M/usr/share/alsa/ucm2/Qualcomm/x1e80100" t=X1E80100-Microsoft-Surface-Pro-11-tplg.bin f
   log "$what: UCM profile and audio topology"
@@ -125,34 +94,20 @@ assert_ucm() {
   check as_root sh -c "! grep -q PlaybackMixer '$u/SP11-HiFi.conf'"
   check as_root cmp "$M/usr/share/sp11/audio/$t.xz" "$M/usr/lib/firmware/qcom/x1e80100/$t.xz"
   check as_root sh -c "[ \"\$(xz -dc '$M/usr/lib/firmware/qcom/x1e80100/$t.xz' | sha256sum | cut -d' ' -f1)\" = $AUDIO_TOPOLOGY_SHA256 ]"
-  # The speakers' correction filter, in a file this root's PipeWire parses.
   check as_root sh -c "chroot '$M' /usr/bin/spa-json-dump /usr/share/wireplumber/wireplumber.conf.d/51-sp11-speakers.conf >/dev/null"
 }
 
-# What the installed files do in this root on either path: dnf's answer to the two repository overrides, udev's and
-# systemd's reading of a rule and a unit, the tools' own runs.
 assert_payload() {
   local what=$1
   log "$what: payload"
-  # The SP11 kernel's Copr projects may offer what the override hides from Fedora's repositories: asked of
-  # the root's own dnf, with a repository named as `dnf copr enable` names it. The sensors' override (sp11-sensors
-  # 1.16) may add iio-sensor-proxy there.
   as_root sh -c "printf '[copr:copr.fedorainfracloud.org:owner:sp11-kernel-beta]\nname=test\nbaseurl=file:///nonexistent\n' > '$M/etc/yum.repos.d/sp11-copr-test.repo'"
   check as_root sh -c "chroot '$M' /usr/bin/dnf --dump-repo-config='copr:copr.fedorainfracloud.org:owner:sp11-kernel-beta' 2>/dev/null | grep -E '^excludepkgs' | grep -qv 'kernel'"
   check as_root sh -c "chroot '$M' /usr/bin/dnf --dump-repo-config=fedora 2>/dev/null | grep -E '^excludepkgs' | grep -q 'kernel-core'"
   as_root rm -f "$M/etc/yum.repos.d/sp11-copr-test.repo"
-  # The Wi-Fi address rule, as this root's udev reads it.
   check as_root chroot "$M" /usr/bin/udevadm verify /usr/lib/udev/rules.d/99-sp11-wifi-address.rules
-  # The Bluetooth address helper runs under this root's Python.
   check as_root chroot "$M" /usr/bin/sh -c '/usr/libexec/sp11/sp11-bt-set-addr 0 AA:BB:CC 2>&1 | grep -q "^usage: sp11-bt-set-addr INDEX ADDRESS"'
-  # systemd reads the DSP firmware's unit and finds its helper executable.
   check as_root chroot "$M" /usr/bin/systemd-analyze verify /usr/lib/systemd/system/sp11-firmware-extract.service
-  # The signed boot images' tool, its unit and its kernel-install plugin (docs/secure-boot.md). In a root without
-  # a signed boot image the tool does nothing and says so, and leaves neither an entries file nor a directory on
-  # the ESP.
   check as_root chroot "$M" /usr/bin/systemd-analyze verify /usr/lib/systemd/system/sp11-secureboot.service
-  # The tool that draws the menu shown while Secure Boot is on, run as sp11-secureboot runs it: with the
-  # installed console font and the screen of sp11.env (its own tests are step 26's)
   as_root rm -rf "$M/tmp/sp11-theme"
   check as_root sh -c "printf 'Fedora Linux\nWindows\n' | chroot '$M' /usr/bin/python3 -I /usr/libexec/sp11/sp11-secureboot-theme \
     /usr/share/sp11/fonts/$GRUB_FONT_FILE /tmp/sp11-theme ${GRUB_GFXMODE_VALUE%%,*} | grep -qx '2 labels of [0-9]*x[0-9]* px'"
@@ -165,11 +120,6 @@ assert_payload() {
   check as_root test ! -e "$M/boot/efi/$SECUREBOOT_ESP_DIR"
 }
 
-# The add-on installed: none, sp11-surface-modem (the model with 5G) or sp11-surface-lcd (the LCD model). The device
-# tree follows it. Without the modem package the policy module is not loaded; with it the GNSS feed runs with its
-# policy module loaded (the package's %post on the update path, by hand on the live path, as step 50 does). With the
-# LCD package its two firmware links reach qcom-firmware's files in this root. Which package holds which file, and
-# the requirement on the support package, are step 30's checks.
 assert_addon() {
   local addon=$1 dtb=$SP11_DTB_OLED
   log "add-on: ${addon:-none}"
@@ -190,26 +140,18 @@ assert_addon() {
     return 0
   fi
   check as_root sh -c "[ \"\$(chroot '$M' /usr/bin/rpm -q --qf '%{VERSION}-%{RELEASE}' sp11-surface-modem)\" = \"\$(chroot '$M' /usr/bin/rpm -q --qf '%{VERSION}-%{RELEASE}' sp11-surface-support)\" ]"
-  # systemd runs a sleep hook only if it is executable, and nothing on the host runs this one.
   check as_root test -x "$M/usr/lib/systemd/system-sleep/sp11-gnss"
-  # GeoClue is told the socket the unit listens on.
   check as_root sh -c "[ \"\$(sed -n 's/^ListenStream=//p' '$M/usr/lib/systemd/system/sp11-gnss.socket')\" = \"\$(sed -n 's/^nmea-socket=//p' '$M/etc/geoclue/conf.d/90-sp11-gnss.conf')\" ]"
   check as_root chroot "$M" /usr/bin/systemd-analyze verify /usr/lib/systemd/system/sp11-gnss.socket \
     /usr/lib/systemd/system/sp11-gnss.service
   check as_root sh -c "chroot '$M' /usr/sbin/semodule -l | grep -qx sp11-gnss"
   check as_root grep -q 'sp11_gnss_var_run_t' "$M/etc/selinux/targeted/contexts/files/file_contexts"
-  # The feed's file context from the module; the feed starts from the standard library alone (-IS) and refuses a
-  # start without its socket.
   check as_root grep -qE '^/usr/libexec/sp11/sp11-gnss[[:space:]]+--[[:space:]]+[a-z_:]+:sp11_gnss_exec_t:s0$' \
     "$M/etc/selinux/targeted/contexts/files/file_contexts"
   check as_root sh -c "chroot '$M' /usr/libexec/sp11/sp11-gnss 2>&1 | grep -qx 'start through sp11-gnss.socket'"
-  # ModemManager's unit still loads with the drop-in.
   check as_root chroot "$M" /usr/bin/systemd-analyze verify /usr/lib/systemd/system/ModemManager.service
 }
 
-# The Wi-Fi board file is written on the system by sp11-wifi-board, from the firmware package the root has:
-# the file is the package's (a created one, so rpm -V has nothing to say), is a verbatim piece of that root's
-# board-2.bin and replaced the marker planted before the install (by the package's trigger on the update path).
 assert_wifi_board() {
   local what=$1 d="$M/usr/lib/firmware/ath12k/WCN7850/hw2.0"
   log "$what: Wi-Fi board file"
@@ -222,10 +164,8 @@ assert_wifi_board() {
   check as_root test ! -e "$d/board.bin.new"
 }
 
-# dnf5 with the override in place: a stock kernel offered by a configured repository is hidden, the same package as a
-# local RPM is not (that is how SP11 kernels are installed); a run with the excludes disabled proves the probe works.
 assert_dnf_override() {
-  local probe="$WORK_DIR/verify-support-probe" rpm out   # user-owned: $T is created by root
+  local probe="$WORK_DIR/verify-support-probe" rpm out
   log "live path: dnf hides stock kernels in repositories, not local RPMs"
   rm -rf "$probe"; mkdir -p "$probe"/{SPECS,repo}
   printf '%s\n' 'Name: kernel-core' 'Version: 99.0' 'Release: 1' 'Summary: sp11 dnf exclusion probe' 'License: MIT' \
@@ -248,8 +188,6 @@ assert_dnf_override() {
   rm -rf "$probe"
 }
 
-## 1. Update path: an installed system running the previous support RPM, with a deliberately wrong policy in
-##    /etc/default/grub. `rpm -U` with scriptlets must put every value back and rebuild the menu from it.
 setup
 if [ -n "${SUPPORT_PREVIOUS_RPM:-}" ]; then
   [ -f "$SUPPORT_PREVIOUS_RPM" ] || die "no such RPM: $SUPPORT_PREVIOUS_RPM"
@@ -264,15 +202,12 @@ as_root chroot "$M" /usr/libexec/sp11/sp11-grub-defaults || die "the installed h
 as_root install -d "$M/var/lib/sp11"; echo stale | as_root tee "$M/var/lib/sp11/first-boot.done" >/dev/null
 as_root sed -i -e 's|^GRUB_GFXMODE=.*|GRUB_GFXMODE=640x480|' -e 's|^GRUB_FONT=.*|GRUB_FONT=|' \
                -e 's|^GRUB_TIMEOUT=.*|GRUB_TIMEOUT=99|' "$M/etc/default/grub"
-# An earlier build's font in /boot, as on a system that upgrades: the helper has to replace it with the package's.
 echo stale | as_root tee "$M/boot/grub2/fonts/$GRUB_FONT_FILE" >/dev/null
-# And a marker in the Wi-Fi board file's place: the package's trigger has to write the real one over it.
 echo stale | as_root tee "$M/usr/lib/firmware/ath12k/WCN7850/hw2.0/board.bin" >/dev/null
 as_root chroot "$M" /usr/sbin/grub2-mkconfig -o /boot/grub2/grub.cfg >/dev/null 2>&1 \
   || die "grub2-mkconfig failed while staging the pre-upgrade state"
 as_root grep -qx 'GRUB_GFXMODE=640x480' "$M/etc/default/grub" || die "pre-upgrade state not staged"
 if [ "$FROM_NVR" = "$NVR" ]; then
-  # The live root carries the RPM under test (step 50 installed it): rpm refuses a plain -U of an installed NVR.
   log "$NVR is already installed: reinstalling with --replacepkgs (same %posttrans and triggers)"
   as_root chroot "$M" /usr/bin/rpm -U --replacepkgs --define '_pkgverify_level none' "${SET[@]}" \
     || die "rpm -U --replacepkgs of ${SET[*]##*/} failed in the chroot"
@@ -287,9 +222,7 @@ assert_ucm update
 assert_payload update
 assert_wifi_board update
 assert_addon "$UNIT_ADDON"
-# The other sets and the way back, as on an installed system that gains or loses an add-on: the unit's goes, the
-# other comes and goes (the two conflict), and the unit's comes back.
-addon_change() {  # NAME present|absent
+addon_change() {
   if [ "$2" = present ]; then
     log "--- update path: rpm -U ${ADDON_RPM[$1]##*/}"
     as_root chroot "$M" /usr/bin/rpm -U --define '_pkgverify_level none' "/tmp/${ADDON_RPM[$1]##*/}" \
@@ -307,9 +240,6 @@ for n in sp11-surface-modem sp11-surface-lcd; do
 done
 [ -z "$UNIT_ADDON" ] || addon_change "$UNIT_ADDON" present
 
-## 2. Live path: what 50-build-iso.sh does to the live root — install without scriptlets, then run the
-##    helpers explicitly (sp11-grub-modules as well, which step 50 leaves to the installed system). Catches a
-##    payload whose helpers do not run in a root that has never booted.
 log "--- live path: rpm -U --noscripts plus the explicit helper runs"
 setup
 as_root chroot "$M" /usr/bin/rpm -U --noscripts --replacefiles --replacepkgs --define '_pkgverify_level none' \
@@ -330,7 +260,6 @@ assert_wifi_board live
 assert_addon "$UNIT_ADDON"
 assert_dnf_override
 log "live path: GRUB's generator block and the chain module"
-# The live path runs no grub2-mkconfig: the Secure Boot generator's block, checked by GRUB's own parser.
 check as_root chroot "$M" /usr/bin/sh -c '/etc/grub.d/09_sp11_secureboot > /tmp/sp11-secureboot-block.cfg && /usr/bin/grub2-script-check /tmp/sp11-secureboot-block.cfg'
 check as_root test -f "$M/boot/grub2/arm64-efi/chain.mod"
 

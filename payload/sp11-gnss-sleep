@@ -1,7 +1,4 @@
 #!/usr/bin/bash
-# systemd-sleep hook: pause the GNSS feed's fix session before the system sleeps, so the modem's receiver does not
-# run while the tablet is asleep, and resume it afterwards. The feed keeps GeoClue's connection (GeoClue 2.8 does
-# not reconnect once it closes); this waits up to 5 s for the feed to report the session stopped.
 case $1 in
 pre)
 	systemctl -q is-active sp11-gnss.service || exit 0

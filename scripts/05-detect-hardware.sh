@@ -1,17 +1,11 @@
 #!/usr/bin/bash
-# Step 05: read this machine's identity from Windows (WSL interop) and validate it against the build's regexes.
-# Output: build/hardware.env. Re-run with FORCE=1 to re-detect.
 . "$(dirname "$0")/lib.sh"
 
-# ps_lines CMD — every non-empty output line of a PowerShell command. Never fails: an empty result is
-# reported by validate() with a message.
 ps_lines() {
   powershell.exe -NoProfile -NonInteractive -Command "$1" 2>/dev/null | tr -d '\r' | sed 's/[[:space:]]*$//' | sed '/^$/d' || true
 }
 ps_query() { ps_lines "$1" | head -1 || true; }
 
-# Regex self-test against the known SKU strings of this device family. The build never guesses:
-# if a regex stops matching the 5G SKU the build fails here.
 self_test() {
   local s ok=1
   for s in "Microsoft Surface Pro with 5G, 11th Edition" "Microsoft Surface Pro, 11th Edition"; do
@@ -20,8 +14,6 @@ self_test() {
   for s in Surface_Pro_with_5G_11th_Edition_2077 Surface_Pro_11th_Edition_2076 Surface_Pro_11th_Edition_For_Business_2085; do
     [[ $s =~ $SP11_SKU_REGEX ]] || { warn "SP11_SKU_REGEX does not match '$s'"; ok=0; }
   done
-  # Only the 5G SKU gets the device tree with the modem; the LCD model, which reports the non-5G OLED SKU, gets its
-  # own by chip and panel; other pairings are refused.
   [ "$(dtb_for_hardware 'Snapdragon(R) X 12-core X1E80100 @ 3.40 GHz' SDC Surface_Pro_with_5G_11th_Edition_2077)" = "$SP11_DTB_5G" ] \
     || { warn "SP11_SKU_5G_REGEX does not match the 5G SKU"; ok=0; }
   for s in Surface_Pro_11th_Edition_2076 Surface_Pro_11th_Edition_For_Business_2085; do
@@ -72,14 +64,10 @@ SP11_BOARD_VENDOR=$(ps_query '(Get-CimInstance Win32_BaseBoard).Manufacturer')
 SP11_BOARD_NAME=$(ps_query '(Get-CimInstance Win32_BaseBoard).Product')
 SP11_CPU=$(ps_query '(Get-CimInstance Win32_Processor | Select-Object -First 1).Name')
 SP11_BIOS=$(ps_query '(Get-CimInstance Win32_BIOS).SMBIOSBIOSVersion')
-# Panels as "<vendor> <VideoOutputTechnology>"; 2147483648 (D3DKMDT_VOT_INTERNAL) is the built-in panel, so
-# an external display attached during detection is never mistaken for it.
 PANELS=$(ps_lines '$conn = Get-CimInstance -Namespace root\wmi -ClassName WmiMonitorConnectionParams; Get-CimInstance -Namespace root\wmi -ClassName WmiMonitorID | ForEach-Object { $m = $_; $c = $conn | Where-Object { $_.InstanceName -eq $m.InstanceName } | Select-Object -First 1; ([System.Text.Encoding]::ASCII.GetString($m.ManufacturerName) -replace "\0","") + " " + $c.VideoOutputTechnology }')
 SP11_PANEL_VENDOR=$(printf '%s\n' "$PANELS" | awk '$2 == 2147483648 { print $1; exit }')
 [ -n "$SP11_PANEL_VENDOR" ] || SP11_PANEL_VENDOR=$(printf '%s\n' "$PANELS" | awk 'NR == 1 { print $1 }')
 if [ -z "$SP11_BT_MAC" ]; then
-  # Address of the built-in radio (DEVPKEY_Bluetooth_RadioAddress on the Bluetooth-class device); a USB dongle
-  # would show up as a second radio under USB\ and is skipped. The PAN adapter's MAC is only a fallback.
   RADIOS=$(ps_lines 'Get-PnpDevice -Class Bluetooth -PresentOnly | ForEach-Object { $p = Get-PnpDeviceProperty -InstanceId $_.InstanceId -KeyName "{a92f26ca-eda7-4b1d-9db2-27b68aa5a2eb} 1" -ErrorAction SilentlyContinue; if ($p -and $p.Data) { "{0:X12} {1}" -f [uint64]$p.Data, $_.InstanceId } }')
   SP11_BT_MAC=$(printf '%s\n' "$RADIOS" | awk '$2 !~ /^USB\\/ { print $1; exit }' | sed 's/../&:/g; s/:$//')
   if [ -z "$SP11_BT_MAC" ]; then
