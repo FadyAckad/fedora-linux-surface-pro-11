@@ -83,13 +83,13 @@ release.
    stub, packs it with the kernel and the device tree into one signed file and packages that as
    `sp11-kernel-secureboot`, versioned like the kernel, for an installed system; signing asks for the key's
    passphrase. The ISO does not carry it.
-7. `scripts/30-build-support-rpm.sh` builds `sp11-surface-support`: the unit that has Fedora's
-   `qcom-firmware-extract` copy the DSP firmware from Windows on the device, the audio profile, the Wi-Fi board
-   data, the Bluetooth address service, the boot policy (kernel-install plugin, dracut and module settings, the dnf
-   override that keeps stock kernels off the system), the Windows GRUB entry, the first-boot service,
-   `sp11-bt-import-pairings`, `sp11-diag`, `sp11-secureboot` and the tool that draws the menu shown while Secure
-   Boot is on. From the same spec it builds `sp11-surface-modem`, the package for the model with 5G: the file that
-   selects the device tree with the modem, the modem's udev rule, ModemManager's drop-in and the GNSS feed; and
+7. `scripts/30-build-support-rpm.sh` builds `sp11-surface-support`: the unit that copies the DSP firmware from
+   Windows on the device (without Windows, from Microsoft's driver package, which it downloads), the audio profile,
+   the Wi-Fi board data, the Bluetooth address service, the boot policy (kernel-install plugin, dracut and module
+   settings, the dnf override that keeps stock kernels off the system), the Windows GRUB entry, the first-boot
+   service, `sp11-bt-import-pairings`, `sp11-diag`, `sp11-secureboot` and the tool that draws the menu shown while
+   Secure Boot is on. From the same spec it builds `sp11-surface-modem`, the package for the model with 5G: the file
+   that selects the device tree with the modem, the modem's udev rule, ModemManager's drop-in and the GNSS feed; and
    `sp11-surface-lcd`, the package for the LCD model: the file that selects its device tree, links to Fedora's GPU
    shader and video firmware, which that model's Windows lacks, and the backlight drivers in the initramfs
    ([`docs/lcd.md`](../lcd.md)). Both require `sp11-surface-support`, and all three come out of every build. The
@@ -98,9 +98,10 @@ release.
    when its `VERSION=` or the target Fedora release changes, refuses to rebuild the same version from a changed
    payload (the downloaded package's version included: a payload of your own needs a new `VERSION=`), and then runs
    step 35 (see Checks) when a live root is there.
-8. `scripts/32-build-firmware-rpm.sh` builds the DSP and GPU firmware package from this host's Windows: Fedora's
-   `qcom-firmware-extract`, unmodified, builds the same package as on the device. The ISO carries it, and step 36
-   installs it first. On the LCD model it holds no GPU shader or video firmware: `sp11-surface-lcd` supplies them.
+8. `scripts/32-build-firmware-rpm.sh` builds the DSP and GPU firmware package from this host's Windows, or without
+   its DriverStore from Microsoft's driver package for the Surface Pro 11, which it downloads (617 MB, checksum
+   pinned): Fedora's `qcom-firmware-extract`, unmodified, builds it. The ISO carries it, and step 36 installs it
+   first. On the LCD model it holds no GPU shader or video firmware: `sp11-surface-lcd` supplies them.
 9. `scripts/40-build-iptsd-rpm.sh` builds `sp11-iptsd`: pinned upstream iptsd with ooaklee's Surface Pro 11
    integration.
 10. `scripts/45-build-sensors-rpms.sh` builds the sensors stack: `hexagonrpc`, `libssc` and the SSC-enabled

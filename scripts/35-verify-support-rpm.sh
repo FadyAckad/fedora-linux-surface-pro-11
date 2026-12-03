@@ -145,6 +145,8 @@ assert_payload() {
   check as_root chroot "$M" /usr/bin/udevadm verify /usr/lib/udev/rules.d/99-sp11-wifi-address.rules
   # The Bluetooth address helper runs under this root's Python.
   check as_root chroot "$M" /usr/bin/sh -c '/usr/libexec/sp11/sp11-bt-set-addr 0 AA:BB:CC 2>&1 | grep -q "^usage: sp11-bt-set-addr INDEX ADDRESS"'
+  # systemd reads the DSP firmware's unit and finds its helper executable.
+  check as_root chroot "$M" /usr/bin/systemd-analyze verify /usr/lib/systemd/system/sp11-firmware-extract.service
   # The signed boot images' tool, its unit and its kernel-install plugin (docs/secure-boot.md). In a root without
   # a signed boot image the tool does nothing and says so, and leaves neither an entries file nor a directory on
   # the ESP.

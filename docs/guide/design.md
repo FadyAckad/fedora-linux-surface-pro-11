@@ -89,11 +89,16 @@ bullet is in the working note it names.
   stock ones (`kernel`, `kernel-core`, `kernel-modules*`, `kernel-uki-*`) in every configured repository, while
   SP11 kernel RPMs install from local files as they are ([`docs/guide/update.md`](update.md)).
   [`docs/fedora-media.md`](../fedora-media.md).
-- Firmware: Fedora's `qcom-firmware-extract` copies it from Windows on the device, so no package carries Windows'
-  files; the support RPM runs the tool while the firmware is missing and links the DSPs' device-tree images to the
-  names the Denali device tree requests. The LCD model's Windows has the purwa zap shader, which the hardware
-  refuses, and no video firmware of its own: `sp11-surface-lcd` links Qualcomm's 8380 files from Fedora's
-  `qcom-firmware` instead. [`docs/hardware.md`](../hardware.md), [`docs/lcd.md`](../lcd.md).
+- Firmware: the support RPM's own helper copies it from Windows on the device while it is missing, so no package
+  carries Windows' files. It needs ntfs-3g, curl, msitools and xz, where Fedora's `qcom-firmware-extract`, which did
+  this from 4.0 to 4.10, takes 58 packages with rpm-build, dislocker and Ruby; the ISO build still runs that tool on
+  the build host. Without Windows the helper downloads the package Microsoft's Download Center page names for the
+  Surface Pro 11, as Microsoft deletes each release's file at the next one; the package's licence allows one copy on
+  your device and no publication, so only the device, and the builder's host for their own ISO, download it. The
+  support RPM links the DSPs' device-tree images to the names the Denali device tree requests. The LCD model's
+  Windows has the purwa zap shader, which the hardware refuses, and no video firmware of its own: `sp11-surface-lcd`
+  links Qualcomm's 8380 files from Fedora's `qcom-firmware` instead. [`docs/hardware.md`](../hardware.md),
+  [`docs/lcd.md`](../lcd.md).
 - Initramfs: the DSP firmware and the Adreno microcode go into every initramfs, the live one included, so that
   the DSP starts before the root is looked for; the ISO carries the firmware package step 32 builds. No rescue
   image: Fedora's rescue entry would name a device-tree directory that does not exist. On the LCD model the panel's

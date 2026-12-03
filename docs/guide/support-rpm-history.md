@@ -149,3 +149,12 @@ in [`docs/verified.md`](../verified.md).
   its tree, links to Fedora's 8380 GPU shader and video firmware, which its Windows lacks, and the backlight drivers
   in the initramfs ([`docs/lcd.md`](../lcd.md)). `sp11-diag` shows the LCD's digitizer too. On the OLED models only
   `sp11-diag` and the reading of the add-ons' files change.
+- 4.11: the DSP firmware from the package's own helper instead of Fedora's `qcom-firmware-extract`, which the
+  package no longer recommends. `sp11-firmware-extract.service` copies the files from the Windows partition, mounted
+  read-only, or without Windows downloads the driver and firmware package for the Surface Pro 11 that Microsoft's
+  download page names (617 MB) once a network connection is up, and takes them from it; on the LCD model without the
+  8380 GPU shader and video image, which `sp11-surface-lcd` links to Fedora's. The package requires ntfs-3g, curl,
+  msitools and xz and owns the files; a system from the ISO keeps the firmware package it has. An upgrade from 3.x
+  keeps the files that version carried. A restart waits for the installation of the files, not for the download, and
+  a start after an installation cut short anyway or a failed initramfs rebuild finishes it
+  ([`docs/hardware.md`](../hardware.md), Firmware).

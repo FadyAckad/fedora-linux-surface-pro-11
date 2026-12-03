@@ -1,20 +1,29 @@
 [Unit]
-Description=Surface Pro 11: DSP firmware from the Windows partition (qcom-firmware-extract)
-ConditionPathExists=/usr/bin/qcom-firmware-extract
-ConditionPathExists=!/usr/lib/firmware/updates/qcom/x1e80100/microsoft/Denali/qcadsp8380.mbn.xz
+Description=Surface Pro 11: DSP firmware from the Windows partition or Microsoft's driver package
+# Runs while the firmware is missing, and again after a run that began installing it and did not finish the
+# initramfs rebuild (the helper's marker).
+ConditionPathExists=|!/usr/lib/firmware/updates/qcom/x1e80100/microsoft/Denali/qcadsp8380.mbn.xz
+ConditionPathExists=|/var/lib/sp11-firmware/installing
 # A shutdown stops this unit before sp11-secureboot.service, whose stop copies the initramfs onto the ESP.
 After=local-fs.target sp11-secureboot.service
 
-# Runs in the background (the start does not wait for it): the tool mounts Windows read-only, installs the package
-# it builds and rebuilds every kernel's initramfs, so the DSPs have their firmware from the next start on.
+# Runs in the background (the start does not wait for it): the helper copies the firmware from a Windows partition,
+# mounted read-only, or without one waits for a network connection, as long as the system runs, and downloads
+# Microsoft's package (617 MB). Then it installs the files and rebuilds every initramfs: the DSPs have their
+# firmware from the next start on.
 [Service]
 Type=exec
-Environment=TERM=dumb
-ExecStart=/usr/bin/qcom-firmware-extract
-# A restart or poweroff during the run waits for the tool, at most 10 minutes: a run cut short leaves initramfs
-# images without the firmware, and the unit does not run again. MAINPID is unset once the tool has ended, and sh
-# returns 0 for kill -0 "".
-ExecStop=/bin/sh -c 'while [ -n "$$MAINPID" ] && kill -0 "$$MAINPID" 2>/dev/null; do sleep 1; done'
+RuntimeDirectory=sp11-firmware
+StateDirectory=sp11-firmware
+# Its own /tmp and /var/tmp, which systemd removes when the unit stops, with whatever a run cut short left there,
+# and its own mount namespace: the Windows partition is mounted for the helper only.
+PrivateTmp=yes
+ExecStart=/usr/libexec/sp11/sp11-firmware-extract
+# A restart or poweroff while the helper installs the files and rebuilds the initramfs images waits for it, at
+# most 10 minutes; a run cut short there anyway leaves the marker, and the next start redoes the rebuild. The
+# search, the wait for the network and the download are not waited for; the next start begins again. MAINPID is
+# unset once the helper has ended, and sh returns 0 for kill -0 "".
+ExecStop=/bin/sh -c 'while [ -e /var/lib/sp11-firmware/installing ] && [ -n "$$MAINPID" ] && kill -0 "$$MAINPID" 2>/dev/null; do sleep 1; done'
 TimeoutStopSec=10min
 
 [Install]

@@ -35,13 +35,23 @@ The package regenerates the GRUB menu itself. Upgrading `sp11-iptsd` the same wa
 the ISO afterwards so new installations get the same version. What each version changed:
 [`docs/guide/support-rpm-history.md`](support-rpm-history.md).
 
-From 4.0 on the DSP firmware (audio, battery, USB-C data) comes from Fedora's `qcom-firmware-extract`, which dnf
-installs with the package. Where its files are missing, `sp11-firmware-extract.service` copies them from Windows at
-the next start; the start after that one uses them. A restart while it runs waits for it, a few minutes at most.
-Check that it has run:
+From 4.0 on the DSP firmware (audio, battery, USB-C data) is not part of the package. Where its files are missing,
+`sp11-firmware-extract.service` copies them from Windows at the next start; the start after that one uses them. A
+restart while it installs them waits for it, a few minutes at most. From 4.11 an installation cut short anyway, by a
+power loss, is finished at the next start. On a system without Windows (from 4.11) it downloads Microsoft's driver
+package for the Surface Pro 11 (617 MB) once a network connection is up and takes the files from it; a restart does
+not wait for the download, and the next start begins it again. An upgrade from a 3.x version to 4.11 or later keeps
+the files that version installed. Check that the files are there:
 
 ```bash
-rpm -q qcom-x1e-firmware-extracted-x1e80100-microsoft-denali
+ls /usr/lib/firmware/updates/qcom/x1e80100/microsoft/Denali/qcadsp8380.mbn.xz
+```
+
+From 4.11 the package no longer needs Fedora's `qcom-firmware-extract`. Where dnf installed the tool with an earlier
+version, this removes it and the packages it brought; the firmware it copied stays:
+
+```bash
+sudo dnf remove qcom-firmware-extract
 ```
 
 ## Kernel
