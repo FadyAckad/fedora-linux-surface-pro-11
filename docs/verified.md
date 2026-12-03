@@ -524,3 +524,22 @@ One entry per round; the facts each established live in the topic notes.
 - The diagnostics against 4.9's: 458 bound devices, 222 modules, both DSPs running, the journal's error lines of
   the kinds 4.9's start had, the digitizer's section once; no SELinux denial in that start. Wi-Fi and mobile data
   connected.
+
+## Support 4.11: the DSP firmware without Fedora's tool (2026-12-03)
+
+- Installed: `sp11-surface-support` and `sp11-surface-modem` 4.11 over 4.10 with `dnf --refresh upgrade` from the
+  beta project (Copr build 11425986), with `msitools`, `libmsi1` and `libgcab1`, under kernel 7.3.6 revision 2 with
+  Secure Boot on. `dnf remove qcom-firmware-extract` then removed Fedora's tool and the 57 packages only it needed
+  (44 MiB); the tool's firmware package stayed.
+- Confirmed: both packages with the repository's signature, `rpm -V` silent. With `qcadsp8380.mbn.xz` moved aside
+  the unit's helper copied the six files from Windows; with the Windows partition made inaccessible to it, it
+  downloaded Microsoft's package; with the marker of a cut-short installation it rebuilt every initramfs, and a stop
+  waited for that (`docs/hardware.md`, Firmware). After the copy and after each download the six files had the
+  checksums of those Fedora's tool had installed, and every initramfs held the ADSP's firmware and the cryptsetup
+  generator.
+- The first copy from Windows downloaded instead: GNOME Files had the partition mounted, and ntfs-3g refused the
+  helper's second mount. With the partition unmounted the helper copied from it.
+- The next start booted both DSPs from the helper's files and skipped the unit; `sp11-secureboot status` gave the
+  lines of before the upgrade. No SELinux denial in the boots of the helper's runs or in that start.
+- The diagnostics against 4.9's: its 458 bound devices and five of an Apple device on USB-C, both DSPs running, the
+  same audio nodes, sensor readings and video codec, no new kind of error line but one of that device.

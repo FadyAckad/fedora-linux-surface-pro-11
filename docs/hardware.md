@@ -74,7 +74,15 @@ Windows. Sleep and its wake sources: `docs/sleep.md`. The 5G modem: `docs/modem.
   devices and stand-ins for dracut and the package's download (the page fetched live). It passed over a partition
   without Windows and an older copy of a file, took the package where Windows lacked the GPU's files, and wrote
   files equal to the tool's package byte for byte (six; four on the LCD model). It took 5 s from Windows and 11 to
-  13 s from the package, dracut aside. No Surface has run it yet.
+  13 s from the package, dracut aside.
+- On the tested unit with 4.11 (2026-12-03) the helper copied the six files from Windows and, with the partition
+  made inaccessible to it, downloaded the package (1 min 49 s with the three images); both times the files equalled
+  those of Fedora's tool's package. With the marker in place a start rebuilt every image and a stop waited for it;
+  the next start booted both DSPs from the helper's files, the unit skipped (`docs/verified.md`).
+- A Windows partition mounted when the helper starts is not read: ntfs-3g refuses a second mount
+  (`Mount is denied because the NTFS volume is already exclusively opened.` under GNOME Files' mount, 2026-12-03),
+  and the helper downloads the package instead. At a start that happens with a line for Windows in `/etc/fstab`
+  (the unit starts after `local-fs.target`); Files mounts only after the login.
 - A run of Fedora's tool on the tested unit took about 2 minutes: the mount and the copy from Windows 8.5 s, about
   30 s per initramfs image (2026-11-30). Under the unit dracut's output fills the journal: Fedora's dracut
   configuration logs at level 5 there.
