@@ -91,6 +91,8 @@ order to run them (the device first, then any WSL steps such as the fork's).
   (2026-10-20): order boots by the journal's index (`journalctl --list-boots -o json`), and take a boot's start from
   the kernel's `setting system clock to` line.
 - A command piped into `tail` or `grep` reports their status, not its own.
+- `systemctl start --wait` prints nothing when the unit fails after its start; only its exit status shows it
+  (systemd 262, 2026-12-03). End such a step with `&& echo <word>` and expect the word.
 - The maintainer's shell on the device is zsh (2026-10-22): a pipeline that `timeout` ends prints zsh's job lines
   (`[1]    <pid> exit 124    timeout ...` and `<pid> terminated  tee ...`), not bash's `Terminated`; the WSL
   host's tool shell is bash, so take such expected lines from a device round.
