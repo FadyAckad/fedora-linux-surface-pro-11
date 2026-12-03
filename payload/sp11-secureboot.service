@@ -1,6 +1,3 @@
-# Keeps the signed boot images' copies on the ESP and their GRUB entries current (docs/secure-boot.md), at boot
-# and at shutdown, for what changes without kernel-install: an initramfs rebuilt by hand, an entry edited with
-# grubby. Without a signed boot image the tool does nothing.
 [Unit]
 Description=Surface Pro 11: copies and GRUB entries of the signed boot images
 ConditionKernelCommandLine=!rd.live.image

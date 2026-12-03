@@ -1,6 +1,4 @@
 #!/usr/bin/bash
-# Collect Surface Pro 11 pen/touch/Bluetooth/audio/sensor/camera diagnostics into one file for offline review.
-# Usage: sudo sp11-diag [output-file]   (default: ./sp11-diag-<date>.txt in the current directory)
 set -u
 out=${1:-"$PWD/sp11-diag-$(date +%Y%m%d-%H%M%S).txt"}
 [ "$(id -u)" -eq 0 ] || { echo "run as root" >&2; exit 1; }
@@ -11,18 +9,13 @@ run() { printf '\n$ %s\n' "$*"; "$@" 2>&1 | head -n "${LINES_MAX:-200}"; }
 sec "system"; run uname -r; run uptime; run sh -c "rpm -qa 'kernel*' sp11-surface-support sp11-surface-modem sp11-surface-lcd sp11-iptsd bluez | sort"
 run cat /proc/cmdline
 run sh -c "tr '\\0' ' ' < /sys/firmware/devicetree/base/compatible; echo"
-# The Wi-Fi board file sp11-wifi-board writes from Fedora's firmware package.
 run sh -c "rpm -q atheros-firmware; cd /usr/lib/firmware/ath12k/WCN7850/hw2.0 && ls -l --time-style=long-iso board.bin board-2.bin.xz && sha256sum board.bin"
-# Hardware IDs (from SMBIOS and the panel's EDID) that Fedora's automatic device-tree selection matches against.
 run systemd-analyze chid
 sec "security / secure boot"; run cat /sys/kernel/security/lsm; run getenforce
-# The whole journal: with auditd running, SELinux denials come through audit, not as kernel messages.
 run sh -c "journalctl -b --no-pager -g 'avc: +denied' | tail -n 60"
 run mokutil --sb-state
-# The signed boot images that start Fedora while Secure Boot is on (docs/secure-boot.md).
 run /usr/libexec/sp11/sp11-secureboot status
 
-# run() caps output at LINES_MAX lines, so filter inside the command and truncate last.
 sec "touchscreen kernel driver (mshw0485)"; run lsmod; run sh -c "dmesg | grep -iE 'mshw0485|g6ts|hid-generic|hidraw|spi|qspi|iptsd' | tail -n 80"
 run ls -l /sys/bus/spi/drivers/mshw0485_touch/ /sys/bus/spi/devices/
 sec "hidraw nodes and their HID parents"
@@ -47,15 +40,10 @@ sec "suspend/resume history this boot"; run journalctl -b --no-pager -g 'sp11-ip
 sec "bluetooth controller"; run bluetoothctl show; run bluetoothctl devices; run rfkill list
 run systemctl status 'sp11-bluetooth-address@*' --no-pager -l
 run ls -la /var/lib/bluetooth/ /var/lib/bluetooth/*/
-# Every device BlueZ knows (paired or cached), by address; nothing is hardcoded.
 for d in $(bluetoothctl devices 2>/dev/null | awk '$1 == "Device" { print $2 }'); do run bluetoothctl info "$d"; done
 run journalctl -b --no-pager -u bluetooth -n 60
 
 sec "audio: card, microphone route and gain, speaker operating points, PipeWire source"; run cat /proc/asound/cards
-# The SP11 card by its DT model name. The UCM profile sets the microphone route and gain (the VA macro's) and the
-# speaker points (the amplifier gain at mainline's limit); they are applied when WirePlumber enables the devices.
-# The card's raw controls, as the UCM sets them: `amixer -c N` opens sysdefault:N, which the UCM's ctl-remap turns
-# into a remapped control set without these names ("Cannot find the given element").
 card=$(awk '/X1E80100/ { print $1; exit }' /proc/asound/cards 2>/dev/null)
 if [ -n "$card" ]; then
   for c in 'VA DMIC MUX0' 'VA DMIC MUX1' 'VA DEC0 MUX' 'VA DEC1 MUX' 'VA_DEC0 Volume' 'VA_DEC1 Volume' \
@@ -63,17 +51,9 @@ if [ -n "$card" ]; then
     run amixer -D "hw:$card" cget "name='$c'"
   done
 else echo "no X1E80100 sound card"; fi
-# The speaker amplifiers on their SoundWire bus (an amplifier that reads UNATTACHED while a sound plays gets
-# nothing), and the LPASS clock votes the support RPM's rule holds through the pin controller (on).
 run sh -c 'for d in /sys/bus/soundwire/devices/sdw:*; do [ -e "$d/status" ] && echo "${d##*/} $(cat "$d/status")"; done; echo "6e80000.pinctrl power/control $(cat /sys/bus/platform/devices/6e80000.pinctrl/power/control 2>&1)"'
-# PipeWire runs in the desktop session: ask it as that user (needs sudo from a terminal in the session).
 run sh -c 'u=${SUDO_USER:-}; uid=$(id -u "$u" 2>/dev/null); if [ -n "$u" ] && [ -S "/run/user/$uid/pipewire-0" ]; then runuser -u "$u" -- env XDG_RUNTIME_DIR="/run/user/$uid" sh -c "wpctl status; wpctl get-volume @DEFAULT_AUDIO_SOURCE@"; else echo "no PipeWire session for ${u:-the calling user} (run from a terminal in the desktop session, with sudo)"; fi'
-# Sensors (Snapdragon Sensor Core stack, sp11-sensors): the check script carries its own sections.
 if [ -x /usr/libexec/sp11/sp11-sensors-check ]; then /usr/libexec/sp11/sp11-sensors-check; else sec "sensors"; echo "sp11-sensors not installed"; fi
-# Cameras: the kernel side (CAMSS, the CCI buses, the IMX681, OV13858 and VD55G0 sensors, the IR flash LED), what each
-# camera driver bound, the media graph, and what libcamera sees. media-ctl comes with v4l-utils (not installed by
-# default), cam with libcamera-tools. The media devices are /dev/media[0-9]*: udev also creates a /dev/media
-# directory (its by-path links), which a /dev/media* glob would take for a device.
 sec "cameras"; run sh -c "rpm -qa 'libcamera*' pipewire-plugin-libcamera v4l-utils | sort"
 run sh -c 'for d in /sys/bus/i2c/drivers/imx681 /sys/bus/i2c/drivers/ov13858 /sys/bus/i2c/drivers/vd55g0 /sys/bus/platform/drivers/qcom-camss /sys/bus/platform/drivers/i2c-qcom-cci; do printf "%s:" "${d##*/}"; for l in "$d"/*; do case "$(readlink -f "$l")" in /sys/devices/*) printf " %s" "${l##*/}" ;; esac; done; echo; done'
 run sh -c 'echo "$(ls /dev/media[0-9]* /dev/video* /dev/v4l-subdev* 2>/dev/null | wc -l) media, video and subdevice nodes"; ls -l /dev/media[0-9]* /dev/udmabuf /dev/dma_heap/ 2>&1'
@@ -82,16 +62,11 @@ LINES_MAX=1500 run sh -c 'command -v media-ctl >/dev/null || { echo "media-ctl n
 run sh -c 'command -v cam >/dev/null || { echo "cam not installed (libcamera-tools)"; exit 0; }; cam -l'
 run sh -c "dmesg | grep -iE 'camss|cci|imx681|ov13858|vd55g0|csiphy|camcc|flash' | tail -n 80"
 run sh -c "journalctl -b --no-pager -o cat -g 'libcamera|IPAManager|IPASoft|SoftwareIsp|imx681|ov13858|vd55g0' | tail -n 80"
-# What the running kernel drives, in a form that diffs cleanly between two kernels (run sp11-diag on each): every
-# device bound to a driver, the loaded modules, and the state of the SoC and platform services.
 sec "parity: drivers and devices"
 LINES_MAX=4000 run sh -c 'for d in /sys/bus/*/drivers/*/; do for l in "$d"*; do [ -L "$l" ] || continue; case "$(readlink -f "$l")" in /sys/devices/*) echo "$(basename "$(dirname "${d%/}")")/$(basename "$d") $(basename "$l")" ;; esac; done; done | sort'
 LINES_MAX=1000 run sh -c "lsmod | tail -n +2 | awk '{print \$1}' | sort"
 run sh -c 'for r in /sys/class/remoteproc/remoteproc*; do printf "%s %s %s\n" "${r##*/}" "$(cat "$r/name")" "$(cat "$r/state")"; done'
 run sh -c 'ls -l /dev/fastrpc-* 2>&1'
-# Providers still holding their boot-time maximum votes (sync_state pending) and the devices they wait for: one of
-# them means rails or buses stay at maximum for good, and on this machine the CDSP then never wakes from its first
-# sleep (docs/kernel.md).
 run sh -c 'n=0; for f in /sys/bus/*/drivers/*/*/state_synced; do [ "$(cat "$f" 2>/dev/null)" = 0 ] || continue; d=${f%/state_synced}; d=${d##*/}; n=$((n + 1)); echo "sync_state pending: $d"; for l in /sys/class/devlink/*:"$d"--*; do [ -e "$l" ] && [ "$(cat "$l/status")" != active ] && echo "  waits for ${l##*--} ($(cat "$l/status"))"; done; done; [ "$n" -gt 0 ] || echo "no provider waits for sync_state"'
 run sh -c 'for p in /sys/devices/system/cpu/cpufreq/policy*; do printf "%s %s %s\n" "${p##*/}" "$(cat "$p/scaling_driver")" "$(cat "$p/scaling_cur_freq")"; done'
 run sh -c 'for p in /sys/class/power_supply/*; do printf "%s type=%s\n" "${p##*/}" "$(cat "$p/type")"; done'

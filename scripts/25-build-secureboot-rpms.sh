@@ -1,22 +1,4 @@
 #!/usr/bin/bash
-# Step 25: the Secure Boot add-on of the kernel step 20 built (docs/secure-boot.md). With Secure Boot on, Fedora's
-# own boot path does not work on the Surface Pro 11: shim's loader does not return for an image it has verified.
-# What does work is GRUB's chainloader starting one file signed with the builder's own key:
-#   sp11-secureboot-stub                 systemd's EFI stub, built in mock from the tarball of Fedora's source RPM
-#                                        with the patch in payload/secureboot/stub/ (a build input, kept in
-#                                        build/secureboot/, never installed)
-#   sp11-kernel-secureboot               that stub, the kernel and this unit's device tree packed with ukify into
-#                                        one file, signed with sbsign, with the certificate beside it; one package
-#                                        name for every kernel, install-only and versioned like the kernel, so that
-#                                        dnf upgrade brings a new kernel's image; its source RPM is what
-#                                        scripts/kernel-channel.sh hands to Copr
-# The file holds no command line and no initramfs: GRUB passes the boot entry's options, and the stub reads the
-# initramfs from the ESP, where the support RPM's sp11-secureboot keeps a copy.
-# Runs only on a host with the signing key (SECUREBOOT_KEY_DIR in sp11.conf); without it the step says so and
-# builds nothing. The private key is read by sbsign here and nowhere else: it enters no mock root and no RPM. It is
-# kept encrypted with its owner's passphrase, which sbsign asks for on the terminal when it signs a new image.
-# Idempotent: skipped while both packages match sp11.conf, refused when their inputs changed without a new
-# release; FORCE=1 rebuilds.
 . "$(dirname "$0")/lib.sh"
 
 KEY="$SECUREBOOT_KEY_DIR/sp11-mok.key"; CRT="$SECUREBOOT_KEY_DIR/sp11-mok.crt"
@@ -30,7 +12,6 @@ load_hardware
 SB_DIR="$BUILD_DIR/secureboot"; mkdir -p "$SB_DIR"
 recorded_inputs() { rpm -qp --qf '%{DESCRIPTION}' "$1" 2>/dev/null | sed -n 's/^Inputs: //p' | head -1 || true; }
 
-## 1. The stub (built here, or Copr's that step 12 or scripts/kernel-channel.sh put into build/secureboot/)
 secureboot_stub_pins
 stub_rpm() { ls -t "$SB_DIR"/sp11-secureboot-stub-[0-9]*."$FEDORA_ARCH".rpm 2>/dev/null | head -1 || true; }
 stub_current() {
@@ -44,7 +25,6 @@ if [ "${FORCE:-0}" = 1 ] || ! stub_current; then
   require_cmd mock
   SRPM=$(secureboot_stub_srpm)
   BUILT=$(mock_rebuild "$SRPM" sp11-secureboot-stub)
-  # A build input, not a package for the device: out of the directory the hand-offs and the ISO are filled from.
   rm -f "$SB_DIR"/sp11-secureboot-stub-*.rpm
   mv "$BUILT" "$SB_DIR/"
   stub_current || die "the build did not produce sp11-secureboot-stub $STUB_EXPECT"
@@ -62,7 +42,6 @@ strings -a "$STUB" | grep -F "systemd-stub $STUB_TAG" >/dev/null || die "the stu
 STUB_SHA256=$(sha256_of "$STUB")
 log "stub: systemd-stub $STUB_TAG, $(stat -c %s "$STUB") bytes, sha256 ${STUB_SHA256:0:16}…"
 
-## 2. The image: kernel and device tree out of the kernel package under test, behind the stub, signed
 KCORE=$(rpm_of kernel-core)
 [ -n "$KCORE" ] && [ "$(rpm -qp --qf '%{VERSION}-%{RELEASE}.%{ARCH}' "$KCORE")" = "$KERNEL_ABI" ] \
   || die "no kernel-core RPM for $KERNEL_ABI in $RPM_DIR (run scripts/20-build-kernel.sh)"
@@ -70,7 +49,7 @@ KERNEL_EVR=$(rpm -qp --qf '%{VERSION}-%{RELEASE}' "$KCORE")
 NAME="sp11-kernel-secureboot"
 EXPECT="$SECUREBOOT_IMAGE_EVR"
 CERT_SHA256=$(openssl x509 -in "$CRT" -outform DER | sha256sum | cut -d' ' -f1)
-INPUTS=$(secureboot_image_inputs "$KCORE" "$CRT")     # what the package is built from
+INPUTS=$(secureboot_image_inputs "$KCORE" "$CRT")
 addon_rpm() { ls -t "$RPM_DIR/$NAME-$EXPECT.$FEDORA_ARCH.rpm" 2>/dev/null | head -1 || true; }
 addon_current() {
   local r; r=$(addon_rpm)
@@ -88,18 +67,12 @@ if [ "${FORCE:-0}" = 1 ] || ! addon_current; then
       "./lib/modules/$KERNEL_ABI/dtb/$SP11_DTB" ) || die "cannot unpack $(basename "$KCORE")"
   VMLINUZ="$IMG/rpm/lib/modules/$KERNEL_ABI/vmlinuz"; DTB="$IMG/rpm/lib/modules/$KERNEL_ABI/dtb/$SP11_DTB"
   [ -s "$VMLINUZ" ] && [ -s "$DTB" ] || die "$(basename "$KCORE") lacks vmlinuz or $SP11_DTB"
-  # No command line and no initramfs section: the stub then takes GRUB's arguments also with Secure Boot on, and
-  # the initramfs is the device's own (dracut builds it there). No os-release either: the file names one kernel.
-  # No hardware-ID table: ukify would build one from the host's systemd, for a choice among several device trees
-  # that this file, with its one tree, does not make.
   ukify build --linux="$VMLINUZ" --stub="$STUB" --devicetree="$DTB" --os-release="" --hwids="" \
     --uname="$KERNEL_ABI" --output="$IMG/unsigned.efi" >"$IMG/ukify.log" 2>&1 \
     || { tail -20 "$IMG/ukify.log" >&2; die "ukify failed (log: $IMG/ukify.log)"; }
   sbsign --key "$KEY" --cert "$CRT" --output "$IMG/src/sp11-secureboot.efi" "$IMG/unsigned.efi" >"$IMG/sbsign.log" 2>&1 \
     || { tail -20 "$IMG/sbsign.log" >&2; die "sbsign failed (log: $IMG/sbsign.log)"; }
   openssl x509 -in "$CRT" -outform DER -out "$IMG/src/sp11-secureboot.der"
-  # What the device's tool compares before it offers the image: the kernel the image holds must be the installed
-  # one (a kernel rebuilt under the same version has other module keys, and its modules would be refused).
   printf '%s\n' "KERNEL=$KERNEL_ABI" "VMLINUZ_SHA256=$(sha256_of "$VMLINUZ")" "DTB=$SP11_DTB" "STUB=$STUB_TAG" \
     "CERT_SHA256=$CERT_SHA256" > "$IMG/src/sp11-secureboot.info"
   SPEC_VALUES=(KERNEL_ABI="$KERNEL_ABI" KERNEL_EVR="$KERNEL_EVR" VERSION="$KERNEL_FEDORA_VERSION"
@@ -107,7 +80,6 @@ if [ "${FORCE:-0}" = 1 ] || ! addon_current; then
     CERT_SHA256="$CERT_SHA256" INPUTS="$INPUTS")
   build_rpm "$SPEC_DIR/sp11-kernel-secureboot.spec.in" "$NAME" "$IMG/src" "${SPEC_VALUES[@]}" >/dev/null
   addon_current || die "the build did not produce $NAME $EXPECT"
-  # The same package as a source RPM, which Copr rebuilds into a package of the same three files.
   IMAGE_SRPM=$(build_srpm "$SPEC_DIR/sp11-kernel-secureboot.spec.in" "$NAME" "$IMG/src" "${SPEC_VALUES[@]}")
   log "source RPM: $IMAGE_SRPM"
 else
@@ -115,13 +87,11 @@ else
 fi
 RPM=$(addon_rpm)
 [ "$(recorded_inputs "$RPM")" = "$INPUTS" ] || die "$(basename "$RPM") does not record the inputs it was built from"
-# One kernel's set in build/rpms/: the add-ons of earlier kernel builds go, as their kernel packages went.
 for old in "$RPM_DIR"/sp11-kernel-secureboot-*.rpm; do
   [ -e "$old" ] || continue
   [ "$old" = "$RPM" ] || { log "removing $(basename "$old") (not for $KERNEL_ABI)"; rm -f "$old"; }
 done
 
-## 3. Check the package on every run, cached or not: the signature, what the file holds, what the package says
 T="$WORK_DIR/secureboot-check"; rm -rf "$T"; mkdir -p "$T"
 ( cd "$T" && rpm2cpio "$RPM" | cpio -idm --quiet ) || die "cannot unpack $(basename "$RPM")"
 F="$T/lib/modules/$KERNEL_ABI"
@@ -138,8 +108,7 @@ for s in .cmdline .initrd .hwids .dtbauto .osrel; do
   case "$SECTIONS" in *" $s "*) die "the image carries a $s section, which the image proven on the device does not (.cmdline and .initrd would make the stub ignore GRUB's arguments or the device's initramfs)" ;; esac
 done
 ( cd "$T" && rpm2cpio "$KCORE" | cpio -idm --quiet "./lib/modules/$KERNEL_ABI/vmlinuz" "./lib/modules/$KERNEL_ABI/dtb/$SP11_DTB" )
-# A section's file size is its content padded to the file alignment: compare the content's own length.
-section_is() {  # section_is SECTION FILE: is the section's content the file, byte for byte?
+section_is() {
   objcopy -O binary --only-section="$1" "$F/sp11-secureboot.efi" "$T/section.bin" 2>/dev/null || return 1
   cmp -s -n "$(stat -c %s "$2")" "$T/section.bin" "$2"
 }
@@ -151,7 +120,4 @@ rpm -qp --provides "$RPM" | grep -qxF 'installonlypkg(kernel-module)' || die "$(
 log "add-on RPM: $(basename "$RPM") ($(du -h "$RPM" | cut -f1)); image $(stat -c %s "$F/sp11-secureboot.efi") bytes, sections:${SECTIONS}signed by certificate ${CERT_SHA256:0:16}…"
 rm -rf "$T"
 
-## 4. The device side (the support RPM's tool, the kernel-install plugin, a kernel's removal) is step 26's part.
-##    Like step 36 it needs the support RPM of this tree and a live root that carries another kernel than the one
-##    under test, so it is run by hand for a kernel that goes to an installed system.
 log "next: scripts/26-verify-secureboot-rpms.sh (with the support RPM of scripts/30-build-support-rpm.sh built)"

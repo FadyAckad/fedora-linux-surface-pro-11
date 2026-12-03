@@ -1,11 +1,6 @@
 #!/usr/bin/sh
-# systemd-sleep hook of the Surface Pro 11 stylus daemon: stop the running sp11-iptsd@ instances before the
-# system sleeps. The suspend destroys the kernel's HIDRAW bridge and the resume rebuilds it; the hidraw node's
-# add event (70-sp11-iptsd.rules) starts the daemon again and BindsTo= in its unit stops it should the node go,
-# so the post phase has nothing to do. Adapted from ooaklee/linux-surface-pro-11-oe's
-# packaging/sp11-iptsd-restart.in (turbineBMW/surface-pro-11-linux 05e5335bc72476d44390336701cf03efa5fd0165),
-# whose post phase restarted the daemon udev had already started and waited for it, which held every wake for
-# 1.2 to 1.5 s (docs/sleep.md, Wake).
+# Adapted from ooaklee/linux-surface-pro-11-oe's packaging/sp11-iptsd-restart.in
+# (turbineBMW/surface-pro-11-linux 05e5335bc72476d44390336701cf03efa5fd0165).
 
 set -eu
 

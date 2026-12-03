@@ -1,25 +1,7 @@
 #!/usr/bin/bash
-# The SP11 kernel's channels on Copr (docs/pipeline.md, Kernel channels). The beta project receives Copr's build of the
-# pinned kernel revision, for the device round; after the round the stable project receives a copy of that build, not
-# a rebuild. The kernel's signed boot image, which fits one signing key and one device tree, goes the same way through
-# a pair of projects of its own (COPR_IMAGE_BETA, COPR_IMAGE_STABLE). .github/workflows/kernel.yml runs the actions on
-# GitHub; they run as well on a host with copr-cli and the projects' owner's API token in ~/.config/copr. Each action
-# can be run again: it takes over what Copr already has.
-#   build    Copr builds the pinned kernel in the beta project from step 20's source RPM, and the Secure Boot stub
-#            from its source RPM when the project lacks the stub's release; step 20 then checks Copr's packages
-#   sign     step 25 signs the boot image of beta's kernel with beta's stub and the key in SECUREBOOT_KEY_DIR, then
-#            the upload action
-#   upload   Copr builds step 25's image in the image's beta project from its source RPM; Copr's package must carry
-#            the files of step 25's
-#   promote  the stable projects receive copies of the beta projects' builds of the kernel this checkout pins and of
-#            its image (copr fork), once they are the beta projects' newest and beta's newest support build is the
-#            version this checkout holds: a fork copies every package's newest build, the support RPM's included
-#   fetch    beta's packages of the pinned kernel into build/rpms, its image, when the image's beta project has one,
-#            as well, and beta's stub into build/secureboot, for steps 25, 26 and 36 on this host
-#   status   kernel=<state> and image=<state> of the pinned kernel's builds in the beta projects (missing: none)
 . "$(dirname "$0")/lib.sh"
 require_cmd rpm2cpio cpio copr-cli
-. "$(dirname "$0")/copr-lib.sh"     # the Copr functions, the kernel's and the image's names at Copr
+. "$(dirname "$0")/copr-lib.sh"
 
 build_action() {
   local kid sid srpm opts=""
@@ -33,7 +15,6 @@ build_action() {
   find_build "$BETA" kernel "$KVR" "$ACTIVE"
   if [ ${#BUILD[@]} -gt 0 ]; then kid=${BUILD[0]}; log "the beta project has kernel $KVR: build $kid (${BUILD[1]})"
   else
-    # kernel.spec's build switches (KERNEL_MOCK_OPTS), which step 20 passes to mock, are the chroot's in Copr.
     read -r -a o <<<"$KERNEL_MOCK_OPTS"
     while [ ${#o[@]} -ge 2 ]; do
       case "${o[0]}" in --with) opts+=" --rpmbuild-with ${o[1]}" ;; --without) opts+=" --rpmbuild-without ${o[1]}" ;;
@@ -48,7 +29,7 @@ build_action() {
   wait_for "$sid"
   wait_for "$kid"
   take_kernel "$kid"
-  "$SP11_ROOT/scripts/20-build-kernel.sh"     # Copr's packages, checked as step 20 checks its own
+  "$SP11_ROOT/scripts/20-build-kernel.sh"
   log "the beta project has kernel $KVR (build $kid)"
 }
 
@@ -78,8 +59,6 @@ sign_action() {
   upload_action
 }
 
-# copies_ready KID IID — the stable projects' copies KID (kernel) and IID (image) exist and every file the
-# comparison takes can be downloaded.
 copies_ready() {
   local f
   if [ -z "$1" ] || [ -z "$2" ] || ! downloadable "$2" "$IMAGE_RPM"; then return 1; fi
@@ -90,9 +69,6 @@ promote_action() {
   local kid iid k2="" i2="" n f ok=""
   find_build "$STABLE" kernel "$KVR" "$DONE"; k2=${BUILD[0]:-}
   find_build "$IMAGE_STABLE" sp11-kernel-secureboot "$IVR" "$DONE"; i2=${BUILD[0]:-}
-  # A copy the stable projects have is compared, not made again (a run after a fork). copr fork copies the newest
-  # finished build of each package: what is still to be copied must be the pinned one, and both pairs are looked at
-  # before either fork.
   if [ -n "$k2" ]; then
     find_build "$BETA" kernel "$KVR" succeeded
     [ ${#BUILD[@]} -gt 0 ] || die "the beta project has no finished build of kernel $KVR"
@@ -110,8 +86,6 @@ promote_action() {
   fi
   iid=${BUILD[0]}
   if [ -z "$k2" ]; then
-    # The fork copies the support RPM's newest build too (scripts/support-channel.sh builds it in the same projects):
-    # a version still in its device round must not reach the stable project this way.
     find_build "$BETA" sp11-surface-support '' succeeded
     [ ${#BUILD[@]} -eq 0 ] || [ "${BUILD[2]}" = "$(support_vr)" ] \
       || die "the beta project's newest support build is ${BUILD[2]}, this checkout holds $(support_vr): merge that support version first"
@@ -124,7 +98,6 @@ promote_action() {
   fi
   [ -z "$k2" ] || [ -z "$i2" ] \
     || log "the stable projects have kernel $KVR and its image: comparing them with the beta projects'"
-  # A fork's build records come at once and its files minutes later (about five on 2026-11-29).
   for n in $(seq 1 60); do
     find_build "$STABLE" kernel "$KVR" "$DONE"; k2=${BUILD[0]:-}
     find_build "$IMAGE_STABLE" sp11-kernel-secureboot "$IVR" "$DONE"; i2=${BUILD[0]:-}
@@ -132,7 +105,6 @@ promote_action() {
     sleep 60
   done
   [ -n "$ok" ] || die "the stable projects' copies of kernel $KVR and its image are not complete after $n minutes"
-  # The copies are the tested packages: the same files, whatever signature Copr gave them.
   fetch_files "$kid" "$WORK_DIR/copr-$kid" "${KERNEL_FILES[@]}"
   fetch_files "$k2" "$WORK_DIR/copr-$k2" "${KERNEL_FILES[@]}"
   fetch_files "$iid" "$WORK_DIR/copr-$iid" "$IMAGE_RPM"

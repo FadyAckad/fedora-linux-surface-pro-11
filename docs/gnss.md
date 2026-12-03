@@ -26,9 +26,11 @@ it gives, and the support RPM's feed that passes them to GeoClue. The modem itse
   (`/etc/geoclue/conf.d/90-sp11-gnss.conf`). While a client is connected the service runs a fix session (AFW
   registration as above, periodic fixes at 1 Hz) and writes each fix as GGA and RMC in one write; without one it
   stops the session and exits 60 s later. The feed logs no position.
-- A refused registration or start is retried every 10 s; when the location service leaves QRTR (a modem restart)
-  the session starts again once it is back. GeoClue starts its NMEA source only for a client that asks for the
-  exact location: a client at city level starts no fix session.
+- A refused registration or start is retried every 10 s; when the location service leaves QRTR (a modem restart) the
+  session starts again once it is back. The feed's lookup stays registered with QRTR's name service, which ends the
+  lookup's first listing with an empty entry and later reports the service's removal on the same socket. GeoClue
+  starts its NMEA source only for a client that asks for the exact location: a client at city level starts no fix
+  session.
 - Accuracy: GeoClue 2.8.2 derives a fix's accuracy from GGA's HDOP alone (0, 1, 3, 50, 100, 300 m for an HDOP up
   to 1, 2, 5, 10, 20, above), so the feed writes the smallest HDOP whose accuracy covers the receiver's horizontal
   uncertainty; fixes less certain than 500 m are left out. Times come from the system clock, which GeoClue

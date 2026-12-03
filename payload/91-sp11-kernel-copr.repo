@@ -1,6 +1,2 @@
-# Surface Pro 11: dnf5 repository override (installed as /usr/share/dnf5/repos.override.d/91-sp11-kernel-copr.repo).
-# The SP11 kernel's Copr projects, sp11-kernel and its test channel sp11-kernel-beta, carry the SP11 kernel packages:
-# they may offer what 90-sp11-kernel.repo keeps out of every other configured repository. `dnf copr enable
-# <owner>/sp11-kernel` names its repository copr:copr.fedorainfracloud.org:<owner>:sp11-kernel.
 [copr:copr.fedorainfracloud.org:*:sp11-kernel*]
 excludepkgs=

@@ -21,7 +21,6 @@ ExclusiveArch:  aarch64
 BuildRequires:  gcc-c++
 BuildRequires:  meson
 BuildRequires:  ninja-build
-# meson locates Microsoft.GSL through its CMake config only; it ships no pkg-config file.
 BuildRequires:  cmake
 BuildRequires:  pkgconf-pkg-config
 BuildRequires:  cli11-devel
@@ -83,8 +82,6 @@ if [ $1 -eq 0 ]; then
 fi
 
 %postun
-# Restart the running instances so the upgraded binary takes effect without a re-plug; systemctl needs the
-# instance glob, not the bare template name.
 if [ $1 -ge 1 ]; then
   /usr/bin/systemctl try-restart 'sp11-iptsd@*.service' >/dev/null 2>&1 || :
 fi
@@ -99,12 +96,14 @@ fi
 %{_unitdir}/sp11-iptsd@.service
 %{_udevrulesdir}/70-sp11-iptsd.rules
 %{_udevrulesdir}/71-sp11-pen-libwacom.rules
-# libwacom-data owns the directory; without libwacom the file is inert.
 %{_datadir}/libwacom/sp11-surface-pro-11.tablet
 %{_prefix}/lib/systemd/system-sleep/sp11-iptsd-sleep
 
 %changelog
-* Thu Nov 26 2026 SP11 build <sp11@localhost> - @VERSION@-@RPMREL@
+* Thu Dec 03 2026 SP11 build <sp11@localhost> - @VERSION@-@RPMREL@
+- Comments removed from the spec and the packaged files; the files work as before
+
+* Thu Nov 26 2026 SP11 build <sp11@localhost> - 3.1.0-5.sp11
 - Let libwacom identify the pen: 71-sp11-pen-libwacom.rules marks iptsd's uinput stylus with the bus override
   libwacom reads (UINPUT_SUBSYSTEM=serial), and sp11-surface-pro-11.tablet describes it as a tablet built into
   the display, so the desktop's tablet settings list it

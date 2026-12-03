@@ -1,13 +1,8 @@
 #!/usr/bin/bash
-# sp11-bluetooth-address@hciN.service: give controller N its public address through sp11-bt-set-addr: the one in
-# /etc/sp11/bluetooth-address when that file exists, set by hand, otherwise the address Windows gives Bluetooth,
-# one below the firmware variable MacAddressEmulationAddress (docs/hardware.md, Bluetooth address). The helper
-# validates both arguments.
 set -euo pipefail
 if [ -e /etc/sp11/bluetooth-address ]; then
   . /etc/sp11/bluetooth-address
 else
-  # efivarfs puts the variable's four attribute bytes before its six address bytes.
   v=$(od -An -tx1 -j4 -N6 /sys/firmware/efi/efivars/MacAddressEmulationAddress-b7f95555-4ea5-4786-b088-78ba350a1b56 \
     | tr -d ' \n')
   a=$(printf '%012X' $((16#$v - 1)))

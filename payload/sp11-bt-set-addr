@@ -1,19 +1,4 @@
 #!/usr/bin/python3 -I
-"""Give a Bluetooth controller its public address (docs/hardware.md, Bluetooth address).
-
-Usage: sp11-bt-set-addr INDEX ADDRESS, as root; INDEX is the N of hciN, ADDRESS is AA:BB:CC:DD:EE:FF.
-
-The Surface Pro 11's WCN7850 enumerates without an address, and the kernel holds such a controller back as one
-that awaits its configuration until the management command Set Public Address names the address. udev starts
-sp11-bluetooth-address@hciN.service when the controller is registered, before its setup has ended, and until then
-the kernel refuses every command for it. The kernel reports the end of the setup itself, with the event
-Unconfigured Index Added on the management control channel. So this opens the channel, asks which controllers
-already wait, waits for the event if this one does not yet, and sends the command once.
-
-Messages on the channel, the kernel's include/net/bluetooth/mgmt.h: a header of three little-endian 16-bit fields
-(a command's opcode or an event's code, the controller index, the parameters' length), then the parameters. An
-address goes least significant octet first. Python's standard library only.
-"""
 import re
 import socket
 import struct
@@ -28,11 +13,10 @@ UNCONF_INDEX_ADDED = 0x001D
 NO_INDEX = 0xFFFF
 REFUSALS = {0x0B: "Rejected", 0x0C: "Not Supported", 0x0D: "Invalid Parameters", 0x11: "Invalid Index",
             0x14: "Permission Denied"}
-SETUP_LIMIT = 30  # seconds to wait for the controller's setup; it took about 2 s on the device
+SETUP_LIMIT = 30
 
 
 def next_event(chan, deadline):
-    """The next message of the channel as (code, index, parameters), or None once the deadline has passed."""
     left = deadline - time.monotonic()
     if left <= 0:
         return None
@@ -46,8 +30,6 @@ def next_event(chan, deadline):
 
 
 def command(chan, opcode, index, parameters, deadline, waiting):
-    """Send one command and return its status and return parameters. Controllers whose Unconfigured Index Added
-    event passes by meanwhile are added to the set `waiting`."""
     chan.send(struct.pack("<HHH", opcode, index, len(parameters)) + parameters)
     while (event := next_event(chan, deadline)) is not None:
         code, event_index, data = event

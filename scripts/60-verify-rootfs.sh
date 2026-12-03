@@ -1,7 +1,4 @@
 #!/usr/bin/bash
-# Step 60, optional: verify the remastered live root left behind by scripts/50-build-iso.sh, and simulate the
-# installed-system kernel-install hand-off in a chroot, with the inputs Anaconda leaves at that point, to prove the
-# BLS entry receives the Denali DTB and the SP11 kernel arguments.
 . "$(dirname "$0")/lib.sh"
 require_cmd dtc lsinitrd
 load_hardware
@@ -15,10 +12,6 @@ check r test -s "$ROOTFS/usr/lib/modules/$KERNEL_ABI/vmlinuz"
 check r test -s "$ROOTFS/usr/lib/modules/$KERNEL_ABI/dtb/$SP11_DTB"
 check r test -s "$ROOTFS/usr/lib/modules/$KERNEL_ABI/modules.dep"
 check r test ! -e "$ROOTFS/etc/system-fips"
-# Every firmware file the device tree requests is in the DSP firmware package's directory, xz-compressed: the
-# package's file, or for the two DSP device-tree images the support RPM's link to it. On the LCD model the zap
-# shader and the video image are sp11-surface-lcd's links outside updates/ to qcom-firmware's files, which the kernel
-# reaches only while updates/ has none of those names; on the other models nothing is there.
 dt_fw=$(dtc -I dtb -O dts "$ROOTFS/usr/lib/modules/$KERNEL_ABI/dtb/$SP11_DTB" 2>/dev/null \
   | grep -o 'qcom/x1e80100/microsoft/Denali/[^"]*' | sort -u | tr '\n' ' ' || true)
 check test -n "$dt_fw"
@@ -32,14 +25,11 @@ for f in $dt_fw; do
 done
 [ "$SP11_DTB" = "$SP11_DTB_LCD" ] || check r test ! -e "$ROOTFS/usr/lib/firmware/qcom/x1e80100/microsoft/Denali"
 check r rpm --root "$ROOTFS" -q qcom-x1e-firmware-extracted-x1e80100-microsoft-denali
-# Fedora's audio topology, xz-compressed (qcom-firmware's, or the support RPM's copy of it), and no plain file,
-# which the kernel would take first.
 check r test -s "$ROOTFS/usr/lib/firmware/qcom/x1e80100/X1E80100-Microsoft-Surface-Pro-11-tplg.bin.xz"
 check r test ! -e "$ROOTFS/usr/lib/firmware/qcom/x1e80100/X1E80100-Microsoft-Surface-Pro-11-tplg.bin"
 check r test -s "$ROOTFS/usr/lib/firmware/ath12k/WCN7850/hw2.0/board.bin"
 check r test -f "$ROOTFS/usr/share/alsa/ucm2/conf.d/x1e80100/x1e80100.conf"
 check r grep -qF "Regex \"$UCM_SP11_REGEX\"" "$ROOTFS/usr/share/alsa/ucm2/conf.d/x1e80100/x1e80100.conf"
-# The profile the matcher selects, with the amplifier gain at mainline's limit in its speaker sequence.
 check r grep -qF 'File "/Qualcomm/x1e80100/SP11.conf"' "$ROOTFS/usr/share/alsa/ucm2/conf.d/x1e80100/x1e80100.conf"
 check r grep -qF "name='SpkrLeft PA Volume' 6" "$ROOTFS/usr/share/alsa/ucm2/Qualcomm/x1e80100/SP11-SpeakerSeq.conf"
 check r test -x "$ROOTFS/usr/libexec/sp11-iptsd"
@@ -48,10 +38,8 @@ check r test -x "$ROOTFS/usr/lib/kernel/install.d/15-sp11-surface.install"
 check r test -x "$ROOTFS/etc/grub.d/29_sp11_windows"
 check r test -f "$ROOTFS/usr/lib/grub/arm64-efi/chain.mod"
 check r test -s "$ROOTFS/usr/share/sp11/fonts/$GRUB_FONT_FILE"
-# GRUB cannot read the font from /usr on a LUKS install; Anaconda rsyncs /boot/grub2 to the target.
 check r test -s "$ROOTFS/boot/grub2/fonts/$GRUB_FONT_FILE"
 check r sh -c "[ \"\$(dd if='$ROOTFS/usr/share/sp11/fonts/$GRUB_FONT_FILE' bs=1 count=4 skip=8 status=none)\" = PFF2 ]"
-# The shipped kernel is Fedora's configuration plus kernel-local (step 20 compares the whole configuration).
 check config_fragment_holds "$PAYLOAD_DIR/$KERNEL_CONFIG_FRAGMENT" "$ROOTFS/usr/lib/modules/$KERNEL_ABI/config"
 check r grep -qx 'scmi-cpufreq' "$ROOTFS/usr/lib/modules-load.d/sp11-scmi-cpufreq.conf"
 check r test -L "$ROOTFS/usr/lib/systemd/system/multi-user.target.wants/sp11-first-boot.service"
@@ -63,10 +51,7 @@ check r test ! -e "$ROOTFS/etc/dnf/libdnf5.conf.d/90-sp11.conf"
 # shellcheck disable=SC2086
 check r rpm --root "$ROOTFS" -q $KERNEL_PKGS sp11-surface-support sp11-iptsd
 check test "$(r rpm --root "$ROOTFS" -q --qf '%{VERSION}-%{RELEASE}.%{ARCH}\n' kernel-core)" = "$KERNEL_ABI"
-# The sensors stack is part of the media (inert here: no FastRPC node without the ADSP; active on the installed
-# system). Step 50 applied its scriptlet effects itself: the fastrpc user, the policy module, the registry copy.
 check r rpm --root "$ROOTFS" -q hexagonrpc libssc iio-sensor-proxy sp11-sensors
-# The host's rpm installing unsigned RPMs: digests required, no signature (step 50's RPM_VERIFY).
 RPM_VERIFY=(--define '_pkgverify_level digest')
 for rpmf in "$(rpm_of hexagonrpc)" "$(rpm_of libssc)" "$(rpm_of iio-sensor-proxy)" "$(rpm_of sp11-sensors)"; do
   check r rpm --root "$ROOTFS" "${RPM_VERIFY[@]}" -U --test --replacepkgs "$rpmf"
@@ -76,14 +61,11 @@ check r chroot "$ROOTFS" /usr/bin/sh -c 'ldd /usr/libexec/iio-sensor-proxy | gre
 check r chroot "$ROOTFS" /usr/bin/getent passwd fastrpc
 check r sh -c "chroot '$ROOTFS' /usr/sbin/semodule -l | grep -qx sp11-sensors"
 if [ "$SP11_DTB" = "$SP11_DTB_5G" ]; then
-  # The SKU with 5G: sp11-surface-modem, whose file selects the device tree checked below, and its policy module.
   check r rpm --root "$ROOTFS" -q sp11-surface-modem
   check r rpm --root "$ROOTFS" "${RPM_VERIFY[@]}" -U --test --replacepkgs "$(rpm_of sp11-surface-modem)"
   check r sh -c "chroot '$ROOTFS' /usr/sbin/semodule -l | grep -qx sp11-gnss"
 fi
 if [ "$SP11_DTB" = "$SP11_DTB_LCD" ]; then
-  # The LCD model: sp11-surface-lcd, whose file selects the device tree checked below, and its backlight drivers in
-  # the live initramfs.
   check r rpm --root "$ROOTFS" -q sp11-surface-lcd
   check r rpm --root "$ROOTFS" "${RPM_VERIFY[@]}" -U --test --replacepkgs "$(rpm_of sp11-surface-lcd)"
   for d in leds-qcom-lpg pwm_bl panel-edp; do check sh -c "lsinitrd '$WORK_DIR/iso/initrd' | grep -q '/$d.ko'"; done
@@ -103,15 +85,12 @@ done
 check r chroot "$ROOTFS" /usr/bin/sh -c '/usr/libexec/sp11/sp11-bt-set-addr 0 AA:BB:CC 2>&1 | grep -q "^usage: sp11-bt-set-addr INDEX ADDRESS"'
 check r chroot "$ROOTFS" /usr/libexec/sp11-iptsd-check-device --help
 check r test -x "$ROOTFS/usr/bin/liveinst"
-# Step 50 replaces the stock kernel packages with the SP11 build of the same packages and removes every module tree
-# the stock kernel leaves behind: every kernel package in the root is the SP11 build.
 # shellcheck disable=SC2086
 mapfile -t stock_pkgs < <(r rpm --root "$ROOTFS" -qa --qf '%{NAME}-%{VERSION}-%{RELEASE}.%{ARCH}\n' $KERNEL_STOCK_PKGS \
   | grep -vF -- "-$KERNEL_ABI" || true)
 log "stock kernel packages: ${stock_pkgs[*]:-none}"
 check test "${#stock_pkgs[@]}" -eq 0
 check test "$(ls "$ROOTFS/usr/lib/modules")" = "$KERNEL_ABI"
-# The plugin does not filter live-only arguments, so Anaconda must not carry any of them into the installed system.
 check r test -f "$ROOTFS/etc/anaconda/anaconda.conf"
 check r sh -c "! grep -rqE 'modprobe\.blacklist|rd\.driver\.blacklist' '$ROOTFS/etc/anaconda'"
 
@@ -119,18 +98,12 @@ log "--- kernel-install hand-off simulation (chroot, inputs as Anaconda leaves t
 T="$WORK_DIR/iso/handoff-test"
 [ -z "$(mounts_under "$T")" ] || die "mounts left under $T from an earlier run; unmount them first: $(mounts_under "$T" | tr '\n' ' ')"
 r rm -rf --one-file-system "$T"; mkdir -p "$T"
-# Work on a throwaway overlay of the real root so the live root stays untouched.
 r mkdir -p "$T/upper" "$T/work" "$T/merged"
 cleanup() { [ -n "${LOOP:-}" ] && { r umount "$T/esp" 2>/dev/null || true; r losetup -d "$LOOP" 2>/dev/null || true; }; r umount -R "$T/merged/dev" "$T/merged/proc" "$T/merged/sys" 2>/dev/null || true; r umount "$T/merged" 2>/dev/null || true; }
 trap cleanup EXIT
 r mount -t overlay overlay -o "lowerdir=$ROOTFS,upperdir=$T/upper,workdir=$T/work" "$T/merged" || die "overlay mount failed"
 M="$T/merged"
 for d in dev proc sys; do r mount --rbind "/$d" "$M/$d"; r mount --make-rslave "$M/$d"; done
-# The installer's window opens in Firefox, the viewer confirmed on the device: the configuration as /usr/bin/anaconda
-# builds it (defaults, the profile detected from os-release, conf.d); webui-desktop takes the viewer from the copy
-# Anaconda writes under /run. Step 50 adds a drop-in to a root that has slitherer (docs/fedora-media.md, Anaconda).
-# The log's "Failed to setup DBus connection" line is libblockdev, loaded with pyanaconda, finding no system bus in
-# the chroot: not an error.
 viewer=$(r chroot "$M" /usr/bin/python3 -B - 2>"$T/anaconda-conf.log" <<'EOF'
 from pyanaconda.core.configuration.anaconda import AnacondaConfiguration
 from pyanaconda.core.util import get_os_release_value
@@ -147,10 +120,6 @@ check test "$engine" = firefox
 if r test -x "$ROOTFS/usr/bin/slitherer"; then check r grep -qx 'webui_web_engine = firefox' "$ROOTFS/$ANACONDA_WEBUI_DROPIN"
 else check r test ! -e "$ROOTFS/$ANACONDA_WEBUI_DROPIN"; fi
 check r test -x "$ROOTFS/usr/bin/firefox"
-# Anaconda's bootloader step writes /etc/default/grub from scratch (only the preserved live arguments reach
-# GRUB_CMDLINE_LINUX) and its grub2-mkconfig writes /etc/kernel/cmdline from it. kernel-install add comes next.
-# (On a BTRFS root Anaconda repeats its bootloader step afterwards, which sp11-first-boot corrects on the first
-# boot.)
 ANACONDA_ARGS="rd.luks.uuid=luks-0000-test rhgb quiet clk_ignore_unused pd_ignore_unused"
 r tee "$M/etc/default/grub" >/dev/null <<GRUB
 GRUB_TIMEOUT=5
@@ -174,7 +143,6 @@ check test -n "$entry"
 check r grep -q "^devicetree /dtb-$KERNEL_ABI/$SP11_DTB" "$entry"
 check r test -s "$M/boot/dtb-$KERNEL_ABI/$SP11_DTB"
 for a in $SP11_ARGS_INSTALLED; do check r grep -q "^options .*\b$a\b" "$entry"; done
-# `grep -vq` would succeed on any non-matching line; assert absence with a negated grep instead.
 for a in $SP11_ARGS_LIVE_ONLY; do check r sh -c "! grep -q '^options .*$a' '$entry'"; done
 check r grep -q "^GRUB_DEVICETREE=\"$SP11_DTB\"" "$M/etc/default/grub"
 check r grep -q '^GRUB_TERMINAL_OUTPUT="gfxterm"' "$M/etc/default/grub"

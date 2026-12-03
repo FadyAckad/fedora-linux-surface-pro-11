@@ -86,12 +86,17 @@ and a guide states only what a note holds the evidence for.
 
 ## Constraints outside docs/
 
-- `rpm/libssc.spec.in` and `rpm/iio-sensor-proxy.spec.in` cite "docs/sensors.md, Known issues" in comments, and
-  the spec templates are part of the RPM input hashes: a comment edit there forces a release bump, so that
-  section name is fixed.
-- `scripts/50-build-iso.sh`, `scripts/60-verify-rootfs.sh`, `scripts/30-build-support-rpm.sh`,
-  `scripts/36-verify-kernel-install.sh`, `payload/sp11-diag` and `sp11.conf` cite notes by path, some with a
-  section ("docs/fedora-media.md, Anaconda"); the validator checks them.
+- The code carries no comments (since 2026-12-03): a reason goes into the topic note, a hack into an issue. Kept:
+  shebangs, `shellcheck` and SPDX lines, the `# vX.Y.Z` notes Dependabot reads after pinned actions, licence and
+  provenance headers, docstrings a program prints as its usage, Fedora's spec text copied verbatim, the headers of
+  generated files, and the two Secure Boot spec templates' comments (a change there means a newly signed image).
+- `validate.py` counts the comment lines of every tracked code file and compares each count with
+  `comments-baseline.tsv` (lines, path): a count above its line is a finding, and so is one below it until the
+  line is lowered, so the baseline only shrinks. A file the baseline does not name may have none.
+- The UCM files' headers (`payload/sp11-ucm-SP11*.conf`) cite `docs/hardware.md`, Audio, and the Secure Boot spec
+  templates and the theme tool's docstring cite `docs/secure-boot.md`; the validator checks citations in
+  `scripts/`, `rpm/`, `payload/` and `sp11.conf`. The spec templates and the support payload are part of the RPM
+  input hashes: a change there needs a release or version bump.
 - The kernel-update skill (`.claude/skills/sp11-kernel-update/SKILL.md`, section 6 and 8) lists the documents a
   kernel update touches; keep that list true when documents move.
 

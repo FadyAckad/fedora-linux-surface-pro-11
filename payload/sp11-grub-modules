@@ -1,16 +1,10 @@
 #!/usr/bin/bash
-# Make the GRUB module `chain` (the chainloader command) loadable at boot, for a GRUB image that lacks it:
-# Fedora 45's release image carries grub2 2.12-81, and the aarch64 image has the command built in only from
-# 2.12-82 on (there `insmod chain` reads no file). Fedora ships the version-matched module in
-# grub2-efi-aa64-modules. GRUB resolves `insmod NAME` as $prefix/arm64-efi/NAME.mod and $prefix is /boot/grub2 on
-# installed Fedora, so copy the module and its dependencies there. With Secure Boot on GRUB loads no module
-# file, and an `insmod` of one prints nothing (2.12-83): only a built-in command runs then.
 set -eu
 src=/usr/lib/grub/arm64-efi
 dst=/boot/grub2/arm64-efi
 [ -d /boot/grub2 ] || exit 0
 
-deps_of() {  # recursive dependency closure from moddep.lst
+deps_of() {
   local name=$1 dep
   printf '%s\n' "$name"
   for dep in $(sed -n "s/^$name: *//p" "$src/moddep.lst"); do deps_of "$dep"; done

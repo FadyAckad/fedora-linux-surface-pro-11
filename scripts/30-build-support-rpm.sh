@@ -1,22 +1,9 @@
 #!/usr/bin/bash
-# Step 30: build the support RPM's three packages from one spec (rpm/sp11-surface-support.spec.in, whose descriptions
-# list what they hold): sp11-surface-support, the same for every model, sp11-surface-modem for the model with 5G and
-# sp11-surface-lcd for the LCD model. All three come out of every build, whatever the unit it runs for.
-# The step packs the sources and renders the spec; the spec builds and installs every file (the font and the
-# compressed topology in its %build), so the same source RPM builds in mock, on Copr and with rpmbuild. It reads no
-# unit's data: step 05 checks the UCM matcher against the unit.
-# SUPPORT_SRPM_ONLY=1 stops after the source RPM, for scripts/support-channel.sh, which hands it to Copr.
 . "$(dirname "$0")/lib.sh"
 require_cmd rpmbuild tar gzip
 
-# Bump with every change to the payload: the files under payload/ the spec installs, the spec template, the build
-# helpers and the sp11.conf values rendered into sp11.env and the spec. `dnf upgrade` acts on the version alone, so
-# the guard below refuses to rebuild the same version from other inputs.
-VERSION="4.11"
+VERSION="4.12"
 
-# What the packages are built from: every file directly under payload/ except the ISO templates and the kernel
-# config fragment, the spec, the font's cell helper, and the sp11.conf values that reach sp11.env, the audio topology
-# and the font. Recorded in the RPM's description.
 FONT_CELL="$(dirname "$0")/grub-font-cell.py"
 support_inputs() {
   printf '%s\n' "SP11_DTB_OLED=$SP11_DTB_OLED" "SP11_DTB_5G=$SP11_DTB_5G" "SP11_DTB_LCD=$SP11_DTB_LCD" \
@@ -33,8 +20,6 @@ INPUTS=$(support_inputs)
 
 CACHED=$(rpm_of sp11-surface-support)
 if [ -n "$CACHED" ] && [ "${SUPPORT_SRPM_ONLY:-0}" != 1 ]; then
-  # The dist tag counts as well: switching FEDORA_RELEASE must not reuse the other release's package, whose
-  # font comes from that release's tools and whose %{dist} names the wrong Fedora.
   case "$(rpm -qp --qf '%{VERSION} %{RELEASE}' "$CACHED" 2>/dev/null)" in
     "$VERSION "*".fc$FEDORA_RELEASE")
       recorded=$(rpm -qp --qf '%{DESCRIPTION}' "$CACHED" 2>/dev/null | sed -n 's/^Inputs: //p' | head -1 || true)
@@ -46,9 +31,6 @@ if [ -n "$CACHED" ] && [ "${SUPPORT_SRPM_ONLY:-0}" != 1 ]; then
   esac
 fi
 
-## 1. The sources: one tarball of the files the spec installs or builds with (the payload's files, the font's
-##    build helper and the two policy files written here from sp11.conf), packed the same way at every run, and the
-##    audio topology step 10 downloaded.
 NAME="sp11-surface-support-$VERSION"
 SDIR="$BUILD_DIR/support"; SRC="$SDIR/SOURCES"; TREE="$SDIR/$NAME"
 rm -rf "$SRC" "$TREE"; mkdir -p "$SRC" "$TREE"
@@ -79,9 +61,6 @@ tar -C "$SDIR" --sort=name --mtime=@0 --owner=0 --group=0 --numeric-owner -cf - 
 verify_sha256 "$CACHE_DIR/$AUDIO_TOPOLOGY_FILE" "$AUDIO_TOPOLOGY_SHA256"
 cp "$CACHE_DIR/$AUDIO_TOPOLOGY_FILE" "$SRC/"
 
-## 2. The RPMs. With mock on the host: the source RPM, rebuilt in the target release's buildroot, as Copr builds it.
-##    Without mock (the kernel workflow's verify job, in a container of the target release): rpmbuild here, which
-##    wants the spec's build requirements installed.
 KEYS=(VERSION="$VERSION" INPUTS="$INPUTS" GRUB_FONT_FILE="$GRUB_FONT_FILE" GRUB_FONT_SIZE="$GRUB_FONT_SIZE"
       GRUB_FONT_NAME="$GRUB_FONT_NAME" AUDIO_TOPOLOGY_FILE="$AUDIO_TOPOLOGY_FILE")
 if [ "${SUPPORT_SRPM_ONLY:-0}" = 1 ]; then
@@ -108,7 +87,6 @@ MODEM_RPM=$(rpm_of sp11-surface-modem)
 [ -n "$MODEM_RPM" ] || die "the build produced no sp11-surface-modem RPM"
 LCD_RPM=$(rpm_of sp11-surface-lcd)
 [ -n "$LCD_RPM" ] || die "the build produced no sp11-surface-lcd RPM"
-# The split: the add-ons' files are in their packages alone, and each needs this build's sp11-surface-support.
 if rpm -qpl "$RPM" | grep -E 'modem|gnss|lcd|^/usr/lib/firmware/qcom/' >/dev/null; then
   die "$(basename "$RPM") carries a file of an add-on"
 fi
@@ -124,9 +102,6 @@ for r in "$MODEM_RPM" "$LCD_RPM"; do
 done
 log "support RPM: $RPM ($(du -h "$RPM" | cut -f1)); for the model with 5G also $MODEM_RPM, for the LCD model $LCD_RPM"
 
-## 3. Prove the package applies the policy on both paths it reaches a machine by (dnf upgrade over the
-##    previous version with its scriptlets, and the live-root install 50-build-iso.sh does). A policy value
-##    that installs but never applies is otherwise invisible until the hardware boots.
 if as_root test -d "$WORK_DIR/iso/rootfs/usr/lib/modules"; then
   "$(dirname "$0")/35-verify-support-rpm.sh" || die "35-verify-support-rpm.sh failed for $RPM"
 else

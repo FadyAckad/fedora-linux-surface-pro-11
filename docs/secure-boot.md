@@ -60,7 +60,8 @@ GRUB's behaviour under Secure Boot, what it protects, known issues. The build st
 
 - systemd-stub 262.1 from Fedora 45's systemd source RPM (pinned in `sp11.conf`) with one patch
   (`payload/secureboot/stub/`), built alone in mock from `rpm/sp11-secureboot-stub.spec.in` in 20 s. It names
-  itself `systemd-stub 262.1-sp11.1` in the EFI variable `StubInfo`.
+  itself `systemd-stub 262.1-sp11.1` in the EFI variable `StubInfo`. The stub is part of the signed file, so the
+  installed systemd does not matter: a Fedora update of systemd asks for no rebuild.
 - The patch starts the kernel without the firmware's `LoadImage()`, which shim's loader would answer, and reads
   the initramfs named by `sp11_initrd=<path>` from the ESP, the image's own volume first, in pieces of 1 MiB. It
   hands the file to the kernel through the interface GRUB uses for an initramfs.
@@ -73,9 +74,11 @@ GRUB's behaviour under Secure Boot, what it protects, known issues. The build st
 ## The signed image and its package
 
 - Step 25 packs the stub, `vmlinuz` and the unit's device tree out of the built `kernel-core` RPM with `ukify`
-  and signs the file with `sbsign`. The image has no `.cmdline` and no `.initrd` section; `--hwids=""` keeps
-  ukify from adding a hardware-ID table from the host's systemd. Its `.linux` and `.dtb` sections are byte for
-  byte the package's files. It is 17.9 MB for 7.3.5 revision 1.
+  and signs the file with `sbsign`. The image has no `.cmdline` section, so the stub takes GRUB's arguments also
+  with Secure Boot on, and no `.initrd`: the initramfs is the device's own, built there by dracut. It has no
+  `.osrel` either, as the file names one kernel; `--hwids=""` keeps ukify from adding a hardware-ID table from the
+  host's systemd, a choice among device trees that an image with one tree does not make. Its `.linux` and `.dtb`
+  sections are byte for byte the package's files. It is 17.9 MB for 7.3.5 revision 1.
 - Package `sp11-kernel-secureboot`: `/usr/lib/modules/<version>/sp11-secureboot.efi`, `.der` (the certificate) and
   `.info` (the kernel's checksum, the device tree, the stub, the certificate's checksum). It requires `kernel-core`
   of that version; `kernel-core-uname-r` would also be met by `kernel-uki-dtbloader`.
@@ -107,22 +110,25 @@ GRUB's behaviour under Secure Boot, what it protects, known issues. The build st
 
 ## On the device
 
-- `/usr/libexec/sp11/sp11-secureboot sync` keeps, for every installed kernel with a signed image, a boot entry
-  and an initramfs, a copy of the image and of the initramfs in `/boot/efi/EFI/sp11sb` and writes
-  `/boot/grub2/sp11-secureboot.cfg`. The copies have 8.3 names (`k` and seven hex digits of the version's
-  checksum) and are written under a temporary name, compared and renamed. Copies of kernels that are gone are
-  deleted; files of another name are left alone.
+- `/usr/libexec/sp11/sp11-secureboot sync` keeps, for every installed kernel with a signed image, a boot entry and
+  an initramfs, a copy of the image and of the initramfs in `/boot/efi/EFI/sp11sb` and writes
+  `/boot/grub2/sp11-secureboot.cfg`. The copies have 8.3 names (`k` and seven hex digits of the version's checksum),
+  which need no long-name support of the firmware's FAT driver, and are written under a temporary name, compared and
+  renamed. Copies of kernels that are gone are deleted; files of another name are left alone.
 - The entries file holds one `chainloader` entry per kernel, newest first, with the options of that kernel's own
   boot entry (`$tuned_params` passed on, the tool's own words dropped) plus `sp11_initrd=` for the entry's first
-  initramfs file. GRUB's default names one of Fedora's entries, which match nothing there: GRUB then takes the
-  first entry (`grub-core/normal/menu.c`), the newest signed kernel. What else the file holds acts with Secure
-  Boot on (GRUB under Secure Boot, below).
+  initramfs file. The stub hands the kernel that one file: the second, tuned's `$tuned_initrd`, is empty, as no
+  profile of tuned 2.28 in Fedora 45 adds an initramfs. GRUB's default names one of Fedora's entries, which match
+  nothing there: GRUB then takes the first entry (`grub-core/normal/menu.c`), the newest signed kernel. What else
+  the file holds acts with Secure Boot on (GRUB under Secure Boot, below).
 - The tool offers an image only for the kernel build its record names: a rebuild under the same version carries
   other module keys. It refuses options GRUB would interpret.
 - `sync` runs after every kernel install and removal (`96-sp11-secureboot.install`, behind dracut's 50, tuned's
   92 and Fedora's default-entry plugin 95; it never fails the install), in the scriptlets of the support RPM and
-  of the add-on, and in `sp11-secureboot.service` at every start and shutdown. The unit carries over an
-  initramfs rebuilt outside kernel-install, and its journal holds what each run did.
+  of the add-on, and in `sp11-secureboot.service` at every start and shutdown. The support RPM's `%posttrans` runs
+  it after `grub2-mkconfig`, which rewrites every entry's options: the signed entries take theirs from there. The
+  unit carries over what changes outside kernel-install, an initramfs rebuilt by hand or an entry edited with
+  `grubby`, and its journal holds what each run did.
 - `grub.cfg` reads the entries file only when GRUB's variable `lockdown` is `y`, its state with Secure Boot on
   (`/etc/grub.d/09_sp11_secureboot`, before Fedora's `10_linux`; 08 is Fedora's `08_fallback_counting`). With
   Secure Boot off the menu and its default are Fedora's.
@@ -150,10 +156,16 @@ GRUB's behaviour under Secure Boot, what it protects, known issues. The build st
   firmware entry as `grub.cfg` holds them, each with a class `sp11-menu-N` before its own. It then has
   `sp11-secureboot-theme` draw the theme under `/boot/grub2/themes/sp11-secureboot`.
 - The theme tool (Python's standard library) draws with the glyphs of the console font's PF2 file, which
-  `sp11.env` names: every entry's title as one PNG (`icons/sp11-menu-N.png`, all of one size, since a theme
-  scales its icons to one), the frame from the glyphs GRUB's text menu draws it with (the heavy lines, U+250F
-  and its kin), the menu's two help sentences and the countdown's. The titles GRUB draws itself get the colour
-  `#00000000` and do not show.
+  `sp11.env` names and which it does not check: the file is the package's own, checked by `grub-font-cell.py` when
+  the package was built. It draws every entry's title as one PNG (`icons/sp11-menu-N.png`, all of one size, since
+  a theme scales its icons to one), the frame from the glyphs GRUB's text menu draws it with (the heavy lines,
+  U+250F and its kin), the menu's two help sentences and the countdown's. The titles GRUB draws itself get the
+  colour `#00000000` and do not show. The frame, the help lines and the countdown are `#a8a8a8`, the light grey of
+  GRUB's own menu.
+- A title's first cell stays empty: the bar behind the highlighted entry begins one character before the text, as
+  in the text menu. GRUB stretches the centre of a styled box to the entry's size, so a 4x4 image fills the bar.
+  The frame is a styled box too: its corners are the font's own glyphs, each in its cell, and as GRUB stretches the
+  sides to the frame's length, a side is only the line's profile, the glyph's middle column or row repeated.
 - The theme's places are the text menu's. GRUB's graphical terminal leaves 10 pixels free at every side and
   lays the font's cells from the top left: 19x38 pixels, 150 columns and 50 rows at 2880x1920. The frame stands
   in column 1 and row 3 and in the last column but one and the last row but six, the help lines and the

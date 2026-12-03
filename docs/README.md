@@ -69,8 +69,12 @@ Read the note named below before working on its area.
 - Lines wrap at 116 columns with code spans kept whole, so phrases stay greppable; table rows are the exception.
 - The notes name documents by plain path in backticks; `README.md` and the guides use markdown links.
 - Section names other files cite (`docs/hardware.md`, USB-C data; `docs/sensors.md`, Known issues;
-  `docs/fedora-media.md`, Anaconda; `docs/kernel.md`, Sync state) stay as they are, or every citation moves. Two
-  RPM spec templates cite `docs/sensors.md`, Known issues, and the templates are part of the RPM input hashes.
+  `docs/fedora-media.md`, Anaconda; `docs/kernel.md`, Sync state) stay as they are, or every citation moves. In the
+  code only the UCM files' headers cite one (`docs/hardware.md`, Audio).
+- The code carries no comments: a reason goes into its note. What stays is what a tool or a reader needs in the
+  file itself (shebangs, `shellcheck` and SPDX lines, the version notes Dependabot reads, licence and provenance
+  headers, docstrings a program prints, Fedora's spec text, the headers of generated files); the validator holds
+  each file's comment lines to `.claude/skills/sp11-docs/comments-baseline.tsv`.
 - Tracked files carry no per-unit identifiers (`CLAUDE.md`, Rules).
 - The full standard, with what to update after a device round, and its validator:
   `.claude/skills/sp11-docs/` (`SKILL.md`, `validate.py`).

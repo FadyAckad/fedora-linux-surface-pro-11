@@ -1,8 +1,4 @@
 #!/usr/bin/bash
-# Export this machine's Windows Bluetooth pairings for the Surface Pro Flex Keyboard and Slim Pen 2
-# (selected by USB ID, BT_PAIRING_USB_IDS in sp11.conf) as BlueZ info files plus an import script, bundled for transfer to the installed Fedora.
-# Runs in WSL. Triggers ONE Windows UAC prompt: the pairing keys are readable only with elevation.
-# Always exports afresh: re-pairing in Windows rewrites the keys in place, so a cached hive would be stale.
 . "$(dirname "$0")/lib.sh"
 require_cmd python3 powershell.exe tar
 python3 -c 'import hivex' 2>/dev/null || die "python3-hivex missing (run scripts/00-setup-host.sh)"
@@ -18,8 +14,6 @@ LOG_WIN="$WINTMP_WIN\\sp11-regsave.log"
 mkdir -p "$OUT"; rm -rf "$OUT"/*:*
 rm -f "$HIVE_WSL" "$OUT/bthport-parameters.hiv"
 log "exporting HKLM\\SYSTEM\\CurrentControlSet\\Services\\BTHPORT\\Parameters (accept the UAC prompt)"
-# A cancelled UAC prompt makes Start-Process fail without a process object, and `exit $p.ExitCode` is then 0; the
-# status is caught on the pipeline itself (errexit and pipefail).
 rc=0
 powershell.exe -NoProfile -Command "try { \$p = Start-Process -FilePath powershell.exe -Verb RunAs -Wait -PassThru -WindowStyle Hidden -ErrorAction Stop -ArgumentList '-NoProfile','-Command',\"reg save 'HKLM\SYSTEM\CurrentControlSet\Services\BTHPORT\Parameters' '$HIVE_WIN' /y *> '$LOG_WIN'\" } catch { Write-Host \$_; exit 99 }; if (-not \$p) { exit 98 }; exit \$p.ExitCode" 2>&1 | tr -d '\r' | sed 's/^/  powershell: /' >&2 || rc=$?
 [ "$rc" -eq 0 ] || die "elevation was refused or reg save failed (exit $rc; UAC prompt cancelled?)"
@@ -30,7 +24,6 @@ chmod 0600 "$OUT/bthport-parameters.hiv"
 log "collecting device names and USB IDs from Windows PnP (no elevation)"
 powershell.exe -NoProfile -Command "Get-PnpDevice | Where-Object { \$_.InstanceId -match '^BTH(LE|ENUM)\\\\DEV_' } | Select-Object FriendlyName,InstanceId,HardwareIds | ConvertTo-Json -Depth 3" \
   | tr -d '\r' > "$OUT/pnp-devices.json" || warn "PnP query failed; names will be missing"
-# USB VID/PID live on the HID children (VID&02045E_PID&0C7A); merge them by device address.
 powershell.exe -NoProfile -Command "Get-PnpDevice -Class HIDClass | Where-Object { \$_.InstanceId -match 'DEV_VID&02[0-9A-F]{4}_PID&[0-9A-F]{4}(_REV&[0-9A-F]{4})?_[0-9A-F]{12}' } | ForEach-Object { if (\$_.InstanceId -match 'DEV_(VID&02[0-9A-F]{4}_PID&[0-9A-F]{4}(?:_REV&[0-9A-F]{4})?)_([0-9A-F]{12})') { [PSCustomObject]@{ InstanceId = 'BTHLE\\DEV_' + \$Matches[2]; HardwareIds = @(\$Matches[1]) } } } | Sort-Object InstanceId -Unique | ConvertTo-Json" \
   | tr -d '\r' > "$OUT/pnp-hid.json" || true
 python3 - "$OUT/pnp-devices.json" "$OUT/pnp-hid.json" "$OUT/meta.json" <<'PY'

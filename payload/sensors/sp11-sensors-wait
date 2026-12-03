@@ -1,28 +1,12 @@
 #!/usr/bin/bash
-# Wait until the ADSP's Snapdragon Sensor Core actually serves sensor data, then make sure iio-sensor-proxy has found
-# the sensors, without restarting it. The proxy probes them once, on the udev "add" of /dev/fastrpc-adsp, when the DSP
-# may not have read its registry yet; the QMI service (400) is registered as soon as the framework starts, registry
-# or not, so readiness is a reading: ssccli prints "<Sensor> sensor measurement: ..." once a sensor answers, and hangs
-# in the registry lookup otherwise (killed by timeout). Run by sp11-sensors-online.service.
-#
-# With a registry that needs no re-parse the proxy's own probe finds the accelerometer and the light sensor, but
-# on half of the boots seen not the compass: libssc builds it from the DSP's rotation-vector fusion sensor, which
-# the framework publishes a few seconds after the physical sensors. Up to 1.8 the proxy was restarted to probe
-# again; the CDSP firmware asserted (sleep_statsi.c:537) 58 and 130 ms into the two boot-time restarts seen, while the proxy was
-# tearing its sensor streams down, and a restart also drops every client's claim. The proxy probes again, for the
-# sensor types it lacks and one per event, when it receives an "add" event for the node, and its probe only looks
-# the sensor up, without enabling a stream. So this sends it that event (a synthetic uevent), repeated with a growing
-# delay until the proxy has all three sensors or the time is up. systemd starts the node's SYSTEMD_WANTS units again
-# on an "add": the event is sent only while hexagonrpcd and the proxy run, and this unit's own start job merges with
-# the run in progress.
 set -u
-LIMIT=${SP11_SENSORS_WAIT:-120}               # seconds, for the light reading and the proxy's sensors together
+LIMIT=${SP11_SENSORS_WAIT:-120}
 NODE=/sys/class/misc/fastrpc-adsp
 PROXY=iio-sensor-proxy.service
 DAEMON=hexagonrpcd-adsp-sensorspd.service
 
 serves() { timeout 8 stdbuf -oL ssccli --sensor "$1" --timeout 4 2>/dev/null | grep -q 'sensor measurement:'; }
-proxy_has() { # OBJECT INTERFACE PROPERTY
+proxy_has() {
   busctl --system get-property net.hadess.SensorProxy "$1" "$2" "$3" 2>/dev/null | grep -q '^b true$'
 }
 missing_in_proxy() {
@@ -32,7 +16,6 @@ missing_in_proxy() {
   proxy_has /net/hadess/SensorProxy/Compass net.hadess.SensorProxy.Compass HasCompass || m="$m compass"
   echo "${m# }"
 }
-# Up to 3 s for the proxy to pick up what it lacked (an SSC sensor's lookup takes well under a second).
 proxy_complete() {
   local i
   for i in 1 2 3 4 5 6; do
@@ -60,7 +43,6 @@ fi
 lacked=$missing; probes=0; delay=2
 while :; do
   if ! systemctl -q is-active "$PROXY"; then
-    # Not running (it exits when its probe finds nothing): starting it tears nothing down.
     systemctl --no-block start "$PROXY" || :
   elif systemctl -q is-active "$DAEMON"; then
     timeout 20 udevadm trigger --action=add --settle "$NODE" && probes=$((probes + 1))

@@ -114,13 +114,21 @@ what the device has shown.
 
 - `payload/camera/sp11-camera-probe` (`sudo python3`, every camera application closed) measures the raw sensor
   output without libcamera: it routes the sensor to the RDI video node with `media-ctl`, sets fixed exposures and
-  gains with `v4l2-ctl` and prints per-channel levels in 10-bit units and the signal ratios between the settings
-  (about 4, 16 and 0.5 when the sensor applies its controls).
+  gains with `v4l2-ctl` and prints per-channel levels in 10-bit units (the high byte times 4, plus 1.5 for the mean
+  of the two low bits it does not read) and the signal ratios between the settings (about 4, 16 and 0.5 when the
+  sensor applies its controls).
 - `--dark` with the lens covered gives the black level and the noise; `--frame-length` runs the default and two
   longer frames (front 3554, 5331 and 7108 lines, rear 3214, 4821 and 6428) and prints the frame rate and level
   against a sensor that takes the frame length; `--gain-range` steps the gain (rear up to code 8191, front up to
   16x) and prints each step's level against what it asks for. The frames are deleted once measured and the sensor's
   default blanking, exposure and gain restored, since libcamera does not set the blanking itself.
+- `--frame-length` lengthens the frame through the vertical blanking, the exposure at its maximum for each length:
+  a sensor that takes the frame length slows down and collects light in proportion. A sensor that stretches its
+  frame for a long exposure slows down too, so the frame rate is also read at a quarter of the default frame's
+  longest exposure, where only a frame length the sensor takes can slow it.
+- The IMX681 and OV13858 drivers derive the exposure range from the blanking: the probe sets the blanking before
+  the exposure, restores it before the exposure and the gain, and at its start first resets a blanking that an
+  interrupted run left changed.
 
 ### Cameras stopping until PipeWire is restarted (open)
 

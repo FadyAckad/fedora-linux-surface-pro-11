@@ -1,15 +1,7 @@
 #!/usr/bin/bash
-# Step 10: download and verify every external input (idempotent; cached under build/cache).
 . "$(dirname "$0")/lib.sh"
 require_cmd curl sha256sum git python3 tar xz cpio rpm2cpio dnf
 
-## The packages of the packages channel (scripts/packages-channel.sh), built by steps 45 and 47:
-## hexagonrpc from the project's fork, the submodule hexagonrpc pinned by its gitlink (HEXAGONRPC_COMMIT); only that
-## commit is fetched, under the rules of linux-sp11 below (this step owns it, the generic submodule commands skip
-## it). Then libssc's pinned upstream checkout, Fedora's iio-sensor-proxy source RPM (pinned in sp11.conf, rebuilt
-## with its SSC drivers), and Fedora's libdisplay-info source RPM, rebuilt with upstream's DisplayID v2 CTA-861
-## support, with Fedora's own binary RPM of that build, the reference steps 47 and 48 compare the rebuild with.
-## The kernel channel's jobs (KERNEL_ONLY=1) skip them; the packages channel's (PACKAGES_ONLY=1) take only them.
 if [ "${KERNEL_ONLY:-0}" != 1 ]; then
   submodule_pin hexagonrpc "$HEXAGONRPC_COMMIT"
   git_pin "$LIBSSC_REPO" "$LIBSSC_COMMIT" "$CACHE_DIR/libssc"
@@ -22,18 +14,10 @@ if [ "${KERNEL_ONLY:-0}" != 1 ]; then
   if [ "${PACKAGES_ONLY:-0}" = 1 ]; then log "the packages channel's sources present under $CACHE_DIR"; exit 0; fi
 fi
 
-## Kernel: Fedora's own kernel source RPM for the target release, checksum pinned in sp11.conf (Koji keeps every build)
 fetch "$KERNEL_SRPM_URL" "$CACHE_DIR/$KERNEL_SRPM"
 verify_sha256 "$CACHE_DIR/$KERNEL_SRPM" "$KERNEL_SRPM_SHA256"
-# ...and Fedora's own kernel-core of that build, the reference step 20 compares the SP11 configuration with
 fetch "$KERNEL_STOCK_CORE_URL" "$CACHE_DIR/$KERNEL_STOCK_CORE_RPM"
 verify_sha256 "$CACHE_DIR/$KERNEL_STOCK_CORE_RPM" "$KERNEL_STOCK_CORE_SHA256"
-# ...and the SP11 patch set: the kernel fork, the submodule linux-sp11, pinned by its gitlink (KERNEL_PATCH_COMMIT).
-# Only that commit is fetched, with its history back to the pinned base (a shallow fetch, deepened until the base is
-# there; about 250 MB once), and checked out; the series is written from it and checked against the commit's tree.
-# A full clone, as `git submodule add --reference` leaves, passes without a fetch. The fork's history is 5 GB, which
-# `git submodule update` would fetch whole for a commit it lacks: .gitmodules sets update=none, so the generic
-# submodule commands skip it and no fetch of this repository recurses into it; this step owns it.
 kernel_patch_pin
 G="$KERNEL_PATCH_GIT"
 if [ ! -e "$G/.git" ]; then
@@ -52,7 +36,6 @@ done
 head=$(git -C "$G" rev-parse -q --verify HEAD 2>/dev/null || true)
 if [ -z "$head" ]; then
   git -C "$G" checkout -q --detach "$KERNEL_PATCH_COMMIT" || die "cannot check out $KERNEL_PATCH_COMMIT in $G"
-  # its .git into the superproject's, as `git submodule add` lays it out
   git -C "$SP11_ROOT" submodule absorbgitdirs -- linux-sp11 >/dev/null 2>&1 || warn "linux-sp11/.git stays a directory (git submodule absorbgitdirs failed)"
 elif [ "$head" != "$KERNEL_PATCH_COMMIT" ]; then
   die "linux-sp11 is checked out at ${head:0:12}, the index pins ${KERNEL_PATCH_COMMIT:0:12}: 'git -C linux-sp11 checkout --detach ${KERNEL_PATCH_COMMIT:0:12}' follows the pin, 'git add linux-sp11' pins the checkout (a changed patch set needs a new KERNEL_SP11_REV)"
@@ -69,35 +52,25 @@ if [ ! -f "$KERNEL_PATCH_SERIES/.complete" ] || [ "${FORCE:-0}" = 1 ]; then
 fi
 log "SP11 patch set: $n commits, $KERNEL_PATCH_BASE..${KERNEL_PATCH_COMMIT:0:12}$([ -f "$(git -C "$G" rev-parse --git-path shallow)" ] && echo ' (shallow)')"
 
-## Secure Boot (scripts/25): Fedora's systemd source RPM, whose tarball the boot stub is built from (pinned in
-## sp11.conf). Fetched on every host, with or without a signing key: the download is small and the pin is checked.
 fetch "$SECUREBOOT_STUB_SRPM_URL" "$CACHE_DIR/$SECUREBOOT_STUB_SRPM"
 verify_sha256 "$CACHE_DIR/$SECUREBOOT_STUB_SRPM" "$SECUREBOOT_STUB_SRPM_SHA256"
-# The kernel channel's jobs on GitHub (scripts/kernel-channel.sh) build only the kernel and the boot stub.
 if [ "${KERNEL_ONLY:-0}" = 1 ]; then log "kernel sources present under $CACHE_DIR"; exit 0; fi
 
-## Fedora live ISO (FEDORA_EDITION) + upstream CHECKSUM (one per product; all spins of a compose share one)
 fetch "$FEDORA_ISO_BASEURL/$FEDORA_CHECKSUM_NAME" "$CACHE_DIR/$FEDORA_CHECKSUM_NAME"
 fetch "$FEDORA_ISO_BASEURL/$FEDORA_ISO_NAME" "$CACHE_DIR/$FEDORA_ISO_NAME"
 ( cd "$CACHE_DIR" && sha256sum -c --ignore-missing "$FEDORA_CHECKSUM_NAME" 2>/dev/null | grep -x "$FEDORA_ISO_NAME: OK" >/dev/null ) \
   || die "Fedora ISO failed checksum verification"
 log "verified $FEDORA_ISO_NAME"
 
-## Audio topology (linux-firmware's, for a system whose qcom-firmware predates it)
 fetch "$AUDIO_TOPOLOGY_URL" "$CACHE_DIR/$AUDIO_TOPOLOGY_FILE"
 verify_sha256 "$CACHE_DIR/$AUDIO_TOPOLOGY_FILE" "$AUDIO_TOPOLOGY_SHA256"
 
-## Pen: upstream iptsd + ooaklee OE integration templates
 git_pin "$IPTSD_REPO" "$IPTSD_COMMIT" "$CACHE_DIR/iptsd"
 git_pin "$OE_REPO" "$OE_COMMIT" "$CACHE_DIR/oe"
 
-## DSP and GPU firmware (scripts/32): Fedora's qcom-firmware-extract, pinned in sp11.conf
 fetch "$QCOM_FIRMWARE_EXTRACT_RPM_URL" "$CACHE_DIR/$QCOM_FIRMWARE_EXTRACT_RPM"
 verify_sha256 "$CACHE_DIR/$QCOM_FIRMWARE_EXTRACT_RPM" "$QCOM_FIRMWARE_EXTRACT_SHA256"
 
-## Runtime dependency RPMs for the live root, from the target release's repositories (their sonames have to match
-## the live root's libraries, not the host's). Unlike the pinned downloads above, the dnf caches float with the
-## repos and carry no checksum: they are keyed by release and honour FORCE=1.
 DEPS_DIR="$CACHE_DIR/rpm-deps/f$FEDORA_RELEASE"; mkdir -p "$DEPS_DIR"
 for pkg in $LIVE_EXTRA_PKGS; do
   if [ "${FORCE:-0}" = 1 ] || ! ls "$DEPS_DIR/$pkg"-[0-9]*.rpm >/dev/null 2>&1; then
@@ -106,8 +79,6 @@ for pkg in $LIVE_EXTRA_PKGS; do
     ( cd "$DEPS_DIR" && dnf -q download --releasever="$FEDORA_RELEASE" --arch=aarch64 "$pkg" ) || die "dnf download $pkg failed"
   fi
 done
-## Sensors stack (scripts/45, its sources above): the runtime dependencies the live root may lack (steps 50 and 46
-## add them).
 for pkg in $SENSORS_DEPS_PKGS; do
   if [ "${FORCE:-0}" = 1 ] || ! ls "$DEPS_DIR/$pkg"-[0-9]*.rpm >/dev/null 2>&1; then
     log "downloading $pkg (Fedora $FEDORA_RELEASE)"

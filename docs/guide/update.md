@@ -91,7 +91,7 @@ HDR on the built-in panel needs a kernel of 7.3.3 revision 3 or later and this r
 `libdisplay-info` ([`docs/display.md`](../display.md)). It installs over Fedora's build:
 
 ```bash
-sudo dnf install ./libdisplay-info-0.3.0-2.sp11.1.fc45.aarch64.rpm
+sudo dnf install ./libdisplay-info-0.3.0-2.sp11.2.fc45.aarch64.rpm
 ```
 
 Log out and in; Settings, Displays then has the switch `HDR (High Dynamic Range)`. A later Fedora build of the

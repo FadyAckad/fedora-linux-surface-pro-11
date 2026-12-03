@@ -1,24 +1,13 @@
 #!/usr/bin/bash
-# The DSP firmware at a start without it, run by sp11-firmware-extract.service (docs/hardware.md, Firmware): the
-# files Windows' drivers carry, copied from the DriverStore of a Windows partition or, where none has them, from
-# Microsoft's driver and firmware package for the Surface Pro 11, the newest one its Download Center page names
-# (SP11_FIRMWARE_PAGE of sp11.env), downloaded here. They go into updates/ xz-compressed under Windows' names, as
-# Fedora's qcom-firmware-extract puts them, and every kernel's initramfs is rebuilt with them (90-sp11.conf).
 set -eu
 . /etc/sp11/sp11.env
 dest=/usr/lib/firmware/updates/qcom/x1e80100/microsoft/Denali
 mnt=/run/sp11-firmware/windows
-# From the installation of the files until every initramfs has them: a restart or poweroff meanwhile waits (the
-# unit's ExecStop), and after a run cut short anyway or a failed rebuild the next start runs the unit again.
 mark=/var/lib/sp11-firmware/installing
-# The LCD model takes the DSPs' files only: sp11-surface-lcd links qcom-firmware's zap shader and video firmware,
-# which copies in updates/ would override (docs/lcd.md). qcadsp8380.mbn comes last: it is the unit's condition.
 files="adsp_dtbs.elf qccdsp8380.mbn cdsp_dtbs.elf"
 [ -e /etc/sp11/sp11-lcd.env ] || files="$files qcdxkmsuc8380.mbn qcvss8380.mbn"
 files="$files qcadsp8380.mbn"
 
-# Left by such a run: with every file intact only the rebuild is redone. Else the whole run, without the marker and
-# qcadsp8380.mbn.xz, so that a run ending before the installation leaves the unit's condition met.
 if [ -e "$mark" ]; then
   if (for f in $files; do xz -t "$dest/$f.xz" || exit 1; done); then
     dracut --regenerate-all --force
@@ -34,7 +23,6 @@ d=$(mktemp -d -p /var/tmp sp11-firmware.XXXXXX)
 trap 'umount -q "$mnt" || :; rm -rf "$d"' EXIT
 mkdir -p "$d/xz" "$mnt"
 
-# take DIR: the newest copy of every file under DIR, compressed as the kernel reads it (CRC32 only) into $d/xz.
 take() {
   local f p
   for f in $files; do
@@ -55,7 +43,6 @@ done
 if [ -z "$src" ]; then
   echo "sp11-firmware-extract: no Windows partition with the firmware; downloading Microsoft's driver package"
   until nm-online -q -t 3600; do sleep 60; done
-  # Microsoft replaces the package's file at each release and deletes the one before.
   url=$(curl -fsSL --retry 3 --retry-all-errors "$SP11_FIRMWARE_PAGE" \
     | grep -o 'https://download\.microsoft\.com/download/[^"]*/SurfacePro11_[A-Za-z0-9_.]*\.msi' \
     | awk -F/ '{ print $NF, $0 }' | sort -V | tail -1 | cut -d' ' -f2)

@@ -48,7 +48,8 @@ holds no profile); mobile data on 2026-10-29 with a nano-SIM.
 
 - From support 4.5 the modem's files are `sp11-surface-modem`, a second package of the support RPM's spec that
   every build produces; `sp11-surface-support` is the same for every SKU and names the OLED tree. Up to 4.4 step
-  30 built one of two packages under the one name, by the SKU in `build/hardware.env`.
+  30 built one of two packages under the one name, by the SKU in `build/hardware.env`. Its name stays clear of
+  `sp11-surface-support-*`, which the pipeline's lookups match (the kernel workflow's verify job).
 - It holds `/etc/sp11/sp11-modem.env`, which names the 5G tree, `77-sp11-modem.rules`, ModemManager's drop-in and
   the GNSS feed with its socket, service, sleep hook, GeoClue drop-in and policy module (`docs/gnss.md`). It
   requires `sp11-surface-support` of its own version and release: dnf asked for it alone installs both, and an
@@ -201,7 +202,8 @@ holds no profile); mobile data on 2026-10-29 with a nano-SIM.
   builds: `/usr/lib/systemd/system/ModemManager.service.d/sp11-quick-suspend-resume.conf`) keeps the modem object
   across the sleep, which works only for a modem that stays powered: terse mode at the suspend, a state sync at the
   resume instead of a new probe. With revision 9 (2026-10-31): the sync done 1.4 s after the wake, NetworkManager's
-  profile connected 2.0 s after it, after a 10-minute sleep and after an 8-hour night alike; no modem restart.
+  profile connected 2.0 s after it, after a 10-minute sleep and after an 8-hour night alike; no modem restart. The
+  drop-in's `ExecStart=` is Fedora's line (ModemManager 1.24.2) with the option added, and follows Fedora's.
 - The powered modem costs nothing the battery resolves: revision 9's night drew 0.32 W over 8 hours (`ddr` 94 %
   of the time), revision 5's with the modem off 0.33 W (`docs/sleep.md`).
 - At every start of the modem ModemManager waits 10 s for a location indication this modem never sends

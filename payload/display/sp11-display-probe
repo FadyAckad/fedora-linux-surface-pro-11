@@ -25,7 +25,6 @@ import struct
 import subprocess
 import sys
 
-# include/uapi/drm/drm.h and drm_mode.h; the structures' sizes are in the formats' comments
 DRM_IOCTL_MODE_GETPROPERTY = 0xC04064AA
 DRM_IOCTL_MODE_GETPROPBLOB = 0xC01064AC
 DRM_IOCTL_MODE_OBJ_GETPROPERTIES = 0xC02064B9
@@ -40,16 +39,15 @@ DRM_MODE_PROP_BITMASK = 1 << 5
 DRM_MODE_PROP_EXTENDED_TYPE = 0x0000FFC0
 DRM_MODE_PROP_OBJECT = 1 << 6
 DRM_MODE_PROP_SIGNED_RANGE = 2 << 6
-FMT_OBJ_GET_PROPERTIES = "=QQIII4x"        # struct drm_mode_obj_get_properties, 32 bytes
-FMT_GET_PROPERTY = "=QQII32sII"            # struct drm_mode_get_property, 64 bytes
-FMT_PROPERTY_ENUM = "=Q32s"                # struct drm_mode_property_enum, 40 bytes
-FMT_GET_BLOB = "=IIQ"                      # struct drm_mode_get_blob, 16 bytes
-FMT_SET_CLIENT_CAP = "=QQ"                 # struct drm_set_client_cap, 16 bytes
-FMT_HDR_OUTPUT_METADATA = "=IBB6H2HHHHH2x"  # struct hdr_output_metadata, 32 bytes
+FMT_OBJ_GET_PROPERTIES = "=QQIII4x"
+FMT_GET_PROPERTY = "=QQII32sII"
+FMT_PROPERTY_ENUM = "=Q32s"
+FMT_GET_BLOB = "=IIQ"
+FMT_SET_CLIENT_CAP = "=QQ"
+FMT_HDR_OUTPUT_METADATA = "=IBB6H2HHHHH2x"
 
 EOTF = {0: "traditional gamma, SDR", 1: "traditional gamma, HDR", 2: "SMPTE ST 2084 (PQ)", 3: "HLG"}
 
-# (first register, length, name): the DPCD ranges read from the eDP panel
 DPCD_RANGES = [
     (0x000, 16, "receiver capabilities"),
     (0x010, 16, "supported link rates (eDP 1.4)"),
@@ -112,10 +110,7 @@ def cstr(raw):
     return raw.split(b"\0", 1)[0].decode("ascii", "replace")
 
 
-# --- DRM properties ---------------------------------------------------------------------------------
-
 def drm_ioctl(fd, request, buf):
-    """One ioctl on a bytearray; replaced by the self-test."""
     fcntl.ioctl(fd, request, buf, True)
 
 
@@ -140,7 +135,6 @@ def get_blob(fd, blob_id, ioctl=None):
 
 
 def get_property(fd, prop_id, ioctl=None):
-    """Name, flags, values and enum names of one property."""
     ioctl = ioctl or drm_ioctl
     req = bytearray(struct.pack(FMT_GET_PROPERTY, 0, 0, prop_id, 0, b"", 0, 0))
     ioctl(fd, DRM_IOCTL_MODE_GETPROPERTY, req)
@@ -164,7 +158,6 @@ def get_property(fd, prop_id, ioctl=None):
 
 
 def connector_properties(fd, connector_id, ioctl=None):
-    """[(name, flags, values, enum names, current value)] of a connector, without probing it."""
     ioctl = ioctl or drm_ioctl
     req = bytearray(struct.pack(FMT_OBJ_GET_PROPERTIES, 0, 0, 0, connector_id, DRM_MODE_OBJECT_CONNECTOR))
     ioctl(fd, DRM_IOCTL_MODE_OBJ_GETPROPERTIES, req)
@@ -289,8 +282,6 @@ def probe_properties(rep, root, sandbox):
             os.close(fd)
 
 
-# --- debugfs ----------------------------------------------------------------------------------------
-
 def probe_debugfs(rep, root):
     rep.section("Atomic state (debugfs)")
     dri = os.path.join(root, "sys/kernel/debug/dri")
@@ -342,10 +333,7 @@ def probe_debugfs(rep, root):
                 rep.add("%s/%s: %s" % (dev, name, " ".join(sorted(os.listdir(sub)))))
 
 
-# --- DPCD -------------------------------------------------------------------------------------------
-
 def edp_aux_devices(root):
-    """AUX character devices whose controller has an aux-bus child in the device tree: the eDP ones."""
     base = os.path.join(root, "sys/class/drm_dp_aux_dev")
     out = []
     try:
@@ -442,8 +430,6 @@ def probe_dpcd(rep, root):
             rep.add("  decoded:")
             decode_dpcd(rep, regs)
 
-
-# --- the rest ---------------------------------------------------------------------------------------
 
 def probe_backlight(rep, root):
     rep.section("Backlight devices")

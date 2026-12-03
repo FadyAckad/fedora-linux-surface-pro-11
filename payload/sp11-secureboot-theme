@@ -17,35 +17,26 @@ import struct
 import sys
 import zlib
 
-TEXT_FONT = 'Unifont Regular 16'  # the font inside Fedora's GRUB image, the only one it loads under Secure Boot
-ENTRY = (0xff, 0xff, 0xff)        # the entries' names
-TEXT = (0xa8, 0xa8, 0xa8)         # the frame, the help lines and the countdown: the usual menu's light grey
-HIGHLIGHT = (0x2c, 0x5a, 0x9a)    # the bar behind the highlighted entry, and the countdown's bar
-TRACK = (0x38, 0x38, 0x38)        # the part of the countdown's bar that is not filled yet
-BORDER = 10                       # what GRUB's graphical terminal leaves free around its character cells
-TRACK_CELLS = 30                  # the countdown bar's length, in characters
-# The usual menu's own sentences. GRUB enters this menu from its text menu, so Escape leads back there.
+TEXT_FONT = 'Unifont Regular 16'
+ENTRY = (0xff, 0xff, 0xff)
+TEXT = (0xa8, 0xa8, 0xa8)
+HIGHLIGHT = (0x2c, 0x5a, 0x9a)
+TRACK = (0x38, 0x38, 0x38)
+BORDER = 10
+TRACK_CELLS = 30
 HELP = (
     'Use the \u2191 and \u2193 keys to select which entry is highlighted.',
     "Press enter to boot the selected OS, `e' to edit the commands before booting or `c' for a command-line."
     ' ESC to return previous menu.',
 )
 COUNTDOWN = 'The highlighted entry will be executed automatically: '
-# The glyphs GRUB's text menu draws its frame with, the heavy lines, in the parts of a styled box.
 CORNERS = {'nw': '\u250f', 'ne': '\u2513', 'sw': '\u2517', 'se': '\u251b'}
 HORIZONTAL, VERTICAL = '\u2501', '\u2503'
 
 
 class Font:
-    """A PF2 font: the cell GRUB's graphical terminal draws it in, and its glyphs. The file is not checked: it
-    is the package's own, which scripts/grub-font-cell.py checked when it was built, and whatever fails here
-    leaves the text menu (sp11-secureboot)."""
-
     def __init__(self, path):
         data = open(path, 'rb').read()
-        # Sections: a 4-byte name, a 4-byte big-endian length, the body. CHIX holds 9 bytes per glyph (code
-        # point, flags, file offset); a glyph is width, height, x offset, y offset (of its bottom row, from
-        # the baseline), advance and the bitmap, its bits in one run across the rows. DATA is the last section.
         head, index, pos = {}, b'', 0
         while data[pos:pos + 4] != b'DATA':
             name, size = data[pos:pos + 4], struct.unpack_from('>I', data, pos + 4)[0]
@@ -60,14 +51,11 @@ class Font:
             width, height, xoff, yoff, advance = struct.unpack_from('>HHhhh', data, offset)
             bits = data[offset + 10:offset + 10 + (width * height + 7) // 8]
             self.glyphs[code] = (width, height, xoff, yoff, advance, bits)
-        # The terminal's cell: as wide as the widest printable ASCII glyph's advance, as high as the tallest
-        # glyph, the baseline ASCE rows below its top.
         self.width = max(self.glyphs[c][4] for c in range(0x20, 0x7f))
         self.height = head[b'MAXH']
         self.ascent = head[b'ASCE']
 
     def draw(self, lines, columns):
-        """The lines as rows of 0 and 1, every character in its cell, COLUMNS cells wide."""
         grid = [bytearray(columns * self.width) for _ in range(len(lines) * self.height)]
         for number, line in enumerate(lines):
             for column, ch in enumerate(line[:columns]):
@@ -83,7 +71,6 @@ class Font:
 
 
 def write_png(path, rows):
-    """An RGBA image; ROWS holds one bytes object of four bytes per pixel for every row."""
     def chunk(kind, data):
         return struct.pack('>I', len(data)) + kind + data + struct.pack('>I', zlib.crc32(kind + data))
     width, height = len(rows[0]) // 4, len(rows)
@@ -94,7 +81,6 @@ def write_png(path, rows):
 
 
 def coloured(grid, colour):
-    """Drawn rows as RGBA: COLOUR where a glyph has a pixel, transparent elsewhere."""
     table = (b'\0\0\0\0', bytes(colour) + b'\xff')
     return [b''.join(table[bit] for bit in row) for row in grid]
 
@@ -112,27 +98,17 @@ def main():
     font = Font(font_path)
     w, h = font.width, font.height
 
-    # GRUB's text menu, in the cells of its terminal: BORDER pixels free on every side, then the frame in
-    # column 1 and row 3, the entries from column 2 and row 4, the frame again in the last column but one and
-    # the last row but six, the help lines and the countdown in the rows below it. What is left of the
-    # screen beyond the last whole cell lies at the right and at the bottom.
     rest_x, rest_y = (screen_w - 2 * BORDER) % w, (screen_h - 2 * BORDER) % h
 
     def image(name, rows):
         write_png(os.path.join(outdir, name), rows)
 
     os.makedirs(os.path.join(outdir, 'icons'), exist_ok=True)
-    # The entries. GRUB scales every icon to one size, so all labels get the widest one's. The first cell stays
-    # empty: the bar behind the highlighted entry begins one character before the text, as in the usual menu.
     titles = [' ' + t for t in titles]
     columns = max(len(t) for t in titles)
     for number, title in enumerate(titles, 1):
         image(f'icons/sp11-menu-{number}.png', coloured(font.draw([title], columns), ENTRY))
-    # The bar behind the highlighted entry: GRUB stretches the centre of a styled box to the entry's size.
     image('select_c.png', flat(4, 4, HIGHLIGHT))
-    # The frame, in the parts of a styled box: the corners are the font's own glyphs, each in its cell. GRUB
-    # stretches the sides to the frame's length, so a side is the line's profile only: what the glyph of the
-    # line holds in its middle column, or row, repeated.
     for name, ch in CORNERS.items():
         image(f'menu_{name}.png', coloured(font.draw([ch], 1), TEXT))
     across, down = font.draw([HORIZONTAL], 1), font.draw([VERTICAL], 1)
@@ -140,13 +116,9 @@ def main():
         image(f'menu_{name}.png', coloured([bytearray([row[w // 2]] * 4) for row in across], TEXT))
     for name in ('w', 'e'):
         image(f'menu_{name}.png', coloured([down[h // 2]] * 4, TEXT))
-    # The help lines: one image.
     image('help.png', coloured(font.draw(HELP, max(len(text) for text in HELP)), TEXT))
-    # The countdown: a progress bar whose left edge is the sentence. A styled box draws its left parts as they
-    # are, top, middle and bottom, and stretches only the centre: the sentence is cut into those three, the
-    # middle one as high as the bar.
     bar_h = 2 * (h // 6) + 2
-    middle = font.ascent - font.glyphs[ord('x')][1] / 2     # the middle of the lower-case letters
+    middle = font.ascent - font.glyphs[ord('x')][1] / 2
     bar_top = max(0, min(h - bar_h, round(middle - bar_h / 2)))
     caption = coloured(font.draw([COUNTDOWN], len(COUNTDOWN)), TEXT)
     for part, rows in (('nw', caption[:bar_top]), ('w', caption[bar_top:bar_top + bar_h]),
@@ -156,7 +128,7 @@ def main():
     image('countdown_c.png', flat(4, 4, TRACK))
     image('countdown_fill_c.png', flat(4, 4, HIGHLIGHT))
 
-    below = BORDER + rest_y                                   # from the screen's bottom to the last row's
+    below = BORDER + rest_y
     with open(os.path.join(outdir, 'theme.txt'), 'w') as out:
         out.write(f'''# Written by sp11-secureboot-theme: the menu while Secure Boot is on, its text drawn as images.
 title-text: ""

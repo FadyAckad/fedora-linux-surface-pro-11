@@ -31,8 +31,6 @@ robocopy '$SRC_WIN\\vendor\\etc\\sensors\\config' '$DEST_WIN\\config-overrides' 
 if (\$rc1 -ge 8) { exit \$rc1 } else { exit 0 }
 PS
 log "copying $SRC_WIN\\persist\\sensors\\registry (accept the UAC prompt)"
-# A cancelled UAC prompt makes Start-Process fail without a process object; that must not pass as exit 0. The
-# status is caught on the pipeline itself: under errexit and pipefail a $PIPESTATUS check after it is never reached.
 rc=0
 powershell.exe -NoProfile -Command "try { \$p = Start-Process -FilePath powershell.exe -Verb RunAs -Wait -PassThru -WindowStyle Hidden -ErrorAction Stop -ArgumentList '-NoProfile','-ExecutionPolicy','Bypass','-File','$PS1_WIN' } catch { Write-Host \$_; exit 99 }; if (-not \$p) { exit 98 }; exit \$p.ExitCode" 2>&1 | tr -d '\r' | sed 's/^/  powershell: /' >&2 || rc=$?
 rm -f "$PS1_WSL"
@@ -44,8 +42,6 @@ done
 
 rm -rf "$REG" "$OVR"; mkdir -p "$OUT"
 cp -a "$DEST_WSL/registry/registry" "$REG"
-# Windows keeps the framework's two bookkeeping files one level up; they travel with the export, and step 45 moves
-# them to the payload's registry-parent/, from where they are served beside the registry copy.
 for f in parsed_file_list.csv sns_reg_version; do [ -f "$DEST_WSL/registry/$f" ] && cp -a "$DEST_WSL/registry/$f" "$REG/$f"; done
 if [ -d "$DEST_WSL/config-overrides" ]; then cp -a "$DEST_WSL/config-overrides" "$OVR"; else mkdir -p "$OVR"; warn "no vendor\\etc\\sensors\\config on this Windows installation; no calibration overrides"; fi
 rm -rf "$DEST_WSL"

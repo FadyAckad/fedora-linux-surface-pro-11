@@ -1,8 +1,4 @@
 #!/usr/bin/bash
-# Rebuild the directory hexagonrpcd serves to the ADSP's sensor framework from the package's pristine files: after
-# a new registry export, or to discard what the DSP wrote (sensors/persist: the registry copy and whatever the
-# framework put next to it). The framework reads its registry once per ADSP boot, so the rebuilt copy takes effect
-# at the next boot; the daemon is stopped only to release the files. Usage: sudo /usr/libexec/sp11/sp11-sensors-reset
 set -eu
 [ "$(id -u)" -eq 0 ] || { echo "run as root" >&2; exit 1; }
 systemctl stop hexagonrpcd-adsp-sensorspd.service
