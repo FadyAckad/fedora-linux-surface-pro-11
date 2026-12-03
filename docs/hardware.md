@@ -33,7 +33,9 @@ Windows. Sleep and its wake sources: `docs/sleep.md`. The 5G modem: `docs/modem.
 - The ADSP, CDSP and GPU blobs are Windows' (DriverStore packages `surfacepro_ext_adsp8380*`,
   `qcnspmcdm_ext_cdsp8380*`, `qcdx8380*`); Fedora's `qcom-firmware` has no Denali directory. The Denali tree
   requests `qcadsp8380.mbn`, `adsp_dtb.mbn`, `qccdsp8380.mbn`, `cdsp_dtb.mbn`, the zap shader `qcdxkmsuc8380.mbn`
-  and the video codec's `qcvss8380.mbn` (in `qcdx8380*`).
+  and the video codec's `qcvss8380.mbn` (in `qcdx8380*`), and nothing else: the same six in all five Denali trees of
+  7.3.6 revision 2 (2026-12-03). Step 36 fails when a new kernel's tree asks for a name no support package carries
+  (`docs/pipeline.md`, Step 36).
 - From support 4.11 the support RPM's `sp11-firmware-extract` copies them on the device, run by
   `sp11-firmware-extract.service` at a start while `qcadsp8380.mbn.xz` is missing. It mounts each NTFS partition
   read-only with ntfs-3g and takes the newest copy of each file under `Windows/System32/DriverStore/FileRepository`.

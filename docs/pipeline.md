@@ -94,6 +94,12 @@ needed by sp11-surface-support-4.11`) until step 50 runs again or the same insta
   before the support RPM: by default step 32's build of it, or `FIRMWARE_RPM` (the verify job's stand-in). The
   check wants its `qcadsp8380.mbn.xz` and the support RPM's `adsp_dtb.mbn.xz` link in the initramfs; without the
   package both fail (2026-11-30: 41 checks with it, the two failing without).
+- Every firmware name the new kernel's OLED, 5G and LCD trees ask for (their `firmware-name` properties, read with
+  `dtc`) must be a file of the support packages: one `sp11-firmware-extract` writes (a `%ghost` entry), a link to
+  one, or one of the LCD model's links. A new name fails the step: the helper's list and the spec's `%files` take it
+  in a new support version (`docs/hardware.md`, Firmware). With 7.3.6 revision 2 and support 4.11 the step passed
+  with 62 checks, the six names among them; a tree with a seventh name or a missing tree failed one check each
+  (host, 2026-12-03).
 - After an ISO build, pass the support RPM the live root carries as `SUPPORT_PREVIOUS_RPM`: its reinstall's
   `%posttrans` writes the menu an installed system has; `20-grub.install` regenerates it only when
   `/etc/kernel/cmdline` is older than `/etc/default/grub`, and the SP11 plugin rewrites that file first.
