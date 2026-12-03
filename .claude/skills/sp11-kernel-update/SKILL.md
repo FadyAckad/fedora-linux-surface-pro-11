@@ -105,7 +105,10 @@ objects. No error, no warning; about two minutes on the 12-core WSL host.
    kernel in an overlay of the live root, the boot entry and default are right, and removing them brings the
    previous kernel back. Without that variable, when the live root already carries the current support RPM (after
    any ISO build), the menu check fails: the live root's menu is Fedora's own, and `20-grub.install`'s sync of
-   `/etc/default/grub` never runs, because the SP11 plugin rewrites `/etc/kernel/cmdline` before it.
+   `/etc/default/grub` never runs, because the SP11 plugin rewrites `/etc/kernel/cmdline` before it. A `FAIL` of
+   `support_carries <name>`: a Denali tree of the new kernel asks for a firmware file the support packages do not
+   carry; `payload/sp11-firmware-extract`'s list and the spec's `%ghost` entries take it in a new support version
+   before the hand-off.
 4. Beyond step 20: the source RPM's `linux-kernel-test.patch` holds the adapted and new code, the shipped modules
    carry the SP11 strings, the module list differs from the previous revision's only as Fedora's configuration
    explains.

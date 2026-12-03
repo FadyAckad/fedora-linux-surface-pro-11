@@ -340,12 +340,11 @@ Step 36 as an installed system with the current support RPM sees it: that RPM re
 SUPPORT_PREVIOUS_RPM=$(ls -t "$PWD"/build/rpms/sp11-surface-support-*.rpm | head -1) scripts/36-verify-kernel-install.sh > "build/logs/step36-$NEW-rev$REV.log" 2>&1; echo "step 36 rc=$?"; sed 's/\x1b\[[0-9;]*m//g' "build/logs/step36-$NEW-rev$REV.log" | grep -cE '^\[sp11\] +ok:'; sed 's/\x1b\[[0-9;]*m//g' "build/logs/step36-$NEW-rev$REV.log" | grep -E 'FAIL|ERROR|/boot use|verified on an installed system'
 ```
 
-Expected: `step 36 rc=0`; 40 checks (7.3.5 revision 4; 42 up to support 3.17, when the entry was also checked for
-the two live-only arguments); the `/boot` use of the new kernel (212M on 7.3, 195M on 7.2) and
-`kernel packages verified on an installed system next to <previous kernel-core>`; no `FAIL` or `ERROR` line. The one
-`WARNING`, `kernel-install add returned non-zero for the previous kernel`, belongs to the chroot
-(`docs/pipeline.md`, Step 36). A live root from before support 4.11 stops the step at the support RPM's install on
-msitools (`docs/pipeline.md`, Verification steps).
+Expected: `step 36 rc=0`; 62 checks (7.3.6 revision 2 with support 4.11); the `/boot` use of the new kernel (212M on
+7.3, 195M on 7.2) and `kernel packages verified on an installed system next to <previous kernel-core>`; no `FAIL` or
+`ERROR` line. The one `WARNING`, `kernel-install add returned non-zero for the previous kernel`, belongs to the
+chroot (`docs/pipeline.md`, Step 36). A live root from before support 4.11 stops the step at the support RPM's
+install on msitools (`docs/pipeline.md`, Verification steps).
 
 The signed image, on a host with the signing key: the maintainer runs step 25 in a terminal, where it asks for
 the key's passphrase. In a worktree the key directory is the main checkout's; without the variable the step

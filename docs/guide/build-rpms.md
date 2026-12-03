@@ -33,8 +33,10 @@ scripts/20-build-kernel.sh
 Step 20 builds when `build/rpms/` holds no `kernel-core` of the configured version (about an hour, with WSL running
 throughout); otherwise it only repeats its checks. Then step 36 installs the packages next to the live root's
 kernel, as `dnf install` does, and checks the boot entries, the initramfs, the GRUB default and menu, and the way
-back. Pass the support RPM of `build/rpms/` as `SUPPORT_PREVIOUS_RPM`, so that it is installed first and writes the
-GRUB menu an installed system has; the live root's own menu, Fedora's, fails the menu check:
+back. It also fails when the kernel's device trees ask for a firmware file the support RPM does not install
+([`docs/pipeline.md`](../pipeline.md), Step 36). Pass the support RPM of `build/rpms/` as `SUPPORT_PREVIOUS_RPM`, so
+that it is installed first and writes the GRUB menu an installed system has; the live root's own menu, Fedora's,
+fails the menu check:
 
 ```bash
 SUPPORT_PREVIOUS_RPM=$(ls build/rpms/sp11-surface-support-*.rpm) scripts/36-verify-kernel-install.sh

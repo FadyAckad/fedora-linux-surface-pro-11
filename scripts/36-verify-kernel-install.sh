@@ -12,7 +12,8 @@
 #   comes and goes. The DSP firmware package goes in before it, the one Fedora's qcom-firmware-extract builds, which
 #   a system from the ISO carries (on other systems sp11-firmware-extract writes the same files): the initramfs
 #   takes the firmware from there. By default step 32's build of it; FIRMWARE_RPM=<rpm> names another (the verify
-#   job's stand-in).
+#   job's stand-in). Every firmware name the new kernel's Denali device trees ask for must be a file of the support
+#   packages; a name beyond them is one sp11-firmware-extract does not write.
 # Then the way back: `rpm -e` of the new kernel removes its entry and leaves the previous kernel in place.
 # Runs in an overlay of the extracted live root with a real ext4 /boot (grub2-editenv cannot work on an overlay
 # root) and the grub2 stubs of 35-verify-support-rpm.sh. The live root must carry a *different* kernel than the one
@@ -22,7 +23,7 @@
 . "$(dirname "$0")/lib.sh"
 # The entry's device tree is the one this unit takes (load_hardware: by chip, panel and SKU).
 load_hardware
-require_cmd rpm losetup findmnt lsinitrd grub2-editenv
+require_cmd rpm losetup findmnt lsinitrd grub2-editenv dtc
 
 KRPMS=()
 for n in $KERNEL_PKGS; do
@@ -188,6 +189,26 @@ if as_root test -s "$M/boot/initramfs-$KERNEL_ABI.img"; then
   # in the real root. The module list is logged for the record.
   log "  dracut modules: $(sed -n '/^dracut modules:/,/^====/{/^dracut modules:/d;/^====/d;p}' "$T/lsinitrd.txt" | tr '\n' ' ')"
 fi
+# The files sp11-firmware-extract writes (the support RPM's %ghost entries), the links to them and the LCD model's
+# links serve every firmware name the Denali trees ask for. A new name needs the helper's list and the spec's
+# %files extended (docs/hardware.md, Firmware).
+log "firmware the Denali device trees of $KERNEL_ABI ask for, among the support packages' files"
+SUPPORT_FW=$(rpm -qlp "${SRPMS[@]}" "${ADDON_RPM[@]}" | grep '^/usr/lib/firmware/' || true)
+support_carries() {  # NAME, in updates/ or the plain directory, plain or compressed
+  local p
+  for p in "/usr/lib/firmware/updates/$1" "/usr/lib/firmware/$1"; do
+    grep -qxF -e "$p" -e "$p.xz" -e "$p.zst" <<<"$SUPPORT_FW" && return 0
+  done
+  return 1
+}
+FW_NAMES=""
+for dtb in "$SP11_DTB_OLED" "$SP11_DTB_5G" "$SP11_DTB_LCD"; do
+  tree=$M/usr/lib/modules/$KERNEL_ABI/dtb/$dtb
+  check as_root test -s "$tree"
+  FW_NAMES+=" $(as_root cat "$tree" 2>/dev/null | dtc -q -I dtb -O dts - 2>/dev/null \
+    | sed -n 's/^[[:space:]]*firmware-name = \(.*\);$/\1/p' | tr -d '",' || true)"
+done
+for n in $(printf '%s\n' $FW_NAMES | sort -u); do check support_carries "$n"; done
 # What a kernel costs in /boot (image, System.map, config, symvers, initramfs, the device trees), for the free space
 # a hand-off asks for.
 log "  /boot use of $KERNEL_ABI: $(as_root sh -c "du -csh '$M/boot/'*'-$KERNEL_ABI'* '$M/boot/.vmlinuz-$KERNEL_ABI.hmac' | tail -1 | cut -f1")"
