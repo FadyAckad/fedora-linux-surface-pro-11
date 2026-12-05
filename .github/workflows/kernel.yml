@@ -93,10 +93,6 @@ jobs:
             isomd5sum dosfstools e2fsprogs
           git config --global --add safe.directory "$GITHUB_WORKSPACE"
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803  # v6.1.0
-      - name: Copr token
-        env:
-          COPR_CONFIG: ${{ secrets.COPR_CONFIG }}
-        run: install -D -m 0600 /dev/null "$HOME/.config/copr" && printf '%s\n' "$COPR_CONFIG" > "$HOME/.config/copr"
       - name: Stand-ins for the unit's data
         run: printf 'FIRMWARE_RPM=%s\n' "$(.github/kernel-verify-standins.sh)" >> "$GITHUB_ENV"
       - name: Inputs

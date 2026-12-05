@@ -261,6 +261,7 @@ The ISO keeps Fedora's libcamera; step 20 checks the kernel side: sensors, priva
   `vmlinuz` the steps want a previous kernel to have), and step 36 with the firmware package and the support RPM
   installed first (`FIRMWARE_RPM`, `SUPPORT_PREVIOUS_RPM`), as on a device; otherwise the kernel's initramfs lacks
   the DSP firmware.
+- The verify job gets no Copr token: its downloads are public, and it runs the packages' scriptlets as root.
 - The verify job's support RPM is step 30's, built from stand-ins (`.github/kernel-verify-standins.sh`): the 5G
   model's values and `0.0.0` for the firmware version. With them
   comes a stand-in of the package `qcom-firmware-extract` builds: its six files as xz-compressed placeholder ELF
