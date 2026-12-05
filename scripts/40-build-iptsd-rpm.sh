@@ -28,7 +28,7 @@ for f in packaging/70-sp11-iptsd.rules.in packaging/sp11-iptsd@.service.in; do
   [ -f "$OEI/$f" ] || die "missing $OEI/$f"
   out="$SRC/$(basename "${f%.in}")"
   render "$OEI/$f" "$out" IPTSD=/usr/libexec/sp11-iptsd CHECKER=/usr/libexec/sp11-iptsd-check-device \
-    SYSTEMCTL=/usr/bin/systemctl SYSTEMD_ESCAPE=/usr/bin/systemd-escape
+    SYSTEMD_ESCAPE=/usr/bin/systemd-escape
 done
 install -m 0755 "$PAYLOAD_DIR/iptsd/sp11-iptsd-sleep" "$SRC/sp11-iptsd-sleep"
 for f in config/surface-pro-11-0c80.conf config/surface-pro-11-0c83.conf; do

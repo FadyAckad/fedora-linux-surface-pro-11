@@ -175,7 +175,7 @@ grep -q "^d /var/lib/sp11/hexagonrpc/sensors/persist 0755 fastrpc fastrpc" "$STA
 for f in sns_reg_version parsed_file_list.csv; do
   grep -q "^C /var/lib/sp11/hexagonrpc/sensors/persist/$f .* $SENSORS_PAYLOAD_DIR/sensors/registry-parent/$f\$" "$STAGE/usr/lib/tmpfiles.d/sp11-sensors.conf" || die "tmpfiles does not place $f beside the registry copy"
 done
-if grep -rn -E '> */sys/class/remoteproc|remoteproc[^ ]*/state' "$STAGE/usr/libexec/sp11" "$STAGE/usr/lib" | grep -v -E 'cat "\$r/state"|never touches the remoteproc' >/dev/null; then
+if grep -rn -E '> */sys/class/remoteproc|remoteproc[^ ]*/state' "$STAGE/usr/libexec/sp11" "$STAGE/usr/lib" | grep -v -E 'cat "\$r/state"' >/dev/null; then
   die "a shipped script writes to the remoteproc state"
 fi
 

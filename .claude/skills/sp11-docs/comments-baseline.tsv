@@ -17,7 +17,6 @@ lines	path
 1	scripts/05-detect-hardware.sh
 3	scripts/30-build-support-rpm.sh
 3	scripts/46-verify-sensors-rpms.sh
-2	scripts/50-build-iso.sh
 9	scripts/75-export-sensor-registry.sh
 16	scripts/bt-pairings-from-hive.py
 16	scripts/grub-font-cell.py

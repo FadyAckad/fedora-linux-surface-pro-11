@@ -128,14 +128,6 @@ fi
 [ -s "$ROOTFS/boot/vmlinuz-$KERNEL_ABI" ] || die "kernel image missing from live root"
 [ -s "$ROOTFS$MODDIR/dtb/$SP11_DTB" ] || die "DTB missing from live root"
 
-## 5. Only the SP11 kernel in the root. Generated files that no package owns can keep a removed kernel's module tree
-##    alive; the source media's boot entries go too.
-for d in "$ROOTFS"/usr/lib/modules/*/; do
-  v=$(basename "$d"); [ "$v" = "$KERNEL_ABI" ] && continue
-  as_root rpm --root "$ROOTFS" -qf "/usr/lib/modules/$v" >/dev/null 2>&1 && die "a package still owns /usr/lib/modules/$v"
-  log "removing leftover /usr/lib/modules/$v"
-  as_root rm -rf --one-file-system "$d"
-done
 [ "$(ls "$ROOTFS/usr/lib/modules")" = "$KERNEL_ABI" ] || die "module trees other than $KERNEL_ABI left in the live root"
 as_root find "$ROOTFS/boot" -maxdepth 1 \( -name 'vmlinuz-*' -o -name 'initramfs-*' -o -name 'System.map-*' -o -name 'config-*' -o -name 'symvers-*' -o -name '.vmlinuz-*.hmac' \) \
   ! -name "vmlinuz-$KERNEL_ABI" ! -name ".vmlinuz-$KERNEL_ABI.hmac" -exec rm -f {} +
@@ -233,7 +225,7 @@ SNIPPET="$W/grub-sp11.cfg"
   printf '%s\n' '# Surface Pro 11 (added by the SP11 build): the Denali OLED device tree and the kernel arguments for every' \
     "# entry, and GRUB at the panel's native mode with a large console font (Fedora's font at a low mode as fallback)."
   printf 'set sp11_dtb="($root)%s"\n' "$DTB_ISO"
-  printf 'set sp11_args="%s %s"\n' "$SP11_ARGS_INSTALLED" "$SP11_ARGS_LIVE_ONLY"
+  printf 'set sp11_args="%s"\n' "$SP11_ARGS_INSTALLED"
   printf 'if loadfont ($root)%s; then\n\tset gfxmode=%s\n\tload_video\n\tinsmod gfxterm\n\tterminal_output gfxterm\n' \
     "$FONT_SP11_ISO" "$GRUB_GFXMODE_VALUE"
   [ -z "$FONT_ISO" ] || printf 'elif loadfont ($root)%s; then\n\tset gfxmode=%s\n\tload_video\n\tinsmod gfxterm\n\tterminal_output gfxterm\n' \

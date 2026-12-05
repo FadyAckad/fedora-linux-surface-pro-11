@@ -136,7 +136,6 @@ check as_root grep -q "^initrd /initramfs-$KERNEL_ABI.img" "$ENTRY"
 check as_root grep -q "^devicetree /dtb-$KERNEL_ABI/$SP11_DTB" "$ENTRY"
 check as_root test -s "$M/boot/dtb-$KERNEL_ABI/$SP11_DTB"
 for a in $SP11_ARGS_INSTALLED; do check as_root grep -q "^options .*\b$a\b" "$ENTRY"; done
-for a in $SP11_ARGS_LIVE_ONLY; do check as_root sh -c "! grep -q '^options .*$a' '$ENTRY'"; done
 check as_root grep -q "^saved_entry=$MID-$KERNEL_ABI$" "$M/boot/grub2/grubenv"
 check as_root test -s "$M/boot/loader/entries/$MID-$PREV_ABI.conf"
 check as_root test -s "$M/boot/vmlinuz-$PREV_ABI"

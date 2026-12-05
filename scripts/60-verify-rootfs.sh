@@ -143,7 +143,6 @@ check test -n "$entry"
 check r grep -q "^devicetree /dtb-$KERNEL_ABI/$SP11_DTB" "$entry"
 check r test -s "$M/boot/dtb-$KERNEL_ABI/$SP11_DTB"
 for a in $SP11_ARGS_INSTALLED; do check r grep -q "^options .*\b$a\b" "$entry"; done
-for a in $SP11_ARGS_LIVE_ONLY; do check r sh -c "! grep -q '^options .*$a' '$entry'"; done
 check r grep -q "^GRUB_DEVICETREE=\"$SP11_DTB\"" "$M/etc/default/grub"
 check r grep -q '^GRUB_TERMINAL_OUTPUT="gfxterm"' "$M/etc/default/grub"
 check r grep -q "^GRUB_GFXMODE=$GRUB_GFXMODE_VALUE\$" "$M/etc/default/grub"
