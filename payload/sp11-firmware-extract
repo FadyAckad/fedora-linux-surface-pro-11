@@ -32,7 +32,8 @@ take() {
 }
 
 src=
-for dev in $(lsblk -nrpo NAME,FSTYPE | awk '$2 == "ntfs" { print $1 }'); do
+disk=$(lsblk -nro PKNAME "$(findmnt -nvo SOURCE /boot/efi)")
+for dev in $(lsblk -nrpo NAME,FSTYPE "/dev/$disk" | awk '$2 == "ntfs" { print $1 }'); do
   mount -t ntfs-3g -o ro "$dev" "$mnt" || continue
   fr=$mnt/Windows/System32/DriverStore/FileRepository
   if [ -d "$fr" ] && take "$fr"; then src="the Windows partition $dev"; fi

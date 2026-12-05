@@ -160,3 +160,5 @@ in [`docs/verified.md`](../verified.md).
   ([`docs/hardware.md`](../hardware.md), Firmware).
 - 4.12: no comments in the packaged files and scripts; the reasons they gave are in the notes
   ([`docs/README.md`](../README.md)). Nothing else changes, in the modem and LCD packages either.
+- 4.13: the firmware helper reads Windows only from the disk that holds `/boot/efi`, so it mounts no USB stick;
+  with Windows on another disk it downloads Microsoft's package ([`docs/hardware.md`](../hardware.md), Firmware).
