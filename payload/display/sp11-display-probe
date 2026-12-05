@@ -477,7 +477,7 @@ def main(argv):
         root = args[i + 1]
         del args[i:i + 2]
     if len(args) != 1 or args[0].startswith("-"):
-        sys.exit(__doc__.strip().split("\n\n")[-1])
+        sys.exit(__doc__)
     sandbox = os.path.realpath(root) != "/"
     if not sandbox and os.geteuid() != 0:
         sys.exit("run as root (debugfs and the AUX device need it): sudo python3 %s %s" % (argv[0], args[0]))

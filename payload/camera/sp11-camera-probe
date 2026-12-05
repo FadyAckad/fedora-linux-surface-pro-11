@@ -293,7 +293,7 @@ def main():
     args = sys.argv[1:]
     if not args or args[0] not in CAMERAS or os.geteuid() != 0 or len(set(args[1:]) & modes) > 1 \
             or set(args[1:]) - modes:
-        sys.exit(__doc__.split('\n\n')[1])
+        sys.exit(__doc__)
     cam = CAMERAS[args[0]]
     mode = (set(args[1:]) & modes or {''}).pop()
     for tool in ('media-ctl', 'v4l2-ctl'):
