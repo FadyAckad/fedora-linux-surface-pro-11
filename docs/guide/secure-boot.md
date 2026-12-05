@@ -113,30 +113,50 @@ The last line reads `RESULT: ACTIVE: this boot came through a signed entry with 
 
 ## 6. Open the encrypted root with the TPM, optional
 
-For a root encrypted with LUKS2 ([`install.md`](install.md), step 5) and support 3.19 or later. A second key,
-sealed in the TPM and bound to PCR 7 (the Secure Boot state and keys), opens the root at the start; the passphrase
-stays as the fallback. PCR 7 does not cover the kernel's command line, so set a GRUB password first: it guards
-GRUB's editor and command line, while Fedora's entries and the SP11 Windows entry start without it. GRUB asks for
-the user `root` and this password, typed in the US layout:
+For a root encrypted with LUKS2 ([`install.md`](install.md), step 5) and support 4.13 or later. A second key,
+sealed in the TPM, opens the root at the start; the passphrase stays as the fallback. The key is bound to the
+Secure Boot state and keys, to the kernel's command line and the initramfs, and to the volumes opened before the
+root (PCRs 7, 9 and 15): a start that differs in one of them gets the passphrase prompt instead
+([`docs/secure-boot.md`](../secure-boot.md), What it protects).
+
+Set a GRUB password first: it guards GRUB's editor and command line, while Fedora's entries and the SP11 Windows
+entry start without it. GRUB asks for the user `root` and this password, typed in the US layout:
 
 ```bash
 sudo grub2-setpassword
 ```
 
-Then, in a start through the signed entry (`status` reads `ACTIVE`), enroll the key; it asks for the disk's
-passphrase:
+Make GRUB name the root by the device its unlock creates, then write GRUB's configuration and the boot entries
+again:
 
 ```bash
-sudo systemd-cryptenroll --tpm2-device=auto --tpm2-pcrs=7 /dev/nvme0n1p5
+sudo sed -i '$a GRUB_DISABLE_LINUX_UUID=true' /etc/default/grub
 ```
-
-It reports `New TPM2 token enrolled as key slot 1.`. `/dev/nvme0n1p5` is the tested unit's encrypted partition;
-`lsblk -f` shows yours as `crypto_LUKS`. Tell the start to use the TPM, rebuild the initramfs and copy it for the
-signed entry:
 
 ```bash
-sudo sed -i '/^luks-/s/$/,tpm2-device=auto/' /etc/crypttab
+sudo grub2-mkconfig -o /boot/grub2/grub.cfg
 ```
+
+Every boot entry's options now begin `root=/dev/mapper/luks-`:
+
+```bash
+sudo sh -c 'grep -h "^options" /boot/loader/entries/*.conf'
+```
+
+Tell the start to use the TPM and to measure the root's key, on a root without a TPM key:
+
+```bash
+sudo sed -i '/^luks-/s/$/,tpm2-device=auto,tpm2-measure-pcr=yes/' /etc/crypttab
+```
+
+On a root with the PCR 7 key of an earlier version of this guide, whose line ends in `,tpm2-device=auto` already,
+instead:
+
+```bash
+sudo sed -i '/^luks-/s/$/,tpm2-measure-pcr=yes/' /etc/crypttab
+```
+
+Rebuild the initramfs and copy it for the signed entry:
 
 ```bash
 sudo dracut -f
@@ -146,18 +166,24 @@ sudo dracut -f
 sudo /usr/libexec/sp11/sp11-secureboot sync
 ```
 
-The next start opens the root without a prompt (1.3 s on the tested unit), and so does the start of a newer
-kernel whose image is signed with the same key. The passphrase opens it instead when
-PCR 7 differs, with Secure Boot off or after its keys changed (a Windows update of the revocation list among
-them), and after the TPM was cleared in Windows. After a key change or a cleared TPM, enroll the key anew in a
-start through the signed entry; the same command removes the old one:
+Restart through the signed entry; it asks for the passphrase unless the PCR 7 key is enrolled. In that start
+enroll the key; the command asks for the disk's passphrase:
 
 ```bash
-sudo systemd-cryptenroll --wipe-slot=tpm2 --tpm2-device=auto --tpm2-pcrs=7 /dev/nvme0n1p5
+sudo systemd-cryptenroll --wipe-slot=tpm2 --tpm2-device=auto --tpm2-pcrs=7+9+15:sha256=0000000000000000000000000000000000000000000000000000000000000000 /dev/nvme0n1p5
 ```
 
-What stays open: someone with the tablet who replaces the unsigned initramfs copy on the EFI partition
-([`docs/secure-boot.md`](../secure-boot.md), What it protects).
+It reports `New TPM2 token enrolled as key slot 1.`; where it replaced the PCR 7 key,
+`New TPM2 token enrolled as key slot 2.` and `Wiped slot 1.`. `/dev/nvme0n1p5` is the tested unit's encrypted
+partition; `lsblk -f` shows yours as `crypto_LUKS`. The next start of that entry opens the root without a prompt
+(1.5 s on the tested unit).
+
+The key opens only starts of the entry it was enrolled in. The passphrase opens the root instead in a new kernel's
+first start, after the initramfs was rebuilt or the command line changed, with Secure Boot off or after its keys
+changed (a Windows update of the revocation list among them), and after the TPM was cleared in Windows. Then, with
+Secure Boot on, run the command above again in a start through the signed entry: it replaces the old key and
+reports `Wiped slot` with the old key's slot. With nothing changed it reports
+`This PCR set is already enrolled, executing no operation.`.
 
 ## GRUB's menu while Secure Boot is on
 
@@ -189,6 +215,9 @@ command as the kernel packages ([`update.md`](update.md), Kernel). A kernel inst
 offered while Secure Boot is on: GRUB starts the newest kernel that has one, and `status` names the kernel
 without.
 
+With the TPM key of section 6 the new kernel's first start asks for the disk's passphrase: enroll the key again in
+that start, with the command of section 6.
+
 ## The way back
 
 In the Surface UEFI, under `Security`, `Secure Boot`, `Change configuration`, select `None`. The usual entry
@@ -202,18 +231,26 @@ sudo dnf remove 'sp11-kernel-secureboot*'
 The enrolled key stays in shim's list.
 
 With Secure Boot off the TPM key no longer matches, and the passphrase opens the root. To remove the key, the
-`crypttab` option and the GRUB password:
+`crypttab` options, GRUB's setting and the GRUB password:
 
 ```bash
 sudo systemd-cryptenroll --wipe-slot=tpm2 /dev/nvme0n1p5
 ```
 
 ```bash
-sudo sed -i '/^luks-/s/,tpm2-device=auto$//' /etc/crypttab
+sudo sed -i '/^luks-/s/,tpm2-device=auto,tpm2-measure-pcr=yes$//' /etc/crypttab
 ```
 
 ```bash
 sudo dracut -f
+```
+
+```bash
+sudo sed -i '/^GRUB_DISABLE_LINUX_UUID=true$/d' /etc/default/grub
+```
+
+```bash
+sudo grub2-mkconfig -o /boot/grub2/grub.cfg
 ```
 
 ```bash

@@ -216,11 +216,50 @@ GRUB's behaviour under Secure Boot, what it protects, known issues. The build st
   refuses unsigned modules and writes to its own memory. The only lockdown lines in the device's boots are
   hibernation's, which the unit does not use.
 - Not protected: the initramfs and the command line, which are not signed, and the disk's content while the root
-  is not encrypted. The tested installation's root is in LUKS2 with a key sealed in the TPM and bound to PCR 7
-  (`docs/hardware.md`, TPM), which opens it at the start (2026-11-23). PCR 7 does not cover the command line or the
-  initramfs, so GRUB's editor would reach a shell with the root open: a GRUB password (`grub2-setpassword`) guards
-  the editor and GRUB's command line, while Fedora's and Windows' entries start without it. Replacing the unsigned
-  initramfs copy on the ESP remains open to someone with the tablet.
+  is not encrypted. The tested installation's root is in LUKS2 with a key sealed in the TPM that opens it at the
+  start, bound to PCR 7 from 2026-11-23 and to PCRs 7, 9 and 15 from 2026-12-05 (`docs/hardware.md`, TPM).
+- A key bound to PCR 7 alone leaves the root to someone with the tablet. PCR 7 does not cover the command line or
+  the initramfs, so GRUB's editor reaches a shell with the root open unless a GRUB password (`grub2-setpassword`)
+  guards it and GRUB's command line. `/boot` and the ESP are not encrypted: from another system, or with the SSD
+  taken out, they can replace the initramfs copy on the ESP, change the command line in
+  `/boot/grub2/sp11-secureboot.cfg` or delete the GRUB password (`/boot/grub2/user.cfg`), and the signed start
+  then opens the root with the TPM for their code.
+- A partition with the root file system's UUID, which the boot entries show, needs no changed file: under
+  `root=UUID=` the initramfs mounts it as the root, and the TPM still opens the real volume, which stays open after
+  the switch. `sysroot.mount` waits only for `/dev/disk/by-uuid/...`; under `root=/dev/mapper/luks-<uuid>` it
+  waits for the device only the unlock creates (systemd 262.1's generators on the host, 2026-12-05).
+- `grub2-mkconfig`, which the support package runs at every upgrade, writes `root=` into every boot entry, and into
+  `/etc/kernel/cmdline` when that is older than `/etc/default/grub`. `GRUB_DISABLE_LINUX_UUID=true` in
+  `/etc/default/grub` makes it the device `grub2-probe` names, the `/dev/mapper` path for a btrfs root on a
+  device-mapper device (GRUB 2.12-81's scripts and `grub2-probe` on the host, 2026-12-05).
+- PCR 9 holds the command line and the initramfs (`docs/hardware.md`, Measured boot and the disk), and with them
+  any file systemd-stub adds from the ESP: it hands the kernel one initrd. With `tpm2-measure-pcr=yes` in
+  `crypttab` and the signed image's stub measuring the kernel, systemd-cryptsetup measures the volume key into
+  PCR 15 at every unlock, a passphrase's included, and leaves its token plugins aside: a key that expects PCR 15
+  at zero is refused once a volume was opened under the root's name (systemd 262.1's source).
+- systemd-cryptsetup measures through systemd-pcrextend's socket, which Fedora 45's dracut 111 leaves out of the
+  initramfs (its `systemd-pcrextend` module installs the program and `systemd-pcrphase-initrd.service` only): the
+  measurement then fails (`Could not extend PCR`) and the volume opens all the same. An `install_items` line naming
+  `systemd-pcrextend.socket`, `systemd-pcrextend@.service` and the socket's `sockets.target.wants` link adds them
+  (images built on the host, 2026-12-05); from support 4.13 the package's `90-sp11.conf` carries it.
+- The socket starts only on a measured start (`ConditionSecurity=measured-os`), and systemd-cryptsetup uses it only
+  when `crypttab` names `tpm2-measure-pcr=` or `tpm2-measure-keyslot-nvpcr=` (systemd 262.1's source).
+- On the device (systemd 262.2, 2026-12-05), with that line in a file in `/etc/dracut.conf.d/`, systemd-pcrextend
+  measured the root's key into PCR 15 in the initramfs as each unlock finished, a passphrase's too. The key bound to
+  PCRs 7, 9 and 15 opened the root without a prompt in two starts of the entry it was enrolled in, and a start with
+  an argument added in GRUB's editor got the passphrase prompt instead (`docs/hardware.md`, TPM).
+- That key opens only starts of the entry it was enrolled in: each kernel's entry names its own initramfs on the
+  command line, and a new kernel, a rebuilt initramfs or another command line changes PCR 9. Kernel installs
+  rebuild the initramfs; the packages do only at the first start after the installation, at the LCD package's
+  first install, at an `sp11-sensors` upgrade from below 1.3 and when the firmware helper installs the DSP files.
+- With unchanged PCR values `systemd-cryptenroll` reports
+  `This PCR set is already enrolled, executing no operation.` and changes nothing. With no TPM key enrolled,
+  `tpm2-device=` leads to the passphrase prompt:
+  `No TPM2 metadata enrolled in LUKS2 header, falling back to traditional unlocking.` (systemd 262 against a
+  software TPM, 2026-12-05).
+- The initramfs's emergency shell asks for root's password, whose hash dracut copies into it, and opens none for
+  a locked root, Fedora's default: dracut 111 runs `sulogin` without `-e` unless the command line names
+  `SYSTEMD_SULOGIN_FORCE`.
 - Whoever holds the signing key can sign an image the Surface accepts.
 
 ## Known issues
@@ -261,3 +300,6 @@ GRUB's behaviour under Secure Boot, what it protects, known issues. The build st
   filesystem mounted at `/boot/efi`; the menu's tool without checks of a font the build has checked. On the
   device 4.9 left the entries, the menu and the theme byte for byte as 4.8 had written them. The image's own Copr
   projects, and the pipeline's download of an image this host's key signed.
+- 2026-12-05: what the PCR 7 key leaves open to someone with the tablet, what PCRs 9 and 15 and a root named by
+  its mapper device close, and what they need from GRUB and dracut. On the device the key bound to PCRs 7, 9 and 15
+  opened the root, and a changed command line got the passphrase prompt.
