@@ -38,7 +38,8 @@ Windows. Sleep and its wake sources: `docs/sleep.md`. The 5G modem: `docs/modem.
   (`docs/pipeline.md`, Step 36).
 - From support 4.11 the support RPM's `sp11-firmware-extract` copies them on the device, run by
   `sp11-firmware-extract.service` at a start while `qcadsp8380.mbn.xz` is missing. It mounts each NTFS partition
-  read-only with ntfs-3g and takes the newest copy of each file under `Windows/System32/DriverStore/FileRepository`.
+  of the disk that holds `/boot/efi` read-only with ntfs-3g and takes the newest copy of each file under
+  `Windows/System32/DriverStore/FileRepository`.
   It writes them into `/usr/lib/firmware/updates/qcom/x1e80100/microsoft/Denali/`, xz-compressed under Windows'
   names and `qcadsp8380.mbn.xz` last, then rebuilds every kernel's initramfs. The kernel's firmware loader reads xz
   with no integrity check or CRC32 only (`FW_LOADER_COMPRESS_XZ`), hence `xz -C crc32`. The support RPM owns the six
@@ -59,6 +60,10 @@ Windows. Sleep and its wake sources: `docs/sleep.md`. The 5G modem: `docs/modem.
   `SurfacePro11_*.msi` link from Microsoft's Download Center page for the Surface Pro 11 (106119; `FIRMWARE_PAGE` in
   `sp11.conf`, in `sp11.env`), downloads the package (617 MB) and unpacks it with `msiextract` (1.6 GB). A failed
   run is retried at the next start.
+- Up to 4.12 the helper mounted the NTFS partitions of every disk as root, a USB stick's included; from 4.13 only
+  those of the disk that holds `/boot/efi`, so Windows on another disk counts as none. On the host (2026-12-05),
+  with an NTFS stick in Windows' layout attached before the boot disk, 4.12 installed the stick's files and 4.13
+  those of the boot disk's Windows; with no Windows on the boot disk 4.13 mounted nothing and went to the download.
 - The page answers plain curl, and the helper's link extraction named the then-current file on all 26 archived
   copies of the page since 2024-09 and on the live page (2026-12-02 and 03). The download is checked by TLS only:
   the helper takes whichever file is current, so no checksum is pinned (the release history: `docs/pipeline.md`,
