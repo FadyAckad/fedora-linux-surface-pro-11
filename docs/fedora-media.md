@@ -97,7 +97,7 @@ live root repack, chroot and RPM pitfalls, and the Fedora 45 differences.
   (`docs/hardware.md`, The DSP on the live media).
 - Fedora's live `grub.cfg` is kept (`set default="1"` selects the media check, `timeout=10`). Step 50 changes only
   what the SP11 needs: the console-font block replaces `terminal_output console` after the
-  `search --file --set=root <marker>` line, every `linux` line gets `$sp11_args` (installed plus live-only
+  `search --file --set=root <marker>` line, every `linux` line gets `$sp11_args` (the installed system's
   arguments) and loses Fedora's `quiet rhgb` (the boot messages tell a slow live boot from a frozen one; Anaconda
   gives the installed system its own `rhgb quiet`), and every `initrd` line a following `devicetree $sp11_dtb`; an
   unrecognised layout stops the build. The live menu's font is the support RPM's file, taken from the live root,
@@ -165,7 +165,6 @@ Installation order, from `modules/boss/installation.py`:
 - `15-sp11-surface.install` runs before `20-grub.install`: `sp11-grub-defaults` (the single writer of the
   `/etc/default/grub` policy, also run by `sp11-first-boot`, the support RPM's `%posttrans` and step 50), then the
   SP11 arguments appended to `/etc/kernel/cmdline` (now the newer file, so 20-grub does not rerun mkconfig).
-  `SP11_ARGS_LIVE_ONLY` is empty since support 3.18, so the plugin filters nothing.
 - Up to support 4.7 the plugin also removed the Anaconda denylist of step 1, which media before support 3.18
   caused (`docs/hardware.md`, The DSP on the live media).
 - Anaconda's last grub2-mkconfig still strips the SP11-only arguments (the soundwire argument; on 44 also
@@ -288,7 +287,7 @@ modules `devicetree-firmware` and `qcom-adsp`; its `os-release` says `VERSION_ID
   the SP11 build of the same packages, so the installer only ever sees the SP11 kernel; a stock kernel left
   installed without its `/boot` image breaks `dracut --regenerate-all` (dracut 111 falls back to
   `/boot/efi/<machine-id>/<ver>/initrd` and fails with `Can't write to ...`). The depmod outputs are `%ghost`, so
-  nothing stays behind; step 50 still removes unowned leftovers and refuses any other module tree.
+  nothing stays behind; step 50 refuses any other module tree.
 - `/boot/loader/entries` is `0700 root`, so an unprivileged shell cannot expand a glob inside it: the BLS cleanup
   runs root-side (`as_root find ... -delete`); an unprivileged `rm -rf .../entries/*.conf` is a silent no-op, which
   once shipped the source media's stock and rescue entries.

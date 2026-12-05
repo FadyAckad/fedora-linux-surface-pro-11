@@ -64,13 +64,6 @@ verify_sha256() {
   log "verified $(basename "$f")"
 }
 
-verify_in_sums() {
-  local sums=$1 f=$2 want
-  want=$(awk -v n="$(basename "$f")" '($2==n || $2=="*"n){print $1}' "$sums" | head -1)
-  [ -n "$want" ] || die "$(basename "$f") is not listed in $sums"
-  verify_sha256 "$f" "$want"
-}
-
 git_pin() {
   local repo=$1 commit=$2 dir=$3
   if [ -d "$dir/.git" ] && [ "$(git -C "$dir" rev-parse HEAD 2>/dev/null)" = "$commit" ]; then

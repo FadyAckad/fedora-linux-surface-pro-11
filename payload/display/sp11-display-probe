@@ -119,25 +119,23 @@ def _addr(buf):
     return ctypes.addressof((ctypes.c_char * len(buf)).from_buffer(buf))
 
 
-def get_blob(fd, blob_id, ioctl=None):
-    ioctl = ioctl or drm_ioctl
+def get_blob(fd, blob_id):
     if not blob_id:
         return b""
     req = bytearray(struct.pack(FMT_GET_BLOB, blob_id, 0, 0))
-    ioctl(fd, DRM_IOCTL_MODE_GETPROPBLOB, req)
+    drm_ioctl(fd, DRM_IOCTL_MODE_GETPROPBLOB, req)
     length = struct.unpack(FMT_GET_BLOB, req)[1]
     if not length:
         return b""
     data = bytearray(length)
     req = bytearray(struct.pack(FMT_GET_BLOB, blob_id, length, _addr(data)))
-    ioctl(fd, DRM_IOCTL_MODE_GETPROPBLOB, req)
+    drm_ioctl(fd, DRM_IOCTL_MODE_GETPROPBLOB, req)
     return bytes(data[:struct.unpack(FMT_GET_BLOB, req)[1]])
 
 
-def get_property(fd, prop_id, ioctl=None):
-    ioctl = ioctl or drm_ioctl
+def get_property(fd, prop_id):
     req = bytearray(struct.pack(FMT_GET_PROPERTY, 0, 0, prop_id, 0, b"", 0, 0))
-    ioctl(fd, DRM_IOCTL_MODE_GETPROPERTY, req)
+    drm_ioctl(fd, DRM_IOCTL_MODE_GETPROPERTY, req)
     _, _, _, flags, name, n_values, n_enums = struct.unpack(FMT_GET_PROPERTY, req)
     values = bytearray(8 * n_values)
     enums = bytearray(struct.calcsize(FMT_PROPERTY_ENUM) * n_enums)
@@ -145,7 +143,7 @@ def get_property(fd, prop_id, ioctl=None):
     req = bytearray(struct.pack(FMT_GET_PROPERTY, _addr(values) if n_values else 0,
                                 _addr(enums) if (n_enums and is_enum) else 0, prop_id, 0, b"",
                                 n_values, n_enums if is_enum else 0))
-    ioctl(fd, DRM_IOCTL_MODE_GETPROPERTY, req)
+    drm_ioctl(fd, DRM_IOCTL_MODE_GETPROPERTY, req)
     _, _, _, flags, name, n_values2, n_enums2 = struct.unpack(FMT_GET_PROPERTY, req)
     vals = list(struct.unpack("=%dQ" % min(n_values, n_values2), values[:8 * min(n_values, n_values2)]))
     names = {}
@@ -157,10 +155,9 @@ def get_property(fd, prop_id, ioctl=None):
     return cstr(name), flags, vals, names
 
 
-def connector_properties(fd, connector_id, ioctl=None):
-    ioctl = ioctl or drm_ioctl
+def connector_properties(fd, connector_id):
     req = bytearray(struct.pack(FMT_OBJ_GET_PROPERTIES, 0, 0, 0, connector_id, DRM_MODE_OBJECT_CONNECTOR))
-    ioctl(fd, DRM_IOCTL_MODE_OBJ_GETPROPERTIES, req)
+    drm_ioctl(fd, DRM_IOCTL_MODE_OBJ_GETPROPERTIES, req)
     count = struct.unpack(FMT_OBJ_GET_PROPERTIES, req)[2]
     if not count:
         return []
@@ -168,12 +165,12 @@ def connector_properties(fd, connector_id, ioctl=None):
     vals = bytearray(8 * count)
     req = bytearray(struct.pack(FMT_OBJ_GET_PROPERTIES, _addr(ids), _addr(vals), count, connector_id,
                                 DRM_MODE_OBJECT_CONNECTOR))
-    ioctl(fd, DRM_IOCTL_MODE_OBJ_GETPROPERTIES, req)
+    drm_ioctl(fd, DRM_IOCTL_MODE_OBJ_GETPROPERTIES, req)
     count = min(count, struct.unpack(FMT_OBJ_GET_PROPERTIES, req)[2])
     out = []
     for prop_id, value in zip(struct.unpack("=%dI" % count, ids[:4 * count]),
                               struct.unpack("=%dQ" % count, vals[:8 * count])):
-        name, flags, values, names = get_property(fd, prop_id, ioctl)
+        name, flags, values, names = get_property(fd, prop_id)
         out.append((name, flags, values, names, value))
     return out
 
@@ -193,7 +190,7 @@ def describe_hdr_metadata(blob):
                max_dml, min_dml / 10000.0, max_cll, max_fall))
 
 
-def describe_property(fd, prop, ioctl=None):
+def describe_property(fd, prop):
     name, flags, values, names, value = prop
     kind = flags & DRM_MODE_PROP_EXTENDED_TYPE
     immutable = " (immutable)" if flags & DRM_MODE_PROP_IMMUTABLE else ""
@@ -207,7 +204,7 @@ def describe_property(fd, prop, ioctl=None):
         text = "%s%s = blob %d" % (name, immutable, value)
         if value:
             try:
-                blob = get_blob(fd, value, ioctl)
+                blob = get_blob(fd, value)
             except OSError as e:
                 return text + " (unreadable: %s)" % e.strerror
             text += ", %d bytes" % len(blob)
