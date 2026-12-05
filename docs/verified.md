@@ -543,3 +543,17 @@ One entry per round; the facts each established live in the topic notes.
   lines of before the upgrade. No SELinux denial in the boots of the helper's runs or in that start.
 - The diagnostics against 4.9's: its 458 bound devices and five of an Apple device on USB-C, both DSPs running, the
   same audio nodes, sensor readings and video codec, no new kind of error line but one of that device.
+
+## The TPM key bound to PCRs 7, 9 and 15 (2026-12-05)
+
+- Changed, under kernel 7.3.6 revision 2 with support 4.12, systemd 262.2 and Secure Boot on:
+  `GRUB_DISABLE_LINUX_UUID=true`, after which `grub2-mkconfig` wrote `root=/dev/mapper/luks-<uuid>` into the three
+  boot entries and `/etc/kernel/cmdline`; `tpm2-measure-pcr=yes` in `crypttab`; a dracut file in
+  `/etc/dracut.conf.d/` for systemd-pcrextend's socket, the initramfs rebuilt and synced; the PCR 7 key in key slot
+  1 replaced by a key bound to PCRs 7, 9 and 15 in key slot 2 (`docs/secure-boot.md`, What it protects).
+- Confirmed: the new initramfs held the socket, its service and its link. Still with the PCR 7 key, the start
+  through the signed entry measured the root's key into PCR 15 as the unlock finished, 1.7 s after it began. Two
+  starts with the new key opened the root without a prompt, in 1.5 and 1.6 s; a start with an argument added in
+  GRUB's editor got the passphrase prompt, and the passphrase's unlock was measured too.
+- Root's account locked; the EFI partition on `nvme0n1`, the disk support 4.13's firmware helper reads. No SELinux
+  denial and no TPM error in the diagnostics' start. The way back was not run: the unit keeps the new key.

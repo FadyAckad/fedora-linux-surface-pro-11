@@ -162,3 +162,5 @@ in [`docs/verified.md`](../verified.md).
   ([`docs/README.md`](../README.md)). Nothing else changes, in the modem and LCD packages either.
 - 4.13: the firmware helper reads Windows only from the disk that holds `/boot/efi`, so it mounts no USB stick;
   with Windows on another disk it downloads Microsoft's package ([`docs/hardware.md`](../hardware.md), Firmware).
+  Every initramfs built after it holds systemd's measurement socket, which the TPM key of
+  [`docs/guide/secure-boot.md`](secure-boot.md), 6, needs.

@@ -147,6 +147,7 @@ if as_root test -s "$M/boot/initramfs-$KERNEL_ABI.img"; then
   check grep -q 'qcom/gen70500_sqe.fw' "$T/lsinitrd.txt"
   check grep -q 'firmware/updates/qcom/x1e80100/microsoft/Denali/qcadsp8380\.mbn\.xz$' "$T/lsinitrd.txt"
   check grep -q 'firmware/updates/qcom/x1e80100/microsoft/Denali/adsp_dtb\.mbn\.xz -> adsp_dtbs\.elf\.xz$' "$T/lsinitrd.txt"
+  check sh -c "grep -c 'pcrextend[@.]' '$T/lsinitrd.txt' | grep -qx 3"
   log "  dracut modules: $(sed -n '/^dracut modules:/,/^====/{/^dracut modules:/d;/^====/d;p}' "$T/lsinitrd.txt" | tr '\n' ' ')"
 fi
 log "firmware the Denali device trees of $KERNEL_ABI ask for, among the support packages' files"
