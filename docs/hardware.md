@@ -64,6 +64,7 @@ Windows. Sleep and its wake sources: `docs/sleep.md`. The 5G modem: `docs/modem.
   those of the disk that holds `/boot/efi`, so Windows on another disk counts as none. On the host (2026-12-05),
   with an NTFS stick in Windows' layout attached before the boot disk, 4.12 installed the stick's files and 4.13
   those of the boot disk's Windows; with no Windows on the boot disk 4.13 mounted nothing and went to the download.
+  On the device 4.13 copied the six files from the Windows partition of the boot disk (2026-12-05).
 - The page answers plain curl, and the helper's link extraction named the then-current file on all 26 archived
   copies of the page since 2024-09 and on the live page (2026-12-02 and 03). The download is checked by TLS only:
   the helper takes whichever file is current, so no checksum is pinned (the release history: `docs/pipeline.md`,
@@ -553,12 +554,13 @@ Windows. Sleep and its wake sources: `docs/sleep.md`. The 5G modem: `docs/modem.
   s after the passphrase. A key sealed in the TPM and bound to PCR 7 alone (key slot 1, 2026-11-23 to 12-05) opened
   it in about 1.3 s without a prompt with `tpm2-device=auto` in `crypttab`, also under a new kernel's image signed
   with the same key, and `systemd-tpm2-setup` found the TPM's storage root key unchanged (2026-11-23 and 24).
-- Since 2026-12-05 key slot 2 holds a key bound to PCRs 7, 9 and 15, PCR 15 given as zero, with
-  `tpm2-measure-pcr=yes` in `crypttab` and `root=/dev/mapper/luks-<uuid>` (`docs/secure-boot.md`, What it
-  protects). Two starts of the entry it was enrolled in opened the root without a prompt, 1.5 s after
-  `systemd-cryptsetup` started, so PCR 9 was the same from one start to the next and PCR 15 zero at the unlock. A
-  start with an argument added in GRUB's editor got `TPM policy does not match current system state` and the
-  passphrase prompt (systemd 262.2).
+- Since 2026-12-05 a key bound to PCRs 7, 9 and 15 opens it, PCR 15 given as zero, with `tpm2-measure-pcr=yes` in
+  `crypttab` and `root=/dev/mapper/luks-<uuid>` (`docs/secure-boot.md`, What it protects). Two starts of the entry
+  it was enrolled in opened the root without a prompt, 1.5 s after `systemd-cryptsetup` started, so PCR 9 was the
+  same from one start to the next and PCR 15 zero at the unlock. A start with an argument added in GRUB's editor got
+  `TPM policy does not match current system state` and the passphrase prompt (systemd 262.2), and so did the first
+  start after the firmware helper had rebuilt every initramfs; enrolled again in that start, in key slot 1 in place
+  of slot 2, the key opened the next start without a prompt (support 4.13).
 - systemd 262 tries the TPM token only when `crypttab` names `tpm2-device=`. A TPM that is not there yet is
   waited for, up to `token-timeout` (30 s), only when the firmware or the boot loader reports one: the signed
   image's stub sets `LoaderTpm2ActivePcrBanks`, while the device-tree start has no ACPI `TPM2` table. A policy that

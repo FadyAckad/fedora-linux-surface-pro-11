@@ -557,3 +557,23 @@ One entry per round; the facts each established live in the topic notes.
   GRUB's editor got the passphrase prompt, and the passphrase's unlock was measured too.
 - Root's account locked; the EFI partition on `nvme0n1`, the disk support 4.13's firmware helper reads. No SELinux
   denial and no TPM error in the diagnostics' start. The way back was not run: the unit keeps the new key.
+
+## Support 4.13: the firmware from the boot disk, the measurement socket from the package (2026-12-05)
+
+- Installed: `sp11-surface-support` and `sp11-surface-modem` 4.13 over 4.12 with `dnf --refresh upgrade` from the
+  beta project (Copr build 11440794), under kernel 7.3.6 revision 2 with Secure Boot on; the TPM round's dracut
+  file removed from `/etc/dracut.conf.d/`.
+- Confirmed: both packages with the repository's signature, `rpm -V` silent; the upgrade's `grub2-mkconfig` left
+  `root=/dev/mapper/luks-<uuid>` in the three boot entries. With `qcadsp8380.mbn.xz` moved aside and Windows
+  unmounted, the helper copied the six files from the Windows partition of the disk that holds `/boot/efi`, with
+  the checksums of before, and rebuilt every initramfs; each held the ADSP's firmware, the cryptsetup generator and
+  the socket's three files, from the package's dracut file alone.
+- The next start got `TPM policy does not match current system state` and the passphrase prompt, PCR 9 having
+  changed, and the passphrase's unlock was measured into PCR 15; both DSPs booted from the helper's files.
+  `systemd-cryptenroll` in that start enrolled the key in key slot 1 and wiped slot 2, and the start after opened
+  the root without a prompt, in 1.5 s (`docs/secure-boot.md`, What it protects).
+- `sp11-secureboot status` gave the lines of before the upgrade; no SELinux denial in the helper's boot or the last
+  start. The diagnostics against the TPM round's: the same 458 bound devices and 222 modules, both DSPs running, the
+  same kinds of error line but two. The Bluetooth controller's first power-on failed
+  (`Reading QCA version information failed (-110)`), a first in the rounds' output, and the driver's retry brought
+  it up; `surface_serial_hub` skipped an invalid frame, as in four earlier rounds.

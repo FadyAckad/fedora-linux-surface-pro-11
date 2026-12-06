@@ -244,14 +244,17 @@ GRUB's behaviour under Secure Boot, what it protects, known issues. The build st
   (images built on the host, 2026-12-05); from support 4.13 the package's `90-sp11.conf` carries it.
 - The socket starts only on a measured start (`ConditionSecurity=measured-os`), and systemd-cryptsetup uses it only
   when `crypttab` names `tpm2-measure-pcr=` or `tpm2-measure-keyslot-nvpcr=` (systemd 262.1's source).
-- On the device (systemd 262.2, 2026-12-05), with that line in a file in `/etc/dracut.conf.d/`, systemd-pcrextend
-  measured the root's key into PCR 15 in the initramfs as each unlock finished, a passphrase's too. The key bound to
-  PCRs 7, 9 and 15 opened the root without a prompt in two starts of the entry it was enrolled in, and a start with
-  an argument added in GRUB's editor got the passphrase prompt instead (`docs/hardware.md`, TPM).
+- On the device (systemd 262.2, 2026-12-05), with that line in a file in `/etc/dracut.conf.d/` and then in support
+  4.13's file alone, systemd-pcrextend measured the root's key into PCR 15 in the initramfs as each unlock finished,
+  a passphrase's too. The key bound to PCRs 7, 9 and 15 opened the root without a prompt in two starts of the entry
+  it was enrolled in, and a start with an argument added in GRUB's editor got the passphrase prompt instead
+  (`docs/hardware.md`, TPM).
 - That key opens only starts of the entry it was enrolled in: each kernel's entry names its own initramfs on the
   command line, and a new kernel, a rebuilt initramfs or another command line changes PCR 9. Kernel installs
   rebuild the initramfs; the packages do only at the first start after the installation, at the LCD package's
   first install, at an `sp11-sensors` upgrade from below 1.3 and when the firmware helper installs the DSP files.
+  On the device the start after the helper's rebuild got the passphrase prompt, and the key enrolled again in it
+  opened the next start (support 4.13, `docs/hardware.md`, TPM).
 - With unchanged PCR values `systemd-cryptenroll` reports
   `This PCR set is already enrolled, executing no operation.` and changes nothing. With no TPM key enrolled,
   `tpm2-device=` leads to the passphrase prompt:
@@ -300,6 +303,8 @@ GRUB's behaviour under Secure Boot, what it protects, known issues. The build st
   filesystem mounted at `/boot/efi`; the menu's tool without checks of a font the build has checked. On the
   device 4.9 left the entries, the menu and the theme byte for byte as 4.8 had written them. The image's own Copr
   projects, and the pipeline's download of an image this host's key signed.
-- 2026-12-05: what the PCR 7 key leaves open to someone with the tablet, what PCRs 9 and 15 and a root named by
-  its mapper device close, and what they need from GRUB and dracut. On the device the key bound to PCRs 7, 9 and 15
-  opened the root, and a changed command line got the passphrase prompt.
+- 2026-12-05: what the PCR 7 key leaves open to someone with the tablet, what PCRs 9 and 15 and a root named by its
+  mapper device close, and what they need from GRUB and dracut. On the device the key bound to PCRs 7, 9 and 15
+  opened the root, and a changed command line got the passphrase prompt. Support 4.13 carries the dracut line, which
+  alone measured the unlock on the device; after the firmware helper's rebuild the key, enrolled again, opened the
+  next start.
