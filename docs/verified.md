@@ -577,3 +577,18 @@ One entry per round; the facts each established live in the topic notes.
   same kinds of error line but two. The Bluetooth controller's first power-on failed
   (`Reading QCA version information failed (-110)`), a first in the rounds' output, and the driver's retry brought
   it up; `surface_serial_hub` skipped an invalid frame, as in four earlier rounds.
+
+## hexagonrpc 0.5.0-10: the `..` guard and the ADSP-only udev rule (2026-12-07)
+
+- Installed: `hexagonrpc` 0.5.0-10 over 0.5.0-9 with `dnf --refresh upgrade` from the packages' beta project (Copr
+  build 11445773), under kernel 7.3.6 revision 2 with support 4.13 and Secure Boot on; then a restart.
+- Confirmed: the installed 0.5.0-9 had the files of the way back's package (`rpm -Vp --nomtime` silent); 0.5.0-10
+  with the project's signature, `rpm -V` silent. Before the restart the three FastRPC nodes were `root:fastrpc`
+  `0660`; after it `fastrpc-adsp` still was, and `fastrpc-cdsp` and `fastrpc-cdsp-secure` were `root:root` `0600`,
+  also once the CDSP's recovery had made them again.
+- The TPM key opened the root; `hexagonrpcd-adsp-sensorspd` and `iio-sensor-proxy` active, the five sensors read
+  (`light=5 magnetometer=49 compass=27 accelerometer=125 gyroscope=125`) and the proxy had orientation, light and
+  compass. The daemon's log held no request with `..`; it had as many lines as 0.5.0-9's in the TPM round's
+  diagnostics (2,392), with the same requests where the diagnostics show them. No SELinux denial.
+- The CDSP asserted once (`sleep_statsi.c:537`) during the sensors check (`docs/sensors.md`, Known issues). The way
+  back was not run.
