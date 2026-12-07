@@ -48,6 +48,20 @@ submit_to() {
 
 submit() { submit_to "$BETA" "$1"; }
 
+copr_keyring() {
+  local p
+  KEYRING="$WORK_DIR/copr-keys"
+  rm -rf "$KEYRING"
+  mkdir -p "$KEYRING"
+  for p in "$COPR_BETA" "$COPR_STABLE" "$COPR_IMAGE_BETA" "$COPR_IMAGE_STABLE" "$COPR_PACKAGES_BETA" "$COPR_PACKAGES_STABLE"; do
+    curl -fsSL --retry 3 -o "$KEYRING/$p.asc" "https://download.copr.fedorainfracloud.org/results/$COPR_OWNER/$p/pubkey.gpg" \
+      || die "cannot download the Copr key of $p"
+    rpmkeys --dbpath "$KEYRING" --import "$KEYRING/$p.asc" || die "cannot import the Copr key of $p"
+  done
+  [ "$(rpmkeys --dbpath "$KEYRING" --list | cut -d' ' -f1 | sort)" = "$(for p in $COPR_KEYS; do echo "$p"; done | sort)" ] \
+    || die "the Copr projects' keys are not the ones COPR_KEYS in sp11.conf pins"
+}
+
 fetch_files() {
   local id=$1 dir=$2 url f; shift 2
   url=$(curl -fsS "$API/build-chroot/?build_id=$id&chrootname=$COPR_CHROOT" \
@@ -56,6 +70,12 @@ fetch_files() {
   mkdir -p "$dir"
   for f in "$@"; do
     curl -fsSL --retry 3 -o "$dir/$f" "${url%/}/$f" || die "cannot download $f of Copr build $id"
+    case $f in
+      *.rpm)
+        [ -n "${KEYRING:-}" ] || copr_keyring
+        [ "$(rpmkeys --dbpath "$KEYRING" -K "$dir/$f")" = "$dir/$f: digests signatures OK" ] \
+          || die "$f of Copr build $id is not signed with a key COPR_KEYS pins" ;;
+    esac
   done
 }
 
