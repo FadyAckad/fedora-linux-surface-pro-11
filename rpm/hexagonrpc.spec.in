@@ -31,10 +31,10 @@ or the sensors protection domain of the ADSP or SDSP and serves a directory tree
 (hexagonrpcd -R, /usr/share/qcom/<soc>/<vendor>/<device> by convention).
 Commit %{commit} of the project's fork of linux-msm/hexagonrpc (branch
 sp11-sensors: upstream 598b591 plus the sensor framework's write support, the
-listener's large-buffer fetch, the registry's parent directory and the fixes
-those write paths needed, meant for upstream). This build adds the fastrpc
-system user the units run as and a udev rule that lets it open the FastRPC
-nodes.
+listener's large-buffer fetch, the registry's parent directory, the fixes
+those write paths needed and the refusal of relative paths that climb above
+their start, meant for upstream). This build adds the fastrpc system user the
+units run as and a udev rule that lets it open the ADSP's FastRPC node.
 
 %prep
 %autosetup -n hexagonrpc-%{commit}
@@ -85,7 +85,12 @@ install -D -m 0644 %{SOURCE2} %{buildroot}%{_udevrulesdir}/60-hexagonrpc-fastrpc
 %{_udevrulesdir}/60-hexagonrpc-fastrpc.rules
 
 %changelog
-* Thu Dec 03 2026 SP11 build <sp11@localhost> - @VERSION@-@RPMREL@
+* Mon Dec 07 2026 SP11 build <sp11@localhost> - @VERSION@-@RPMREL@
+- hexagonrpcd answers a relative path that climbs above its start with ENOENT instead of freeing the parents its
+  search directory still uses
+- The udev rule gives the fastrpc group only fastrpc-adsp, the node the daemon opens
+
+* Thu Dec 03 2026 SP11 build <sp11@localhost> - 0.5.0-9.git40e5041.sp11
 - Comments removed from the spec and the packaged files; the files work as before
 
 * Mon Sep 21 2026 SP11 build <sp11@localhost> - 0.5.0-8.git40e5041.sp11

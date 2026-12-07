@@ -100,7 +100,7 @@ the dated history is at the end. Tablet mode and auto-rotation: `docs/tablet-mod
 ### hexagonrpc
 
 - `hexagonrpc` 0.5.0 from the project's fork (github.com/FadyAckad/hexagonrpc), the submodule `hexagonrpc`: branch
-  `sp11-sensors` = upstream 598b591 plus five commits, pinned by the submodule's gitlink (`HEXAGONRPC_COMMIT`, read
+  `sp11-sensors` = upstream 598b591 plus six commits, pinned by the submodule's gitlink (`HEXAGONRPC_COMMIT`, read
   from the index by `sp11.conf`; step 10 fetches only that commit), which must sit on the pushed branch (nothing
   keeps a commit no branch contains). Release `<n>.git<hash>.sp11` (`HEXAGONRPC_RPM_RELEASE`): the number must
   rise with every change, rpm compares `git<hash>` as a string.
@@ -108,9 +108,9 @@ the dated history is at the end. Tablet mode and auto-rotation: `docs/tablet-mod
   `fremove`, `ftrunc`, `frename`), answers unsupported requests with `AEE_EUNSUPPORTED` instead of quitting,
   fetches input buffers over 256 bytes with `adsp_listener_get_in_bufs2`, and maps the persist tree (Stack).
 - The spec builds with `-Dhexagonrpcd_verbose=true`, runs upstream's unit tests, moves the units meson puts under
-  `/usr/lib64`, and adds the `fastrpc` sysusers entry and a `GROUP=fastrpc, MODE=0660` rule for `fastrpc-*`:
-  upstream's units run the daemon as `User=fastrpc`, and the DSPs' FastRPC nodes, misc devices, are root's only by
-  default.
+  `/usr/lib64`, and adds the `fastrpc` sysusers entry and a `GROUP=fastrpc, MODE=0660` rule for `fastrpc-adsp`,
+  the node the daemon opens: upstream's units run the daemon as `User=fastrpc`, and the DSPs' FastRPC nodes, misc
+  devices, are root's only by default.
 - The verbose build logs every request the DSP makes, the only view into the sensor framework's start-up
   (`sp11-sensors-check` reads those lines). Two of the unit tests compile the files the fork changes (`iobuffer.c`;
   `hexagonfs.c` and `hexagonfs_mapped.c`), so a regression fails the build instead of reaching the DSP.
@@ -120,6 +120,9 @@ the dated history is at the end. Tablet mode and auto-rotation: `docs/tablet-mod
 - From release 8 the daemon maps the persist tree only when `<dir>/sensors/persist/registry` itself exists, not
   just its parent: a persist directory without one would hide the packaged registry behind a directory nothing
   creates at run time.
+- From release 10 the daemon answers a relative path that climbs above its start with ENOENT; `fopen` and `stat`
+  start in the library directory. Release 9 freed that directory's parents, which its descriptor still uses, and a
+  later request used the freed memory. Absolute paths and a `..` that stays within the path resolve as before.
 
 ### libssc
 
@@ -308,8 +311,7 @@ the dated history is at the end. Tablet mode and auto-rotation: `docs/tablet-mod
   past 598b591). PR #21 (draft, for issue #19, the same `.../registry/registry/DIR` refusal) stubs the writes and
   conflicts with main (PR #13). Maintainer guidance (lumag): real writes belong in a writable directory under
   `/var` and attempts to modify `/usr/share/qcom` should fail loudly, which the fork does.
-- The fork's `sp11-sensors` branch (head 40e5041) carries five signed commits by the owner; fork only for now, no
-  pull request.
+- The fork's `sp11-sensors` branch carries six signed commits by the owner; fork only for now, no pull request.
 - iio-sensor-proxy: master is still the 3.9 tag (2026-03-02) and has no sleep handling; no merge request proposes
   one (checked 2026-10-08). The sleep patch is generic, covers every sensor type and carries its test.
 
