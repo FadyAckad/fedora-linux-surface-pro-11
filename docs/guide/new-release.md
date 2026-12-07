@@ -33,9 +33,9 @@ release can touch, each of which stops the build rather than guessing:
   - the audio topology the support RPM carries (`AUDIO_TOPOLOGY_*`): a release whose live image has
     `qcom-firmware` 20261124 or later ships the file itself.
 
-`KERNEL_SP11_REV` (default 2, for 7.3.6) is everything the project changes in Fedora's kernel: the patch set's
+`KERNEL_SP11_REV` (default 1, for 7.3.8) is everything the project changes in Fedora's kernel: the patch set's
 pinned commit and `payload/kernel-local`. It becomes the buildid `.sp11.<revision>`, as in
-`kernel-7.3.6-300.sp11.2.fc45`. The kernel packages are install-only, and a rebuild with the same version would
+`kernel-7.3.8-300.sp11.1.fc45`. The kernel packages are install-only, and a rebuild with the same version would
 own the same `/boot` and module paths as the installed one, so bump the revision with every change to the pinned
 commit or to `kernel-local`; a new Fedora kernel version starts again at 1. `sp11.conf` pins each revision's content
 in `KERNEL_SP11_REV_SHA256` (the revision number, `kernel-local`'s effective lines and the two pinned commits);

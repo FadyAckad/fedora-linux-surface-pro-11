@@ -17,7 +17,7 @@ License: GPL-2.0 like the kernel files they modify; `mshw0485_touch.c` and its h
 
 Dates and Fedora kernels: the revision table in `docs/kernel.md`. One row per revision, with the head of the fork
 branch it was pushed as and the patches it added, by the numbers of its own branch; a rebase names the patches it
-dropped or adapted by the numbers of the branch it started from (Contents uses `sp11/7.3.6`'s). Adapted commits
+dropped or adapted by the numbers of the branch it started from (Contents uses `sp11/7.3.8`'s). Adapted commits
 carry an `[sp11: ...]` note after their trailers that names the source and the change.
 
 | Revision | Fork head | What it added |
@@ -47,6 +47,7 @@ carry an `[sp11: ...]` note after their trailers that names the source and the c
 | 7.3.5 revision 4 | `67d93d33` | 0118–0121 from the fork's pull request 1 for the X1P64100 LCD model, of which this project has no unit: Dale Whinham's backlight and `x1p64100.dtsi`, Friedrich Schrödter's `scmi-cpufreq` change, the pull request's video codec. Merged by GitHub's rebase merge: new ids, no signature, the tested authors, dates, messages and changes |
 | 7.3.6 revision 1 | `sp11/7.3.6` `c36a83ed` | rebased onto `v7.3.6`: 0050 (the POS tablet switch), 0068 and 0069 (the battery's capacity and full state) and 0089 (the DP debugfs connector pointer) dropped as upstream in 7.3.6; 0040 (the platform profile), 0074 (the boot-up bandwidth vote) and 0091 (`max bpc`) adapted (`docs/kernel.md`, Rebase) |
 | 7.3.6 revision 2 | `e7386bfc` | 0118, the 5G tree without a model of its own: it keeps the OLED tree's, which Fedora's `qcom-firmware-extract` requires (`docs/hardware.md`, Firmware) |
+| 7.3.8 revision 1 | `sp11/7.3.8` `b7793e2f` | rebased onto `v7.3.8`, none dropped or adapted (`docs/kernel.md`, Rebase); 0119, the six `PA Volume` controls limited to 6 (0 dB) again, as in mainline (`docs/hardware.md`, Audio); 0120, 0045's four byte controls that sent parameters to the ADSP removed with the code only they used; 0121, 0045's calibration diagnostics removed |
 
 The maps across the rebases since 7.2.15, for the older numbers in the rows above and in `docs/verified.md`:
 
@@ -58,7 +59,7 @@ The maps across the rebases since 7.2.15, for the older numbers in the rows abov
 
 ## Contents
 
-The patches by number in `sp11/7.3.6`, with their origin and what each is needed for.
+The patches by number in `sp11/7.3.8`, with their origin and what each is needed for.
 
 | Patches | What | Origin | Needed for |
 |---|---|---|---|
@@ -124,6 +125,9 @@ The patches by number in `sp11/7.3.6`, with their origin and what each is needed
 | 0116 | scmi-cpufreq: a frequency table made only of boost entries is used as regular frequencies | Friedrich Schrödter (dwhinham/linux-sp11) | frequency scaling on the LCD model's clusters 1 and 2 (reported) |
 | 0117 | LCD device tree: the video codec enabled with `qcvss8380.mbn`, as in the OLED tree | Openanonwriter (the fork's pull request 1) | hardware video on the LCD model (reported) |
 | 0118 | 5G device tree: no model of its own, the OLED tree's `Microsoft Surface Pro 11th Edition (OLED)` kept | this repository | Fedora's `qcom-firmware-extract`, which chooses the firmware directory by the exact model (`docs/hardware.md`, Firmware) |
+| 0119 | x1e80100 machine driver: the six `PA Volume` controls limited to 6 (0 dB) again, as in mainline | this repository | no amplifier gain above 0 dB without speaker protection, which Fedora's topology lacks (`docs/hardware.md`, Audio) |
+| 0120 | AudioReach: 0045's byte controls `SP11 MSIIR Inject` and `SP11 Windows Volume Transaction`, `Volume Only` and `Endpoint Mute` removed with the code only they used | this repository | no ADSP parameters from user space, no graph reference held outside the card's PCM lock |
+| 0121 | AudioReach: 0045's calibration diagnostics removed (a record-by-record re-send, extra sends on an error) | this repository | one calibration send per protected graph's open |
 
 ## Left out of v23.2
 

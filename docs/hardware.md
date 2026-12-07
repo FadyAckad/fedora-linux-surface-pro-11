@@ -147,9 +147,10 @@ Windows. Sleep and its wake sources: `docs/sleep.md`. The 5G modem: `docs/modem.
   image (20260916); the package's update then replaces it.
 - The UCM profile is alsa-ucm-conf's for the Surface Pro 11 (`cdf579d87046`, `4e33ff1489b0`; in no release, so not
   in alsa-ucm 1.2.16.1), carried as `SP11*.conf` with two changes. Mainline's machine driver limits `SpkrLeft` and
-  `SpkrRight PA Volume` to 6 (0 dB) while there is no speaker protection; patch 0047 removes the limit (the
-  device reports `max=31`). Upstream's profile makes that control PipeWire's hardware volume and writes 12 into
-  it; the package's writes 6 and names no hardware volume, so PipeWire's volume stays in software below that gain.
+  `SpkrRight PA Volume` to 6 (0 dB) while there is no speaker protection; patch 0047 removed the limit up to 7.3.6
+  revision 2 (the device reported `max=31`), and patch 0119 restores it from 7.3.8 revision 1. Upstream's profile
+  makes that control PipeWire's hardware volume and writes 12 into it; the package's writes 6 and names no
+  hardware volume, so PipeWire's volume stays in software below that gain.
 - `sp11-ucm-apply` replaces alsa-ucm's `conf.d/x1e80100/x1e80100.conf` (a link; no entry for the Surface Pro 11
   in 1.2.16.1) with a matcher of one entry for both SKUs (as in alsa-ucm-conf's own entry; the pipeline reads the
   expression from that file), and runs again on an `alsa-ucm` trigger.
