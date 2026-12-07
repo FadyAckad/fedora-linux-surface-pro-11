@@ -338,3 +338,5 @@ the dated history is at the end. Tablet mode and auto-rotation: `docs/tablet-mod
   the dnf exclusion into a repository override that lets those projects through. On the device the beta project's
   packages carried the installed files, and dnf offered the proxy from that project only. The first live session
   with the stack, from the ISO with Copr's three packages: the five sensors and auto-rotation.
+- 2026-12-07: hexagonrpc 0.5.0-10 from the beta project: the CDSP's two nodes root's only (`0600`), also once its
+  recovery had made them again; the five sensors and the daemon's requests as with 0.5.0-9, none with `..`.
