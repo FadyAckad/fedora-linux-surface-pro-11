@@ -24,7 +24,7 @@ for the Workstation or the KDE Plasma Desktop edition. How the pieces fit, and t
 | Support RPM (`sp11-surface-support`; the model with 5G takes `sp11-surface-modem` as well, the LCD model `sp11-surface-lcd`) | 4.13 |
 | Signed boot image for Secure Boot (`sp11-kernel-secureboot`, optional, built with your own key) | 7.3.6-300.sp11.2.2, with the boot stub `262.1-sp11.1` |
 | Pen daemon (`sp11-iptsd`) | 3.1.0-6.sp11 |
-| Sensors stack | hexagonrpc 0.5.0-9, libssc 0.4.4-4, iio-sensor-proxy 3.9-3.sp11.3, sp11-sensors 1.17 |
+| Sensors stack | hexagonrpc 0.5.0-10, libssc 0.4.4-4, iio-sensor-proxy 3.9-3.sp11.3, sp11-sensors 1.17 |
 | HDR library (`libdisplay-info`, Fedora's with upstream's DisplayID 2.0 support) | 0.3.0-2.sp11.2 |
 
 ## What works

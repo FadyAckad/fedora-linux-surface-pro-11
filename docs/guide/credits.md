@@ -36,10 +36,10 @@ version 3 or later (`LICENSE`). Everything third-party is downloaded and package
   and speaks the kernel's Bluetooth management interface as the kernel's `mgmt.h` lays it out.
 - Sensors:
   - [linux-msm/hexagonrpc](https://github.com/linux-msm/hexagonrpc) (GPL-3.0-or-later), built from
-    [this project's fork](https://github.com/FadyAckad/hexagonrpc), branch `sp11-sensors`: upstream plus five
+    [this project's fork](https://github.com/FadyAckad/hexagonrpc), branch `sp11-sensors`: upstream plus six
     commits (the sensor framework's registry writes, requests longer than 256 bytes, the registry's parent
-    directory, and the fixes those write paths needed), meant for upstream (hexagonrpc's issue #19 and pull
-    request #21).
+    directory, the fixes those write paths needed, and the refusal of relative paths that climb above their
+    start), meant for upstream (hexagonrpc's issue #19 and pull request #21).
   - [DylanVanAssche/libssc](https://codeberg.org/DylanVanAssche/libssc) (GPL-3.0-or-later), with three of this
     project's patches to its synchronous API (`payload/sensors/libssc/`).
   - Fedora's `iio-sensor-proxy` source RPM (GPL-3.0-or-later), built with its SSC drivers and with this project's
