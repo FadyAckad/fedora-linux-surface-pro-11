@@ -250,6 +250,13 @@ The ISO keeps Fedora's libcamera; step 20 checks the kernel side: sensors, priva
 - Reads go to Copr's public API, writes through `copr-cli` (2.9 in Fedora 45); a run takes over what Copr already
   has, waits for a build on its way and submits a failed one again. Copr's results keep a build's RPMs at its result
   URL on Pulp storage too (the backend clears only the repository metadata), which the script reads them from.
+- Every download from Copr goes through `fetch_files` (`scripts/copr-lib.sh`), which stops the run unless each RPM
+  passes `rpmkeys -K` (`digests signatures OK`) against the keys of the six projects. The first RPM of a run fetches
+  them from Copr (`pubkey.gpg`) into `build/work/copr-keys`, and the run stops unless their fingerprints are
+  `COPR_KEYS` in `sp11.conf`, in the order of the project lines. Copr signs every build of a project, whoever
+  submitted it: the check catches a file changed after Copr signed it, not a build submitted with the token.
+- A changed key stops every run until `COPR_KEYS` names it: `rpmkeys --dbpath <dir> --import` of the project's
+  `pubkey.gpg`, then `rpmkeys --dbpath <dir> --list`, prints its fingerprint.
 - Fedora Copr builds hold no user secrets and take no prebuilt RPMs (the server's `DIRECT_RPM_UPLOAD` is off): the
   image goes in as a source RPM. Its normal builders have 140 GB of disk, high-performance ones are given on
   request, a build may run 50 hours. The kernel of 7.3.6 revision 1 built there in 25 minutes (2026-11-29; 32
