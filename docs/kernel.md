@@ -11,8 +11,8 @@ removal, SELinux.
 - The result: Fedora's package family with the same names, provides and scriptlets (`kernel`, `kernel-core`,
   `kernel-modules{,-core,-extra,-internal}`, `kernel-uki-dtbloader`, `kernel-devel`, ...), uname
   `<version>-<release>.sp11.<rev>.fc<n>.aarch64`.
-- The tarball `linux-<version>.tar.xz` is the stable tag's tree (checked for every version built, 7.2.5 to 7.3.6).
-  Fedora's own `patch-<x.y>-redhat.patch` (82 files in 7.3.6) is applied before the series and shares only
+- The tarball `linux-<version>.tar.xz` is the stable tag's tree (checked for every version built, 7.2.5 to 7.3.8).
+  Fedora's own `patch-<x.y>-redhat.patch` (81 files in 7.3.8) is applied before the series and shares only
   `MAINTAINERS` with it.
 
 ### The builds, by revision
@@ -57,6 +57,7 @@ removal, SELinux.
 | 7.3.5 revision 4 | 2026-11-24 | `kernel-7.3.5-300.fc45` | The LCD model's device tree (PWM backlight, the X1P64100's ten cores, video codec) and `scmi-cpufreq`'s all-boost frequency tables, from the fork's pull request 1; the OLED trees keep their content |
 | 7.3.6 revision 1 | 2026-11-28 | `kernel-7.3.6-300.fc45` | Rebased onto `v7.3.6` (four patches now upstream dropped, the POS tablet switch among them) |
 | 7.3.6 revision 2 | 2026-11-30 | `kernel-7.3.6-300.fc45` | The 5G tree keeps the OLED tree's model, which Fedora's `qcom-firmware-extract` requires |
+| 7.3.8 revision 1 | 2026-12-07 | `kernel-7.3.8-300.fc45` | Rebased onto `v7.3.8`; the amplifiers' gain limited to 0 dB again; the speaker-protection patch's byte controls and calibration diagnostics removed |
 
 Revisions 1 to 11 are one count over 7.2.5 to 7.2.9; from 7.2.11 on a revision is named with its kernel version.
 Every revision but 2, 6 and 9 to 12 passed its device round (`docs/verified.md`); the fork branch head of each is
@@ -231,6 +232,12 @@ onto the new stable tag, whatever lies between (a stable tag contains every earl
   FastRPC's assignment of the ADSP's remote heap at its channel's probe (`9e47ad9c562e`) passes (`docs/sensors.md`,
   Kernel); the three PCIe links come up at the first probe under the restored PHY reset and the iATU's DMA bypass
   bit (`efadda401c5c`); the QRTR lines at a wake stay with `743b5c86276b`, which announces the services again.
+- 7.3.6 to 7.3.8 (7.3.8 revision 1, straight past 7.3.7): 13 stable commits touch files of the series; no patch
+  dropped or adapted (0045's `topology.c` change now sits next to upstream's route fix `562b2cc2aa88`), three
+  added (`docs/kernel-patches.md`). 7.3.8 brings upstream's SoundWire fix `6c067677192f` (the interrupt disabled
+  before the clock is gated, in the bus stop of `docs/hardware.md`, Speakers silent after a quiet period) and
+  PHY revert `9a07dfa7f6fe`, so Fedora's patch drops its own; S24_LE PCM goes out in a 32-bit container
+  (`feb416ba626e`).
 
 ### Procedure
 
