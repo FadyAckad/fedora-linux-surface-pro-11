@@ -87,7 +87,9 @@ GRUB's behaviour under Secure Boot, what it protects, known issues. The build st
   (`installonlypkg(kernel-module)`): `dnf upgrade` installs a new kernel's image next to the older ones, also after
   the kernel, and dnf's limit of three kernels removes an image with its kernel (stand-in packages, dnf5 5.4.7,
   2026-11-25). Up to release 1 the name carried the kernel's version, and `dnf upgrade` never brought a new one;
-  such a package stays until its kernel goes.
+  such a package stays until its kernel goes. On the device the install of 7.3.8 revision 1 by name removed the
+  oldest kernel, 7.3.5 revision 4, and its release-1 image as a dependent package in the same transaction
+  (2026-12-07).
 - The key directory (`SECUREBOOT_KEY_DIR`, default `sp11-secureboot/` of the checkout: `sp11-mok.key`,
   `sp11-mok.crt`) is kept out of git by `.gitignore`, which also ignores `sp11-mok.key` anywhere in the tree. On the
   host only `sbsign` in step 25 reads the private key: it enters no mock root, no RPM and no file under `build/`.
@@ -308,3 +310,5 @@ GRUB's behaviour under Secure Boot, what it protects, known issues. The build st
   opened the root, and a changed command line got the passphrase prompt. Support 4.13 carries the dracut line, which
   alone measured the unlock on the device; after the firmware helper's rebuild the key, enrolled again, opened the
   next start.
+- 2026-12-07: 7.3.8 revision 1's image from the image's beta project; the install removed the oldest kernel's
+  image with that kernel, and the key, enrolled again in the new kernel's first start, opened the next.

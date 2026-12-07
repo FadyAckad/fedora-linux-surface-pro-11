@@ -15,8 +15,12 @@ then once support 3.24 or later and `sudo dnf copr enable <owner>/sp11-kernel-be
 five packages and `sp11-kernel-secureboot` installed by name from the project, whose key dnf asks to import
 once (7.3.6 revision 1, `build/handoff/sp11-kernel-7.3.6-rev1-copr-2026-11-29/`). The list and the install take
 `--refresh`: dnf5 keeps the project's metadata 48 hours, and revision 2's round, the day after revision 1's, found
-no revision 2 without it. With three kernels installed, the oldest goes first by name with its image, so that
-dnf's limit of three removes nothing else (`build/handoff/sp11-kernel-7.3.6-rev2-copr-2026-11-30/`).
+no revision 2 without it. With three kernels installed, the install's own transaction removes the oldest, never
+the running one, and its image with it, which requires that `kernel-core`: the install step expects its five
+packages under `Removing:` and its image under `Removing dependent packages:` (7.3.8 revision 1,
+`build/handoff/sp11-kernel-7.3.8-rev1-copr-2026-12-07-results/`, where the removal by name was skipped). Since
+support 4.13 the TPM key is bound to PCR 9, so the new revision's first start asks for the disk's passphrase and
+the steps enroll the key again in that start, as `docs/guide/secure-boot.md` section 6 does.
 From 2026-12-02 the image is built in a project of its own, `<owner>/sp11-kernel-5g-secureboot-beta`
 (`docs/pipeline.md`, Kernel channels): a unit with Secure Boot on enables it once as well, before the list, and
 the image's row then comes from it. Its first round (`build/handoff/sp11-image-repository-2026-12-02/`) enabled it

@@ -3,9 +3,9 @@
 The choices built into the pipeline and the support RPM, with the reason for each. The mechanism behind every
 bullet is in the working note it names.
 
-- Kernel: Fedora's `kernel-7.3.6-300.fc45` source RPM with Fedora's configuration, rebuilt with the 118 patches of
-  the branch `sp11/7.3.6` of the project's kernel fork, the submodule `linux-sp11` (on the stable tag `v7.3.6`,
-  pinned by commit; SP11 revision 2 of 7.3.6) and with `payload/kernel-local`. [`docs/kernel.md`](../kernel.md);
+- Kernel: Fedora's `kernel-7.3.8-300.fc45` source RPM with Fedora's configuration, rebuilt with the 121 patches of
+  the branch `sp11/7.3.8` of the project's kernel fork, the submodule `linux-sp11` (on the stable tag `v7.3.8`,
+  pinned by commit; SP11 revision 1 of 7.3.8) and with `payload/kernel-local`. [`docs/kernel.md`](../kernel.md);
   each patch, its authors and what it is needed for: [`docs/kernel-patches.md`](../kernel-patches.md).
   - `kernel-local` enables the patch set's touch driver, two camera sensor drivers and TPM driver (built in, so
     the TPM is there before the initramfs runs), and one driver Fedora's
@@ -76,9 +76,9 @@ bullet is in the working note it names.
   address Windows uses, derived on the device from the same firmware variable, and leaves Fedora's per-network
   addresses for the connections in place. [`docs/hardware.md`](../hardware.md), Wi-Fi address.
 - Audio: Fedora's own topology (in `qcom-firmware`) with alsa-ucm-conf's Surface Pro 11 profile, which Fedora's
-  `alsa-ucm` does not ship yet. The support RPM carries that profile with the amplifier gain held at mainline's
-  limit: the topology has no speaker protection, and the SP11 kernel does not limit the gain itself. The speakers
-  are quieter than with the protected setup of support 4.2 and earlier. That setup's correction filter for the
+  `alsa-ucm` does not ship yet. The support RPM carries that profile with the amplifier gain at mainline's limit,
+  which the SP11 kernel enforces as mainline's does: the topology has no speaker protection. The speakers are
+  quieter than with the protected setup of support 4.2 and earlier. That setup's correction filter for the
   speakers, which Fedora's topology lacks, runs in PipeWire, inside the speakers' sink.
   [`docs/hardware.md`](../hardware.md), Audio.
 - Pen: `sp11-iptsd` links against Fedora's `spdlog`, `fmt` and `inih`; the ISO build installs whichever of them the

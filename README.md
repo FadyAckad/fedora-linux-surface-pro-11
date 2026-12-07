@@ -20,9 +20,9 @@ for the Workstation or the KDE Plasma Desktop edition. How the pieces fit, and t
 | Component | Version |
 |---|---|
 | Fedora | 45 (compose 1.4), Workstation or KDE Plasma Desktop |
-| Kernel | Fedora's `kernel-7.3.6-300.fc45`, SP11 revision 2 (`7.3.6-300.sp11.2.fc45.aarch64`) |
+| Kernel | Fedora's `kernel-7.3.8-300.fc45`, SP11 revision 1 (`7.3.8-300.sp11.1.fc45.aarch64`) |
 | Support RPM (`sp11-surface-support`; the model with 5G takes `sp11-surface-modem` as well, the LCD model `sp11-surface-lcd`) | 4.13 |
-| Signed boot image for Secure Boot (`sp11-kernel-secureboot`, optional, built with your own key) | 7.3.6-300.sp11.2.2, with the boot stub `262.1-sp11.1` |
+| Signed boot image for Secure Boot (`sp11-kernel-secureboot`, optional, built with your own key) | 7.3.8-300.sp11.1.2, with the boot stub `262.1-sp11.1` |
 | Pen daemon (`sp11-iptsd`) | 3.1.0-6.sp11 |
 | Sensors stack | hexagonrpc 0.5.0-10, libssc 0.4.4-4, iio-sensor-proxy 3.9-3.sp11.3, sp11-sensors 1.17 |
 | HDR library (`libdisplay-info`, Fedora's with upstream's DisplayID 2.0 support) | 0.3.0-2.sp11.2 |
@@ -30,13 +30,13 @@ for the Workstation or the KDE Plasma Desktop edition. How the pieces fit, and t
 ## What works
 
 The ✅ rows were confirmed under Workstation on the tested 5G SKU (`Surface_Pro_with_5G_11th_Edition_2077`); the
-current versions last passed their device rounds on 2026-12-05 (support 4.13), 2026-12-02 (sp11-sensors 1.16 with
-the sensor and HDR libraries from Copr), 2026-11-30 (kernel 7.3.6 revision 2, with Secure Boot on and the root
-opened by the TPM) and 2026-11-28 (pen daemon 3.1.0-5). The KDE Plasma Desktop edition builds from the same RPMs,
+current versions last passed their device rounds on 2026-12-07 (kernel 7.3.8 revision 1, with Secure Boot on and
+the root opened by the TPM), 2026-12-05 (support 4.13), 2026-12-02 (sp11-sensors 1.16 with the sensor and HDR
+libraries from Copr) and 2026-11-28 (pen daemon 3.1.0-5). The KDE Plasma Desktop edition builds from the same RPMs,
 its rows last confirmed on 2026-10-08 with kernel revision 11 (7.2.9); the results by date are in
 [`docs/verified.md`](docs/verified.md).
 
-| Feature | Fedora 45 Workstation, Fedora's 7.3.6-300 (sp11.2) |
+| Feature | Fedora 45 Workstation, Fedora's 7.3.8-300 (sp11.1) |
 |---|:-:|
 | Boot from the internal NVMe drive | ✅ |
 | Encrypted root (LUKS2), the passphrase typed on the Type Cover at the start | ✅ |
@@ -148,8 +148,8 @@ FEDORA_EDITION=KDE-Desktop scripts/build-all.sh
 ```
 
 The ISO lands in `build/out/`, for example
-`Fedora-Workstation-Live-45-1.4-SP11-7.3.6-300.sp11.2.fc45.aarch64.iso` or
-`Fedora-KDE-Desktop-Live-45-1.4-SP11-7.3.6-300.sp11.2.fc45.aarch64.iso`, with a `.sha256` beside it. Then
+`Fedora-Workstation-Live-45-1.4-SP11-7.3.8-300.sp11.1.fc45.aarch64.iso` or
+`Fedora-KDE-Desktop-Live-45-1.4-SP11-7.3.8-300.sp11.1.fc45.aarch64.iso`, with a `.sha256` beside it. Then
 write it to a USB stick and install: [`docs/guide/install.md`](docs/guide/install.md).
 
 ## Reporting results
