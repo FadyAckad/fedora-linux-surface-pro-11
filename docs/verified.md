@@ -592,3 +592,21 @@ One entry per round; the facts each established live in the topic notes.
   diagnostics (2,392), with the same requests where the diagnostics show them. No SELinux denial.
 - The CDSP asserted once (`sleep_statsi.c:537`) during the sensors check (`docs/sensors.md`, Known issues). The way
   back was not run.
+
+## Kernel 7.3.8 revision 1 from the Copr test channel (2026-12-07)
+
+- Installed: `7.3.8-300.sp11.1.fc45` and its signed image `7.3.8-300.sp11.1.2` with `dnf --refresh install` by
+  name from the beta Copr projects, under support 4.13 and hexagonrpc 0.5.0-10 with Secure Boot on. The same
+  transaction removed 7.3.5 revision 4 and its image, by dnf's limit of three kernels (`docs/secure-boot.md`, The
+  signed image and its package); dnf imported the image project's key, the one `COPR_KEYS` pins.
+- Confirmed: the standard checks but for the boot entry's lines and the crypto node; the saved default and the
+  image's name `k26dd07e`, computed beforehand. The first start got the passphrase prompt (`TPM policy does not
+  match current system state`); the key enrolled again in it (key slot 2, slot 1 wiped) opened the next start
+  without a prompt, in 1.5 s. By hand (owner): the round's checks.
+- Patch 0119: both amplifiers' `PA Volume` at `max=6`, set to 6 (-9 to 0 dB); 0120: no `SP11 ` control left. The
+  speakers' stream was `S16_LE`, 2 channels, 48 kHz; both amplifiers' stream lines at every playback, also after
+  the suspend, and no fault line. Wi-Fi and mobile data also after the suspend; no SELinux denial.
+- The diagnostics against 7.3.6 revision 2's of the same day: the same 222 modules; 458 bound devices against 459,
+  PCIe's bandwidth controller on the modem's root port missing as under 7.3.6 revision 1 (not traced); no new kind
+  of error line. The CDSP asserted once (`sleep_statsi.c:537`) during the sensors check (`docs/sensors.md`, Known
+  issues). The way back was not run.
