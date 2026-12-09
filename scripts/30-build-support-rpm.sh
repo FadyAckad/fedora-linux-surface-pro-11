@@ -2,7 +2,7 @@
 . "$(dirname "$0")/lib.sh"
 require_cmd rpmbuild tar gzip
 
-VERSION="4.13"
+VERSION="4.14"
 
 FONT_CELL="$(dirname "$0")/grub-font-cell.py"
 support_inputs() {

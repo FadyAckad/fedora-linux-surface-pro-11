@@ -7,7 +7,7 @@ if [ -z "$ADDON" ]; then
   log "no Secure Boot add-on for $KERNEL_ABI in $RPM_DIR (no signing key, or step 25 not run): nothing to verify"
   exit 0
 fi
-require_cmd rpm losetup findmnt mkfs.vfat blkid sha256sum
+require_cmd rpm losetup findmnt mkfs.vfat blkid sha256sum python3
 
 KRPMS=()
 for n in $KERNEL_PKGS; do
@@ -116,6 +116,9 @@ check as_root grep -qxF 'if [ "${lockdown}" = "y" -a -f ${config_directory}/sp11
 check as_root test ! -e "$M/boot/grub2/sp11-secureboot.cfg"
 check as_root test ! -e "$M/boot/efi/$SUB"
 
+printf 'luks-0000-test UUID=0000-test none discard,tpm2-device=auto,tpm2-measure-pcr=yes\n' \
+  | as_root tee "$M/etc/crypttab" >/dev/null
+as_root mkdir -p "$M/var/lib/sp11"
 log "--- rpm -i ${NEW_NVRS[*]} $ADDON_NVR with scriptlets, one transaction"
 in_root /usr/bin/rpm -i --define '_pkgverify_level none' "${KRPMS[@]/#*\///tmp/}" "/tmp/${ADDON##*/}" >"$T/rpm-kernel.log" 2>&1 \
   || { cat "$T/rpm-kernel.log" >&2; die "rpm -i of the kernel packages and the add-on failed in the chroot"; }
@@ -126,6 +129,27 @@ MENU="$M/boot/grub2/sp11-secureboot-menu.cfg"
 THEME="$M/boot/grub2/themes/sp11-secureboot"
 E="$M/boot/efi/$SUB"
 IMAGE="$M/usr/lib/modules/$KERNEL_ABI/sp11-secureboot.efi"
+MARK="$M/var/lib/sp11/tpm-reenroll"
+PLUGIN=/usr/lib/kernel/install.d/96-sp11-secureboot.install
+pcr9_of() {
+  local word args=
+  local -a words
+  read -r -a words <<< "$(as_root sed -n 's/^options[[:space:]]\+//p' "$ENTRY" | head -n 1)"
+  for word in "${words[@]}"; do [ "$word" = '$tuned_params' ] || args+="$word "; done
+  as_root python3 -I -c 'import hashlib, sys
+p = hashlib.sha256(bytes(32) + hashlib.sha256((sys.argv[1] + "\0").encode("utf-16-le")).digest()).digest()
+d = open(sys.argv[2], "rb").read()
+if len(sys.argv) > 3:
+    w = lambda *v: b"".join(b"%08x" % x for x in v)
+    s = open(sys.argv[3], "rb").read()
+    d += bytes(-len(d) % 4) + b"070701" + w(1, 0o40555, 0, 0, 1, 0, 0, 0, 0, 0, 0, 7, 0) + b".extra\0\0\0\0"
+    d += b"070701" + w(2, 0o100400, 0, 0, 1, 0, len(s), 0, 0, 0, 0, 19, 0) + b".extra/boot-secret\0\0\0\0" + s
+    d += b"070701" + w(0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0) + b"0000000B" + w(0) + b"TRAILER!!!\0\0\0\0"
+print(hashlib.sha256(p + hashlib.sha256(d).digest()).hexdigest())' \
+    "${args}sp11_initrd=/$SUB/$ID.img" "$E/$ID.img" "$@"
+}
+pcr9_is() { [ "$(in_root /usr/libexec/sp11/sp11-secureboot pcr9 "$KERNEL_ABI")" = "$1" ]; }
+mark_is() { [ "$(as_root cat "$MARK")" = "$1" ]; }
 assert_ready() {
   local what=$1 opts
   log "$what: the copies on the ESP, the entries and the menu"
@@ -159,6 +183,12 @@ for n in "${NEW_NVRS[@]}" "$ADDON_NVR"; do check in_root /usr/bin/rpm -q "$n"; d
 assert_ready "after the install"
 as_root cat "$CFG" | sed 's/^/    /' >&2
 for a in $SP11_ARGS_INSTALLED; do check as_root grep -q "^  chainloader .*\b$a\b" "$CFG"; done
+log "the mark of the kernel's install: PCR 9 of its signed entry"
+WANT=$(pcr9_of)
+[[ "$WANT" =~ ^[0-9a-f]{64}$ ]] || die "no PCR 9 value from the entry and its initramfs copy"
+check mark_is "$WANT"
+check pcr9_is "$WANT"
+check as_root sh -c "! chroot '$M' /usr/libexec/sp11/sp11-secureboot pcr9 '$PREV_ABI'"
 log "  ESP use of $KERNEL_ABI: $(as_root sh -c "du -csh '$E'/* | tail -1 | cut -f1")"
 
 log "--- a changed initramfs"
@@ -166,6 +196,30 @@ printf 'rebuilt' | as_root tee -a "$M/boot/initramfs-$KERNEL_ABI.img" >/dev/null
 check as_root sh -c "chroot '$M' /usr/libexec/sp11/sp11-secureboot status | grep -qF 'NOT current (run sync)'"
 check in_root /usr/libexec/sp11/sp11-secureboot sync
 assert_ready "after the sync"
+log "after the sync: another PCR 9 for the entry, the mark as the install wrote it"
+NOW=$(pcr9_of)
+check test "$NOW" != "$WANT"
+check pcr9_is "$NOW"
+check mark_is "$WANT"
+log "with the stub's boot secret of this start: the value covers the initramfs and the secret's archive"
+STUB_SECRET="$M/run/systemd/stub/boot-secret"
+as_root mkdir -p "$M/run/systemd/stub"
+head -c 32 /dev/urandom | as_root tee "$STUB_SECRET" >/dev/null
+WITH_SECRET=$(pcr9_of "$STUB_SECRET")
+check test "$WITH_SECRET" != "$NOW"
+check pcr9_is "$WITH_SECRET"
+as_root rm -f "${STUB_SECRET:?}"
+check pcr9_is "$NOW"
+log "the plugin by itself: no mark without tpm2-device= in crypttab, the entry's value with it"
+as_root rm -f "${MARK:?}"
+as_root sed -i 's/,tpm2-device=auto//' "$M/etc/crypttab"
+check in_root "$PLUGIN" add "$KERNEL_ABI" /nonexistent "/usr/lib/modules/$KERNEL_ABI/vmlinuz"
+check as_root test ! -e "$MARK"
+as_root sed -i 's/discard/discard,tpm2-device=auto/' "$M/etc/crypttab"
+check in_root "$PLUGIN" remove "$KERNEL_ABI" /nonexistent
+check as_root test ! -e "$MARK"
+check in_root "$PLUGIN" add "$KERNEL_ABI" /nonexistent "/usr/lib/modules/$KERNEL_ABI/vmlinuz"
+check mark_is "$NOW"
 
 log "--- rpm -e $ADDON_NVR, then rpm -i of it alone"
 in_root /usr/bin/rpm -e "$ADDON_NVR" >"$T/rpm-addon-erase.log" 2>&1 || { cat "$T/rpm-addon-erase.log" >&2; die "rpm -e of the add-on failed"; }

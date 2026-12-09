@@ -304,9 +304,40 @@ cmd_remove() {
   echo "REMOVE OK: the copies on the ESP and the entries are gone; the key and the firmware setting are untouched"
 }
 
+extend() { printf '%b' "$(sed 's/../\\x&/g' <<< "$1$2")" | sha256sum | cut -c1-64; }
+initrd_digest() {
+  local secret=/run/systemd/stub/boot-secret
+  if [ ! -s "$secret" ]; then sha_of "$1"; return; fi
+  {
+    cat "$1"
+    printf '\0\0\0' | head -c $(( -$(stat -c %s "$1") & 3 ))
+    printf '070701%08x%08x%016d%08x%08d%08x%032d%08x%08d%s\0\0\0\0' 1 $((040555)) 0 1 0 0 0 7 0 .extra
+    printf '070701%08x%08x%016d%08x%08d%08x%032d%08x%08d%s\0\0\0\0' 2 $((0100400)) 0 1 0 32 0 19 0 .extra/boot-secret
+    cat "$secret"
+    printf '070701%032d%08x%048d0000000B%08d%s\0\0\0\0' 0 1 0 0 'TRAILER!!!'
+  } | sha256sum | cut -c1-64
+}
+cmd_pcr9() {
+  local id line word args= digest
+  local -a words
+  [ $# -eq 1 ] || die "usage: sp11-secureboot pcr9 KERNEL-VERSION"
+  id=$(id_of "$1")
+  line=$(awk -v m="--id 'sp11-sb-$1' {" \
+    'index($0, m) { f = 1 } f && $1 == "chainloader" { sub(/^ *chainloader [^ ]* /, ""); print; exit }' "$CFG" 2>/dev/null || true)
+  if [ -z "$line" ] || [ ! -f "$ESP_DIR/$id.img" ]; then die "kernel $1 has no signed entry"; fi
+  read -r -a words <<< "$line"
+  for word in "${words[@]}"; do
+    if [ "$word" != '$tuned_params' ]; then args+=" $word"; fi
+  done
+  digest=$(printf '%s\0' "${args# }" | iconv -f UTF-8 -t UTF-16LE | sha256sum | cut -c1-64)
+  digest=$(extend "$(printf '%064d' 0)" "$digest")
+  extend "$digest" "$(initrd_digest "$ESP_DIR/$id.img")"
+}
+
 case "${1:-}" in
   sync) shift; cmd_sync "$@" ;;
   status) shift; cmd_status "$@" ;;
   remove) shift; cmd_remove "$@" ;;
-  *) echo "usage: sp11-secureboot sync | status | remove" >&2; exit 2 ;;
+  pcr9) shift; cmd_pcr9 "$@" ;;
+  *) echo "usage: sp11-secureboot sync | status | remove | pcr9 KERNEL-VERSION" >&2; exit 2 ;;
 esac

@@ -179,11 +179,12 @@ partition; `lsblk -f` shows yours as `crypto_LUKS`. The next start of that entry
 (1.5 s on the tested unit).
 
 The key opens only starts of the entry it was enrolled in. The passphrase opens the root instead in a new kernel's
-first start, after the initramfs was rebuilt or the command line changed, with Secure Boot off or after its keys
-changed (a Windows update of the revocation list among them), and after the TPM was cleared in Windows. Then, with
-Secure Boot on, run the command above again in a start through the signed entry: it replaces the old key and
-reports `Wiped slot` with the old key's slot. With nothing changed it reports
-`This PCR set is already enrolled, executing no operation.`.
+first start, after the initramfs was rebuilt with other contents or the command line changed, with Secure Boot off
+or after its keys changed (a Windows update of the revocation list among them), and after the TPM was cleared in
+Windows. In a new kernel's first start the support package (4.14 or later) enrolls the key again by itself
+(Kernel updates, below). In the other cases, with Secure Boot on, run the command above again in a start through
+the signed entry: it replaces the old key and reports `Wiped slot` with the old key's slot. With nothing changed it
+reports `This PCR set is already enrolled, executing no operation.`.
 
 ## GRUB's menu while Secure Boot is on
 
@@ -215,8 +216,27 @@ command as the kernel packages ([`update.md`](update.md), Kernel). A kernel inst
 offered while Secure Boot is on: GRUB starts the newest kernel that has one, and `status` names the kernel
 without.
 
-With the TPM key of section 6 the new kernel's first start asks for the disk's passphrase: enroll the key again in
-that start, with the command of section 6.
+With the TPM key of section 6 the new kernel's first start asks for the disk's passphrase. Once it has opened the
+root, the support package enrolls the key again for that kernel's entry, and the next start opens the root without
+a prompt. The start's journal shows it:
+
+```bash
+sudo journalctl -b -u sp11-tpm-reenroll.service -o cat
+```
+
+It reports `New TPM2 token enrolled as key slot` with one number and `Wiped slot` with the old key's. The package
+enrolls only in the start the kernel's install prepared: the install records the PCR 9 value of a start through
+the new kernel's entry, and the unit compares the TPM's with it. In other starts the unit is skipped or ends
+without these lines, and a passphrase prompt leaves the key as it is.
+
+If the initramfs or the kernel's options changed between the install and that start, the unit fails and its
+journal reads `PCR 9 of this start is ..., the kernel's install recorded ...: the TPM key stays as it is`
+([`docs/secure-boot.md`](../secure-boot.md), What it protects). Add the kernel again, which rebuilds its initramfs
+and records the new value, and restart; the passphrase start after it enrolls the key:
+
+```bash
+sudo kernel-install add "$(uname -r)" "/usr/lib/modules/$(uname -r)/vmlinuz"
+```
 
 ## The way back
 

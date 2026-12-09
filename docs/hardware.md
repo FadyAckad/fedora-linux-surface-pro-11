@@ -541,6 +541,20 @@ Windows. Sleep and its wake sources: `docs/sleep.md`. The 5G modem: `docs/modem.
 - PCR 8 stays empty: Fedora's GRUB measures nothing on this unit. PCR 9 holds the kernel EFI stub's command line
   and initramfs events. With Secure Boot off (Fedora's own entry) PCRs 11 to 13 stay empty; with Secure Boot on
   the signed image's stub measures into PCRs 11 and 12, and systemd extends PCR 11 after it (2026-11-22).
+- A start through a signed entry extends PCR 9 twice, by the kernel's EFI stub: with the SHA-256 of its command
+  line as UTF-16LE with the terminating NUL (`LOADED_IMAGE::LoadOptions`), then with that of the initramfs
+  (`Linux initrd`). The event log of a start on 2026-11-23 holds the two events, the first with the digest of that
+  start's command line, and they replay to the value in `/sys/class/tpm/tpm0/pcr-sha256/9`, which prints upper
+  case.
+- The second digest is that of the one initrd the image's stub hands the kernel. Where the firmware offers a
+  random source, systemd-stub 262.1 keeps a boot secret (the firmware variable `LoaderBootSecret`, which only
+  the firmware's stage reads, and `loader/boot-secret-mixin` on the ESP beside `loader/random-seed`) and appends
+  an archive of 408 bytes that holds the derived secret as `/.extra/boot-secret`. The digest then covers the
+  initramfs, zero bytes up to a multiple of four, and the archive; without a random source it is the file's.
+- dracut's initramfs copies the secret to `/run/systemd/stub/boot-secret`, which root reads. In QEMU with a
+  software TPM both forms gave the TPM's PCR 9, and two starts on one disk and variable store had one secret and
+  one PCR 9 (the signed image's stub, GRUB 2.12-83, 2026-12-09). On the unit the value of the command line and
+  the file alone was not the start's PCR 9 (2026-12-09).
 - The kernel finds the firmware's event log at every start (`efi: ... TPMEventLog=...`).
 - IMA starts before `qcom_qseecom` sets up its clients: `ima: No TPM chip found, activating TPM-bypass!` 0.3 ms
   before `setting up client for qcom.tz.uefisecapp`, in every boot with a kernel log on record.

@@ -1,0 +1,13 @@
+[Unit]
+Description=Surface Pro 11: enroll the TPM key again in a new kernel's first start
+ConditionSecurity=uefi-secureboot
+ConditionPathExists=/var/lib/sp11/tpm-reenroll
+After=tpm2.target
+
+[Service]
+Type=oneshot
+KeyringMode=shared
+ExecStart=/usr/libexec/sp11/sp11-tpm-reenroll
+
+[Install]
+WantedBy=multi-user.target

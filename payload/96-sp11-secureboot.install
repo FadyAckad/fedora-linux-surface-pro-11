@@ -1,4 +1,7 @@
 #!/usr/bin/bash
 case "${1:-}" in add|remove) ;; *) exit 0 ;; esac
 timeout 300 /usr/libexec/sp11/sp11-secureboot sync > /dev/null || :
+if [ "$1" = add ] && grep -qs '^[^#]*tpm2-device=' /etc/crypttab; then
+  { pcr9=$(/usr/libexec/sp11/sp11-secureboot pcr9 "$2") && echo "$pcr9" > /var/lib/sp11/tpm-reenroll; } 2>/dev/null
+fi
 exit 0
