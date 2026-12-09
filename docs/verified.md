@@ -610,3 +610,24 @@ One entry per round; the facts each established live in the topic notes.
   PCIe's bandwidth controller on the modem's root port missing as under 7.3.6 revision 1 (not traced); no new kind
   of error line. The CDSP asserted once (`sleep_statsi.c:537`) during the sensors check (`docs/sensors.md`, Known
   issues). The way back was not run.
+
+## Support 4.14: the TPM key enrolled again after a kernel's install (2026-12-09)
+
+- Installed: `sp11-surface-support` and `sp11-surface-modem` 4.14 from the beta project, under kernel 7.3.8
+  revision 1 with Secure Boot on: over 4.13 with `dnf --refresh upgrade`, then Copr's two later builds of the
+  version with `dnf --refresh reinstall`, the last build 11462334.
+- Confirmed: both packages with the repository's signature, `rpm -V` silent. The start had the stub's boot
+  secret, and `sp11-secureboot pcr9` printed the TPM's PCR 9 for the running kernel's entry; the start's event log
+  held the two PCR 9 events (`docs/hardware.md`, Measured boot and the disk).
+- `kernel-install add` for the running kernel wrote the entry's value into the mark. With the initramfs then
+  rebuilt by `dracut -f --no-reproducible` and synced, the next start got the passphrase prompt and the unit ended
+  as failed, its one line naming both values. PCR 9 was the value the tool had printed before the restart; the
+  key, in slot 1, and the mark stayed.
+- After a second `kernel-install add` the next start got the prompt again, and the unit enrolled the key 2.8 s
+  after the unlock was measured into PCR 15, in 2.7 s: key slot 2, slot 1 wiped, the mark removed, the token bound
+  to PCRs 7, 9 and 15. The start after opened the root without a prompt, in 1.6 s, and systemd skipped the unit.
+- `sp11-secureboot status` gave the lines of before; no SELinux denial in the three starts. The diagnostics
+  against 7.3.8 revision 1's: the same 458 bound devices and 222 modules; of the error lines only the battery
+  devices' `failed to send synthetic uevent: -11` at the start, which support 4.13's round had, are not in that
+  round's. The CDSP asserted once (`sleep_statsi.c:537`) during the sensors check (`docs/sensors.md`, Known
+  issues). The way back was not run.

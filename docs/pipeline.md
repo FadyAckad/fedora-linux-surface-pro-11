@@ -322,9 +322,13 @@ The ISO keeps Fedora's libcamera; step 20 checks the kernel side: sensors, priva
   queue (`concurrency: kernel-channel`), as both write to the same projects; nothing is signed, so no approval.
 - A support version: the feature commit on a branch `sp11-support-<version>`, pushed before the device round, as
   a kernel branch is; the round with dnf from the beta project; the record commit on the same branch, the merge,
-  the promotion. A second build within a round takes a new version, as dnf ignores a rebuild under the same one.
-  A version left unmerged in the beta project blocks the kernel's promotion until a newer one is merged or its
-  build is deleted there.
+  the promotion. A version left unmerged in the beta project blocks the kernel's promotion until a newer one is
+  merged or its build is deleted there.
+- A second build within a round takes a new version, as `dnf upgrade` ignores a rebuild under the same one. A
+  version the stable project never had can stay: once its build is deleted from the beta project, the push of the
+  replaced commit builds it again, and a device with the first build takes the next with
+  `dnf --refresh reinstall` (4.14, twice on 2026-12-09). With the first build still there, `build` compares the
+  changed checkout with it and fails.
 - On the host (2026-12-01, before the first run): the moved functions give `kernel-channel.sh status` and its
   `promote` comparison as before; in a Fedora 45 container with the build job's tools step 30 made the source RPM
   and, with `rpmbuild`, packages the comparison finds equal to the host's mock build and different from 4.6's.

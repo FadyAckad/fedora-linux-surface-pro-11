@@ -19,8 +19,9 @@ no revision 2 without it. With three kernels installed, the install's own transa
 the running one, and its image with it, which requires that `kernel-core`: the install step expects its five
 packages under `Removing:` and its image under `Removing dependent packages:` (7.3.8 revision 1,
 `build/handoff/sp11-kernel-7.3.8-rev1-copr-2026-12-07-results/`, where the removal by name was skipped). Since
-support 4.13 the TPM key is bound to PCR 9, so the new revision's first start asks for the disk's passphrase and
-the steps enroll the key again in that start, as `docs/guide/secure-boot.md` section 6 does.
+support 4.13 the TPM key is bound to PCR 9, so the new revision's first start asks for the disk's passphrase.
+From support 4.14 `sp11-tpm-reenroll.service` enrolls the key again in that start: the steps read its journal
+lines (`docs/guide/secure-boot.md`, Kernel updates) and expect no prompt in the start after.
 From 2026-12-02 the image is built in a project of its own, `<owner>/sp11-kernel-5g-secureboot-beta`
 (`docs/pipeline.md`, Kernel channels): a unit with Secure Boot on enables it once as well, before the list, and
 the image's row then comes from it. Its first round (`build/handoff/sp11-image-repository-2026-12-02/`) enabled it
