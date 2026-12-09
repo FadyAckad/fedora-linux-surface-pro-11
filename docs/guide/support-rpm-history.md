@@ -164,3 +164,9 @@ in [`docs/verified.md`](../verified.md).
   with Windows on another disk it downloads Microsoft's package ([`docs/hardware.md`](../hardware.md), Firmware).
   Every initramfs built after it holds systemd's measurement socket, which the TPM key of
   [`docs/guide/secure-boot.md`](secure-boot.md), 6, needs.
+- 4.14: the TPM key of [`docs/guide/secure-boot.md`](secure-boot.md), 6, is enrolled again by itself in a new
+  kernel's first start, with the passphrase typed at its prompt: for each kernel the system installs with its
+  signed image on a root the TPM opens, the kernel-install plugin records the PCR 9 value of a start through its
+  entry (`sp11-secureboot pcr9`), and `sp11-tpm-reenroll.service`, which starts only while that mark exists,
+  enrolls the key in the next start the passphrase opened if the TPM's PCR 9 is that value; otherwise it fails
+  and names both. The package requires keyutils ([`docs/secure-boot.md`](../secure-boot.md), What it protects).

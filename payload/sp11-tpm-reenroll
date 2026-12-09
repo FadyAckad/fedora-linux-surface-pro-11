@@ -1,0 +1,17 @@
+#!/usr/bin/bash
+set -euo pipefail
+
+mark=/var/lib/sp11/tpm-reenroll
+key=$(keyctl request user cryptsetup 2>/dev/null) || exit 0
+dev=/dev/$(lsblk -nrso NAME "$(findmnt -nvo SOURCE -T /var)" | sed -n 2p)
+if [[ $(systemd-cryptenroll "$dev") != *tpm2* ]]; then rm "$mark"; exit 0; fi
+want=$(< "$mark")
+read -r pcr9 < /sys/class/tpm/tpm0/pcr-sha256/9
+if [[ ${pcr9,,} != "$want" ]]; then
+  echo "<3>PCR 9 of this start is ${pcr9,,}, the kernel's install recorded ${want:-nothing}: the TPM key stays as it is" >&2
+  exit 1
+fi
+mapfile -d '' -t passwords < <(keyctl pipe "$key")
+PASSWORD=${passwords[-1]} systemd-cryptenroll --wipe-slot=tpm2 --tpm2-device=auto \
+  --tpm2-pcrs=7+9+15:sha256=0000000000000000000000000000000000000000000000000000000000000000 "$dev"
+rm "$mark"

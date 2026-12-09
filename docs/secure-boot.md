@@ -135,7 +135,8 @@ GRUB's behaviour under Secure Boot, what it protects, known issues. The build st
   (`/etc/grub.d/09_sp11_secureboot`, before Fedora's `10_linux`; 08 is Fedora's `08_fallback_counting`). With
   Secure Boot off the menu and its default are Fedora's.
 - `status` ends in one `RESULT:` line (`NOT SET UP`, `NOT READY`, `READY`, `ACTIVE`) and names every installed
-  kernel without a signed image. `remove` deletes the copies, the entries and the menu.
+  kernel without a signed image. `remove` deletes the copies, the entries and the menu. `pcr9 <version>` prints
+  the PCR 9 value of a start through that kernel's entry and fails for a kernel without one (What it protects).
 - The copies take the image's 17.9 MB and the initramfs, 79 MB on the tested unit, per kernel; its ESP had
   1864 MiB free with one kernel's copies (2026-11-21).
 - Support 4.9 on the device (2026-12-02): the upgrade ran grub2-mkconfig and `sync` with the changed tools, and
@@ -252,16 +253,60 @@ GRUB's behaviour under Secure Boot, what it protects, known issues. The build st
   it was enrolled in, and a start with an argument added in GRUB's editor got the passphrase prompt instead
   (`docs/hardware.md`, TPM).
 - That key opens only starts of the entry it was enrolled in: each kernel's entry names its own initramfs on the
-  command line, and a new kernel, a rebuilt initramfs or another command line changes PCR 9. Kernel installs
-  rebuild the initramfs; the packages do only at the first start after the installation, at the LCD package's
-  first install, at an `sp11-sensors` upgrade from below 1.3 and when the firmware helper installs the DSP files.
-  On the device the start after the helper's rebuild got the passphrase prompt, and the key enrolled again in it
-  opened the next start (support 4.13, `docs/hardware.md`, TPM).
+  command line, and a new kernel, an initramfs with other contents or another command line changes PCR 9. Kernel
+  installs rebuild the initramfs; the packages do only at the first start after the installation, at the LCD
+  package's first install, at an `sp11-sensors` upgrade from below 1.3 and when the firmware helper installs the
+  DSP files. On the device the start after the helper's rebuild got the passphrase prompt, and the key enrolled
+  again in it opened the next start (support 4.13, `docs/hardware.md`, TPM).
+- dracut 111 builds reproducibly (`reproducible="yes"` in Fedora's `01-dist.conf`): two builds of one initramfs
+  from unchanged files were the same byte for byte, two with `--no-reproducible` differed (the host, 2026-12-07).
 - With unchanged PCR values `systemd-cryptenroll` reports
   `This PCR set is already enrolled, executing no operation.` and changes nothing. With no TPM key enrolled,
   `tpm2-device=` leads to the passphrase prompt:
   `No TPM2 metadata enrolled in LUKS2 header, falling back to traditional unlocking.` (systemd 262 against a
   software TPM, 2026-12-05).
+- From support 4.14 `sp11-tpm-reenroll.service` enrolls the key again in a new kernel's first start, with Secure
+  Boot on (`ConditionSecurity=uefi-secureboot`). It starts only while the mark `/var/lib/sp11/tpm-reenroll` exists
+  (`ConditionPathExists=`); without it systemd skips the unit and logs
+  `... skipped, unmet condition check ConditionPathExists=/var/lib/sp11/tpm-reenroll` (systemd 262.1, the host).
+- The mark holds the PCR 9 value of a start through the new kernel's signed entry (`docs/hardware.md`, Measured
+  boot and the disk). The kernel-install plugin `96-sp11-secureboot.install` writes it, on the encrypted root,
+  after its sync, for each kernel the running system installs with its signed image, where `/etc/crypttab` names
+  `tpm2-device=` outside a comment: on a root the TPM does not open, encrypted or not, the unit never starts.
+- `sp11-secureboot pcr9 <version>` prints the value: from the entry's command line in `sp11-secureboot.cfg`
+  without `$tuned_params`, the initramfs copy on the ESP and, where the running start has one, the stub's boot
+  secret in `/run/systemd/stub/boot-secret` with the archive the stub packs it in (`docs/hardware.md`, Measured
+  boot and the disk).
+- In a start the passphrase opened, the unit compares the TPM's PCR 9 with the mark's value. Equal: it runs the
+  enrolment command of `docs/guide/secure-boot.md`, 6, with that passphrase and removes the mark once the command
+  succeeded. Not equal: it leaves the key and the mark, logs both values at priority `err` and ends as failed. A
+  start the TPM opened leaves the mark, and so does a failed enrolment, which the next such start repeats.
+- The value keeps changes made offline out of the key. The install takes it from what the encrypted root
+  produced: Fedora's `20-grub.install` writes a new entry's options from `/etc/kernel/cmdline`, dracut builds the
+  initramfs from the root. A command line or initramfs changed on `/boot` or the ESP afterwards gives another
+  PCR 9, and the unit refuses; a later sync, which reads `/boot`, never writes the mark. An initramfs someone
+  changed receives the passphrase itself when it is typed, with or without the unit.
+- The key is enrolled by hand, as before, where no install wrote a mark: after an initramfs rebuilt outside a
+  kernel install (the cases above), and for a signed image installed in a later transaction than its kernel,
+  whose scriptlet only syncs. A rebuild or changed options between a kernel's install and its first start give
+  another PCR 9 than the mark's: the unit refuses, and `kernel-install add` for that kernel writes the mark anew.
+  So does a kernel installed in a start through Fedora's own entry, which has no boot secret.
+- In step 26's chroot the install of a kernel with its image wrote the value a second computation gave for the
+  entry's options and the initramfs copy; after a changed initramfs and a sync the tool printed another value and
+  the mark kept the first; the plugin wrote none without `tpm2-device=` in `/etc/crypttab`, and in an overlay of
+  the live root none for a kernel without a signed image (2026-12-09). With a boot secret in
+  `/run/systemd/stub` the tool printed the value of the initramfs with the secret's archive.
+- systemd-cryptsetup keeps the passphrases typed at its prompt, Plymouth's included, in root's user keyring as the
+  user key `cryptsetup`, NUL-separated in the order typed, for 150 s (`password-cache=yes` by default). Only a
+  possessor may read it: a service reaches it with `KeyringMode=shared`, which links root's user keyring into its
+  session keyring, not with the default `private` (systemd 262.1's source and the host).
+- `systemd-cryptenroll` takes the passphrase from `$PASSWORD` and refuses `--wipe-slot` without a device
+  (`Wiping requested and no block device node specified, refusing.`). The unit passes the last passphrase typed,
+  the one that opened the root, and the partition under `/var`'s mapping. Against a software TPM it enrolled the
+  key in a free slot, wiped the old one and removed the mark, and the new key alone opened the volume. With
+  another value in the mark, or none, it failed with its line and changed nothing; with a wrong passphrase or none
+  cached the key and the mark stayed; without a TPM key in the header it removed the mark (systemd 262.1,
+  2026-12-09).
 - The initramfs's emergency shell asks for root's password, whose hash dracut copies into it, and opens none for
   a locked root, Fedora's default: dracut 111 runs `sulogin` without `-e` unless the command line names
   `SYSTEMD_SULOGIN_FORCE`.
@@ -312,3 +357,6 @@ GRUB's behaviour under Secure Boot, what it protects, known issues. The build st
   next start.
 - 2026-12-07: 7.3.8 revision 1's image from the image's beta project; the install removed the oldest kernel's
   image with that kernel, and the key, enrolled again in the new kernel's first start, opened the next.
+- 2026-12-09: support 4.14's unit, which enrolls the key again in a new kernel's first start by itself, and only
+  where the start's PCR 9 is the value the kernel's install recorded: against a software TPM and in step 26;
+  the tool's value against the TPM's PCR 9 in QEMU, with and without the stub's boot secret.

@@ -142,8 +142,10 @@ needed by sp11-surface-support-4.11`) until step 50 runs again or the same insta
 - Step 26 is not in `build-all.sh`: the live root must carry another kernel than the one under test. It
   installs the support RPM and, in one transaction, the kernel packages and the add-on, with a FAT filesystem
   on `/boot/efi`, and checks the copies on the ESP, the entries file and the menu (both through
-  `grub2-script-check`), a changed initramfs carried over by the next `sync`, the add-on erased and installed
-  alone, and the kernel's removal. Step 35 runs the menu's theme tool once with the installed font.
+  `grub2-script-check`), the PCR 9 value the install recorded against a computation of its own, with and
+  without a boot secret, a changed initramfs carried over by the next `sync`, which leaves that record alone,
+  the add-on erased and installed alone, and the kernel's removal. Step 35 runs the menu's theme tool once with
+  the installed font.
 - Step 26's ESP is a 384 MiB FAT image, mounted with Fedora's options for `/boot/efi`
   (`umask=0077,shortname=winnt`): it holds the signed image and two initramfs files, as a sync writes the new copy
   beside the old one.
