@@ -553,8 +553,12 @@ Windows. Sleep and its wake sources: `docs/sleep.md`. The 5G modem: `docs/modem.
   initramfs, zero bytes up to a multiple of four, and the archive; without a random source it is the file's.
 - dracut's initramfs copies the secret to `/run/systemd/stub/boot-secret`, which root reads. In QEMU with a
   software TPM both forms gave the TPM's PCR 9, and two starts on one disk and variable store had one secret and
-  one PCR 9 (the signed image's stub, GRUB 2.12-83, 2026-12-09). On the unit the value of the command line and
-  the file alone was not the start's PCR 9 (2026-12-09).
+  one PCR 9 (the signed image's stub, GRUB 2.12-83, 2026-12-09).
+- On the unit a signed start has the secret, and the ESP holds `loader/boot-secret-mixin` and
+  `loader/random-seed`, 32 bytes each. The log's second PCR 9 event was not the initramfs file's digest, and the
+  value of the command line and the file alone not the start's PCR 9. The value with the archive was, for the
+  running start and for the next one, computed before the restart: the secret stays from start to start
+  (2026-12-09).
 - The kernel finds the firmware's event log at every start (`efi: ... TPMEventLog=...`).
 - IMA starts before `qcom_qseecom` sets up its clients: `ima: No TPM chip found, activating TPM-bypass!` 0.3 ms
   before `setting up client for qcom.tz.uefisecapp`, in every boot with a kernel log on record.
@@ -565,6 +569,11 @@ Windows. Sleep and its wake sources: `docs/sleep.md`. The 5G modem: `docs/modem.
   Secure Boot route the units ran on 2026-11-22: `SRK already stored in the TPM.`, `Skipped 4 NvPCR(s)`.
 - The TPM is shared with Windows: a sealed LUKS key lives in the LUKS header under Windows' storage key, and wrong
   PINs would count against the lockout counter Windows Hello uses.
+- `sp11-tpm-reenroll.service`'s enrolment left the TPM's stored objects and the disk's other partitions as they
+  were (systemd 262.1 against a software TPM, loop disks, 2026-12-09): with the storage and endorsement keys
+  Windows keeps, no new persistent handle and no NV index, and every byte of the partitions before the LUKS one
+  (an ESP alone; an ESP, Windows' reserved and data partitions). An empty TPM got the storage key at `0x81000001`
+  from the first enrolment, by hand. Three unlocks refused for PCR 9 left the lockout counter at 0.
 - The tested installation's root is btrfs in LUKS2 (`aes-xts-plain64`, 512-bit key), opened in the initramfs about 2
   s after the passphrase. A key sealed in the TPM and bound to PCR 7 alone (key slot 1, 2026-11-23 to 12-05) opened
   it in about 1.3 s without a prompt with `tpm2-device=auto` in `crypttab`, also under a new kernel's image signed

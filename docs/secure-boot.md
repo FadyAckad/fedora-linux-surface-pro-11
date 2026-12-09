@@ -268,7 +268,7 @@ GRUB's behaviour under Secure Boot, what it protects, known issues. The build st
 - From support 4.14 `sp11-tpm-reenroll.service` enrolls the key again in a new kernel's first start, with Secure
   Boot on (`ConditionSecurity=uefi-secureboot`). It starts only while the mark `/var/lib/sp11/tpm-reenroll` exists
   (`ConditionPathExists=`); without it systemd skips the unit and logs
-  `... skipped, unmet condition check ConditionPathExists=/var/lib/sp11/tpm-reenroll` (systemd 262.1, the host).
+  `... skipped, unmet condition check ConditionPathExists=/var/lib/sp11/tpm-reenroll` (the device, 2026-12-09).
 - The mark holds the PCR 9 value of a start through the new kernel's signed entry (`docs/hardware.md`, Measured
   boot and the disk). The kernel-install plugin `96-sp11-secureboot.install` writes it, on the encrypted root,
   after its sync, for each kernel the running system installs with its signed image, where `/etc/crypttab` names
@@ -307,6 +307,12 @@ GRUB's behaviour under Secure Boot, what it protects, known issues. The build st
   another value in the mark, or none, it failed with its line and changed nothing; with a wrong passphrase or none
   cached the key and the mark stayed; without a TPM key in the header it removed the mark (systemd 262.1,
   2026-12-09).
+- On the device (kernel 7.3.8 revision 1, systemd 262.2, 2026-12-09) the tool's value for the running kernel's
+  entry was the TPM's PCR 9. After `kernel-install add` and an initramfs rebuilt behind it, the start got the
+  passphrase prompt, PCR 9 was the value the tool had printed for the rebuilt entry, and the unit failed with its
+  line, the key and the mark as before. After another `kernel-install add` the passphrase start enrolled the key
+  in 2.7 s (key slot 2, slot 1 wiped, the mark removed), and the next start opened the root without a prompt.
+  No SELinux denial.
 - The initramfs's emergency shell asks for root's password, whose hash dracut copies into it, and opens none for
   a locked root, Fedora's default: dracut 111 runs `sulogin` without `-e` unless the command line names
   `SYSTEMD_SULOGIN_FORCE`.
@@ -359,4 +365,5 @@ GRUB's behaviour under Secure Boot, what it protects, known issues. The build st
   image with that kernel, and the key, enrolled again in the new kernel's first start, opened the next.
 - 2026-12-09: support 4.14's unit, which enrolls the key again in a new kernel's first start by itself, and only
   where the start's PCR 9 is the value the kernel's install recorded: against a software TPM and in step 26;
-  the tool's value against the TPM's PCR 9 in QEMU, with and without the stub's boot secret.
+  the tool's value against the TPM's PCR 9 in QEMU, with and without the stub's boot secret. On the device the
+  unit refused the start after a rebuilt initramfs and enrolled the key once the kernel was added again.
