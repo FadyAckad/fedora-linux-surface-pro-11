@@ -45,11 +45,6 @@ units run as and a udev rule that lets it open the ADSP's FastRPC node.
 
 %install
 %meson_install
-if [ -d %{buildroot}%{_libdir}/systemd/system ]; then
-  install -d %{buildroot}%{_unitdir}
-  mv %{buildroot}%{_libdir}/systemd/system/*.service %{buildroot}%{_unitdir}/
-  rmdir -p --ignore-fail-on-non-empty %{buildroot}%{_libdir}/systemd/system
-fi
 install -D -m 0755 %{_vpath_builddir}/tools/sscregistrygen %{buildroot}%{_bindir}/sscregistrygen
 rm -f %{buildroot}%{_libdir}/libhexagonrpc.so
 install -D -m 0644 %{SOURCE1} %{buildroot}%{_sysusersdir}/hexagonrpc.conf
@@ -85,7 +80,10 @@ install -D -m 0644 %{SOURCE2} %{buildroot}%{_udevrulesdir}/60-hexagonrpc-fastrpc
 %{_udevrulesdir}/60-hexagonrpc-fastrpc.rules
 
 %changelog
-* Mon Dec 07 2026 SP11 build <sp11@localhost> - @VERSION@-@RPMREL@
+* Wed Dec 16 2026 SP11 build <sp11@localhost> - @VERSION@-@RPMREL@
+- The fork's meson files install the units into systemd's unit directory; the spec no longer moves them
+
+* Mon Dec 07 2026 SP11 build <sp11@localhost> - 0.5.0-10.git0307cdd.sp11
 - hexagonrpcd answers a relative path that climbs above its start with ENOENT instead of freeing the parents its
   search directory still uses
 - The udev rule gives the fastrpc group only fastrpc-adsp, the node the daemon opens
