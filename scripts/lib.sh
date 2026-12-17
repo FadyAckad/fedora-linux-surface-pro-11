@@ -197,7 +197,7 @@ secureboot_image_inputs() {
 
 mock_tail() {
   local f
-  for f in "$1/build.log" "$1/mock-simple.out" "$1/mock.out"; do
+  for f in "$1/build.log" "$1/mock.out"; do
     if [ -s "$f" ]; then tail -40 "$f" >&2; return 0; fi
   done
   return 0
@@ -214,11 +214,8 @@ mock_rebuild() {
   case " $(id -nG) " in *" mock "*) ;; *) mock=(sudo mock) ;; esac
   local -a args=(-r "$MOCK_CONFIG" --resultdir="$resultdir" --no-bootstrap-image --rebuild "$srpm")
   log "rebuilding $(basename "$srpm") in the $MOCK_CONFIG buildroot (several minutes on the first run)"
-  if ! "${mock[@]}" "${args[@]}" >"$resultdir/mock.out" 2>&1; then
-    warn "mock failed with the default isolation; retrying with --isolation=simple"
-    "${mock[@]}" --isolation=simple "${args[@]}" >"$resultdir/mock-simple.out" 2>&1 \
-      || { mock_tail "$resultdir"; die "mock rebuild failed for $name (logs in $resultdir)"; }
-  fi
+  "${mock[@]}" "${args[@]}" >"$resultdir/mock.out" 2>&1 \
+    || { mock_tail "$resultdir"; die "mock rebuild failed for $name (logs in $resultdir)"; }
   local built; built=$(ls -t "$resultdir/$name"-[0-9]*."$FEDORA_ARCH".rpm 2>/dev/null | head -1 || true)
   [ -n "$built" ] || { mock_tail "$resultdir"; die "mock produced no $name binary RPM (logs in $resultdir)"; }
   rm -f "$RPM_DIR/$name"-*.rpm
@@ -236,12 +233,8 @@ mock_rebuild_family() {
   case " $(id -nG) " in *" mock "*) ;; *) mock=(sudo mock) ;; esac
   local -a args=(-r "$MOCK_CONFIG" --uniqueext="$root" --resultdir="$resultdir" --no-bootstrap-image "$@" --rebuild "$srpm")
   log "rebuilding $(basename "$srpm") in the $MOCK_CONFIG buildroot ($root; log: $resultdir/build.log)"
-  if ! "${mock[@]}" "${args[@]}" >"$resultdir/mock.out" 2>&1; then
-    if [ -s "$resultdir/build.log" ]; then mock_tail "$resultdir"; die "mock rebuild failed for $(basename "$srpm") (logs in $resultdir)"; fi
-    warn "mock failed before the build started; retrying with --isolation=simple"
-    "${mock[@]}" --isolation=simple "${args[@]}" >"$resultdir/mock-simple.out" 2>&1 \
-      || { mock_tail "$resultdir"; die "mock rebuild failed for $(basename "$srpm") (logs in $resultdir)"; }
-  fi
+  "${mock[@]}" "${args[@]}" >"$resultdir/mock.out" 2>&1 \
+    || { mock_tail "$resultdir"; die "mock rebuild failed for $(basename "$srpm") (logs in $resultdir)"; }
   local rpm name n=0
   while IFS= read -r rpm; do
     name=$(rpm -qp --qf '%{NAME}' "$rpm" 2>/dev/null) || die "cannot read $rpm"
@@ -263,13 +256,9 @@ mock_chain() {
   local -a args=(-r "$MOCK_CONFIG" --no-bootstrap-image --chain --localrepo "$resultdir" "$@")
   local names; names=$(printf '%s ' "${@##*/}")
   log "chain-building ${names}in the $MOCK_CONFIG buildroot (several minutes on the first run)"
-  if ! "${mock[@]}" "${args[@]}" >"$resultdir/mock.out" 2>&1; then
-    warn "mock failed with the default isolation; retrying with --isolation=simple"
-    as_root rm -rf "$resultdir/results"
-    "${mock[@]}" --isolation=simple "${args[@]}" >"$resultdir/mock-simple.out" 2>&1 \
-      || { f=$(find "$resultdir" -name build.log -newer "$resultdir/mock.out" 2>/dev/null | head -1 || true)
-           [ -n "$f" ] && tail -40 "$f" >&2; mock_tail "$resultdir"; die "mock chain build failed (logs in $resultdir)"; }
-  fi
+  "${mock[@]}" "${args[@]}" >"$resultdir/mock.out" 2>&1 \
+    || { f=$(find "$resultdir" -name build.log -printf '%T@ %p\n' 2>/dev/null | sort -rn | head -1 | cut -d' ' -f2- || true)
+         [ -n "$f" ] && tail -40 "$f" >&2; mock_tail "$resultdir"; die "mock chain build failed (logs in $resultdir)"; }
   local rpm name srpm
   while IFS= read -r rpm; do
     name=$(rpm -qp --qf '%{NAME}' "$rpm" 2>/dev/null) || die "cannot read $rpm"

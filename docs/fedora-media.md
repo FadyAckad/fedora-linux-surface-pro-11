@@ -224,9 +224,13 @@ modules `devicetree-firmware` and `qcom-adsp`; its `os-release` says `VERSION_ID
   `FEDORA_RELEASE` differs from `rpm -E %{fedora}`, as the kernel and the sensors chain always are. The support
   RPM holds no compiled file since 4.4 (up to 4.3 `sp11-bt-set-addr`, libc-only); from 4.6 step 30 rebuilds its
   source RPM in `mock` for the target as well, which gives it the target's font and tools.
-- `mock_rebuild` in `lib.sh` passes `--no-bootstrap-image` (no podman) and retries once with `--isolation=simple`
-  for WSL; `rpm/sp11-iptsd.spec.in` needs `BuildRequires: cmake`, as meson finds Microsoft.GSL only through its
-  CMake config.
+- `mock_rebuild` in `lib.sh` passes `--no-bootstrap-image` (no podman) and leaves the isolation to mock. mock 6.9
+  takes systemd-nspawn only where PID 1's command is named `systemd` (`nspawn_supported()`): WSL starts it as
+  `/sbin/init`, so mock builds in a plain chroot there, and on an installed Fedora 45 it built hexagonrpc under
+  nspawn (2026-12-16). The retry with `--isolation=simple` that the helpers had up to then repeated the same run
+  on WSL.
+- `rpm/sp11-iptsd.spec.in` needs `BuildRequires: cmake`, as meson finds Microsoft.GSL only through its CMake
+  config.
 
 ### kernel-uki-dtbloader
 
