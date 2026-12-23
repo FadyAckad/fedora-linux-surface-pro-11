@@ -20,10 +20,10 @@ fail=0
 check() { if "$@" >/dev/null 2>&1; then log "  ok: $*"; else warn "  FAIL: $*"; fail=1; fi; }
 inroot() { as_root chroot "$M" "$@"; }
 teardown() {
-  for m in dev proc sys; do as_root umount -R "$M/$m" 2>/dev/null || as_root umount -lR "$M/$m" 2>/dev/null || true; done
-  as_root umount "$M" 2>/dev/null || as_root umount -l "$M" 2>/dev/null || true
+  for m in dev proc sys; do as_root umount -R "$M/$m" 2>/dev/null || true; done
+  as_root umount "$M" 2>/dev/null || true
   if [ -z "$(mounts_under "$T")" ]; then as_root rm -rf --one-file-system "$T"; else
-    warn "mounts left under $T: $(mounts_under "$T" | tr '\n' ' ')"; fi
+    warn "  FAIL: mounts left under $T: $(mounts_under "$T" | tr '\n' ' ')"; fail=1; fi
   rm -rf "$E"
 }
 trap teardown EXIT
