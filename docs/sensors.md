@@ -107,10 +107,12 @@ the dated history is at the end. Tablet mode and auto-rotation: `docs/tablet-mod
 - The fork adds write support for mapped directories (`apps_std` `fopen` in write modes, `fwrite`, `fsync`,
   `fremove`, `ftrunc`, `frename`), answers unsupported requests with `AEE_EUNSUPPORTED` instead of quitting,
   fetches input buffers over 256 bytes with `adsp_listener_get_in_bufs2`, and maps the persist tree (Stack).
-- The spec builds with `-Dhexagonrpcd_verbose=true`, runs upstream's unit tests, moves the units meson puts under
-  `/usr/lib64`, and adds the `fastrpc` sysusers entry and a `GROUP=fastrpc, MODE=0660` rule for `fastrpc-adsp`,
-  the node the daemon opens: upstream's units run the daemon as `User=fastrpc`, and the DSPs' FastRPC nodes, misc
-  devices, are root's only by default.
+- The spec builds with `-Dhexagonrpcd_verbose=true`, runs upstream's unit tests, and adds the `fastrpc` sysusers
+  entry and a `GROUP=fastrpc, MODE=0660` rule for `fastrpc-adsp`, the node the daemon opens: upstream's units run
+  the daemon as `User=fastrpc`, and the DSPs' FastRPC nodes, misc devices, are root's only by default.
+- Upstream's `data/meson.build` installs the units under `libdir`, `/usr/lib64/systemd/system` on Fedora, which
+  systemd does not read. From 0.5.0-11 the fork takes the directory from systemd's pkg-config file
+  (`systemdsystemunitdir`), or `prefix/lib/systemd/system` without it; up to 0.5.0-10 the spec moved the units.
 - The verbose build logs every request the DSP makes, the only view into the sensor framework's start-up
   (`sp11-sensors-check` reads those lines). Two of the unit tests compile the files the fork changes (`iobuffer.c`;
   `hexagonfs.c` and `hexagonfs_mapped.c`), so a regression fails the build instead of reaching the DSP.
